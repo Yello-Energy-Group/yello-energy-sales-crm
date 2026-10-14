@@ -33,14 +33,13 @@ Build one controlled system for product pricing, price matching, rebates, commis
 
 The existing True Expense workbook and `ChatGPT True Expense Work` Google Sheet contain the current pricing work, inventory references, contractor rates, rebate calculators, commission notes and approved price ladders. They remain validation sources until their rules have been reviewed and migrated.
 
-## Suggested technical direction
+## Confirmed platform foundation
 
-- **Application:** Next.js with TypeScript
-- **Database, authentication and permissions:** Supabase/PostgreSQL with row-level security
-- **Hosting:** Vercel
-- **Source control:** private GitHub repository
+- **Database, authentication and permissions:** Supabase/PostgreSQL; Aaina owns the initial Supabase setup.
+- **Hosting:** Vercel is approved for the deployment stage.
+- **Source control:** private GitHub repository at `Yelloenergy/yello-energy-sales-crm`.
 
-This direction is not yet an implementation commitment. Confirm it before scaffolding.
+The application framework is still to be confirmed before scaffolding; Next.js with TypeScript remains the proposed option.
 
 ## Definition of a safe pricing result
 
