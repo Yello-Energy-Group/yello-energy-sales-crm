@@ -1,8 +1,35 @@
 # Yello Energy Sales CRM
 
-Private project for Yello Energy's controlled pricing, price matching, rebates, commissions and inventory workflow.
+Next.js and TypeScript foundation for Yello Energy's controlled pricing and sales workflow.
 
-The agreed product scope is in [PROJECT.md](PROJECT.md). Business rules and delivery planning are in [docs](docs).
+## Current review stage
 
-No production pricing formula should be implemented until its worked examples and role visibility have been approved.
+- Rep-facing approved PV pricelist
+- Search by system size, panel brand, inverter brand or configuration
+- Residential and commercial PV filters
+- Side-by-side comparison for up to five systems
+- Battery, combo and C&I sections visibly held back until management approval
+- No direct cost, GP, floor pricing or exact inventory quantity exposed in the rep interface
+
+The temporary PV seed data in `lib/pricelist-data.ts` is sourced from the approved Full GP fields in the `PV Prices` tab of `ChatGPT True Expense Work`. It is a review bridge only. Supabase will replace the local seed once Aaina's schema and access boundaries are handed over.
+
+## Local development
+
+```bash
+pnpm install
+pnpm dev
+```
+
+Open `http://localhost:3000`.
+
+## Verification
+
+```bash
+pnpm typecheck
+pnpm build
+```
+
+## Deployment
+
+Vercel is the approved deployment platform. Do not configure production environment variables or connect Supabase until the project handover details and role model are confirmed.
 

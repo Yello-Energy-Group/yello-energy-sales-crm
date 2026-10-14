@@ -39,7 +39,7 @@ The existing True Expense workbook and `ChatGPT True Expense Work` Google Sheet 
 - **Hosting:** Vercel is approved for the deployment stage.
 - **Source control:** private GitHub repository at `Yelloenergy/yello-energy-sales-crm`.
 
-The application framework is still to be confirmed before scaffolding; Next.js with TypeScript remains the proposed option.
+The application framework is Next.js with TypeScript.
 
 ## Definition of a safe pricing result
 

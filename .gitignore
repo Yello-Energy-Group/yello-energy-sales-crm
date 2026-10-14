@@ -1,30 +1,8 @@
-# Dependencies and build output
 node_modules/
 .next/
-dist/
-coverage/
-
-# Local configuration and secrets
-.env
-.env.*
+out/
+.env*
 !.env.example
-
-# ChatGPT project mirror and historical workbook work
-sources/
-outputs/
-workbook_inspection/
-*.xlsx
-*.xls
-*.csv
-*.ndjson
-*.png
-
-# Current one-off workbook utilities
-*.mjs
-
-# Editor and operating-system files
+*.log
 .DS_Store
-Thumbs.db
-.vscode/
-.idea/
 
