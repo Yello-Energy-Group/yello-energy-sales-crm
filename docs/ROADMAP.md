@@ -4,7 +4,8 @@
 
 - Capture permanent instructions and business rules.
 - Identify the accepted workbook/Sheet source of truth.
-- Confirm the technology stack and private repository.
+- Confirm the application framework and coordinate the existing Supabase setup with Aaina.
+- Use the private GitHub repository and approved Vercel deployment direction.
 - Separate approved rules from working assumptions and open questions.
 
 **Exit:** the first release, access boundaries and calculation risks are clear without relying on chat history.
