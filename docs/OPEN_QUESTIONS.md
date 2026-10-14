@@ -27,8 +27,9 @@ These are intentionally unresolved. Answer them only when they affect the next b
 
 ## Product and deployment
 
-1. Confirm the initial stack and private GitHub repository.
-2. Confirm users and roles for the first pilot.
-3. Confirm product families included in the pilot.
-4. Confirm whether release one needs formal quotes/PDFs or only approved pricing and project selection.
+1. Confirm the application framework; Next.js with TypeScript is currently proposed.
+2. Obtain Aaina's Supabase project handover details, current schema and agreed ownership boundaries before database work begins.
+3. Confirm users and roles for the first pilot.
+4. Confirm product families included in the pilot.
+5. Confirm whether release one needs formal quotes/PDFs or only approved pricing and project selection.
 
