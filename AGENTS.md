@@ -17,4 +17,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Reps must not see direct cost, GP values, minimum GP floors, exact stock counts or management-only commission logic.
 - Enforce access and pricing protections server-side, not only in the interface.
 - Form links belong in role-appropriate dashboard shortcuts, not inside the Lead Creation form.
+- Give each lead one server-assigned numeric sequence that never changes. Display its current lifecycle through the prefix `PL`, `NL`, `AL`, `DEAL` or `DC`; new leads start at `PL`.
+- Never issue a new number on a stage change. Record each prefix transition in the Activity Log with the previous stage, new stage, timestamp, actor and outcome/reason so dashboards and exports can report both current status and journey history.
+- Production lead sequences must be allocated atomically by the database/server, never independently in the browser. Prototype numbers must remain clearly identifiable as review examples until Supabase persistence is connected.
 - Run the relevant validation, TypeScript and production-build checks before handoff.
