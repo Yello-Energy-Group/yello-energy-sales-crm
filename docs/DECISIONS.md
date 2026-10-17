@@ -17,6 +17,9 @@ Use this file for decisions accepted by the user. Do not turn a suggestion into 
 | 2026-10-14 | FoxESS Power Cube uses one supported inverter plus identical EQ5500-S slave/all-in-one battery modules; there is no separate master battery module. | Battery cost is module count multiplied by the EQ5500-S cost, with the selected inverter cost recorded separately. |
 | 2026-10-14 | Start the FoxESS Power Cube pricelist at L4 (21.84 kWh) and continue through L9. | L2 and L3 are excluded because Yello Energy will not offer Power Cube configurations below 20 kWh. |
 | 2026-10-14 | Use Next.js with TypeScript for the application. | The frontend foundation will be compatible with Supabase and Vercel while keeping pricing logic deterministic and server-controlled. |
+| 2026-10-17 | Approve Field 1 Lead Creation as the first staged CRM form. | Residential and Commercial contact layouts open from Site Type; Client Name stays above Location, and both support two contacts and two emails. |
+| 2026-10-17 | Accept only Lead Creation filenames containing the client first name plus `bill` or `meter`. | Invalid filenames are rejected before entering the accepted-file list; uploads remain optional at this stage. |
+| 2026-10-17 | Keep form links out of Lead Creation and expose them later as dashboard shortcuts for management and reps. | The lead form stays focused on creating the record while role-appropriate dashboard navigation provides fast access. |
 
 ## Proposed, not yet approved
 
