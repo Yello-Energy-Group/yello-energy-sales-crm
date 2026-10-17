@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const source = readFileSync(new URL("../app/lead-creation/page.tsx", import.meta.url), "utf8");
+
+const requiredFields = ["Lead Type", "Site Type", "System Type", "Appointment Type", "Lead Notes", "Client Name", "Contact 1", "Lead Source"];
+const optionalFields = ["Appointment Time/Date", "Location", "Suburb", "Postcode", "Contact 2", "Email 1", "Email 2", "Company Name", "Business Name", "Industry", "Position", "ABN"];
+const workbookOptions = [
+  "New Site", "Existing PV", "ADD PV", "New Construction", "Not Given",
+  "Residential", "Commercial", "PV System", "PV + Battery System", "PV + Battery + EV",
+  "PV + Cabinet Storage", "Battery System", "Battery + EV System", "Cabinet Storage",
+  "Cabinet + PV System", "Cabinet + PV + EV", "EV Charger", "Phone Consulation",
+  "Site Consulatation", "Both Phone + Visit", "Internet - Solar Choice", "Internet - Energy Smart",
+  "Yello - Internal", "Yello - Referral", "Yello - Self Generated", "Advert - Newspaper",
+  "Advert - SEO", "Advert - Meta Ad", "Call Centre - 1", "Call Centre - 2",
+];
+
+for (const field of [...requiredFields, ...optionalFields]) {
+  assert.ok(source.includes(field), `Missing canonical field: ${field}`);
+}
+for (const option of workbookOptions) {
+  assert.ok(source.includes(`\"${option}\"`), `Missing workbook option: ${option}`);
+}
+assert.ok(source.includes("PABX or SIP"), "Activity Log must preserve the approved telephony integration intent");
+assert.ok(source.includes("Saving to the live CRM will be connected after approval."), "Review build must not claim live persistence");
+assert.ok(source.indexOf("Client Name<b") < source.indexOf("Location <em>"), "Client Name must remain above Location");
+assert.ok(source.includes('form.siteType === "Commercial"'), "Commercial details must open from Site Type");
+assert.ok(!source.includes("Copy Form Link"), "Form links belong on dashboard shortcuts, not inside Lead Creation");
+assert.ok(source.includes("Upload Files"), "Residential and Commercial contact forms must include file upload");
+assert.ok(source.includes("multiple"), "The upload field must accept multiple files");
+assert.ok(source.includes('normalized.includes(firstName)'), "Files must contain the client first name");
+assert.ok(source.includes('normalized.includes("bill") || normalized.includes("meter")'), "Files must be restricted to bill or meter naming");
+
+console.log("Lead Creation field contract validated.");

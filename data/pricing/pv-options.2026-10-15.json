@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "spreadsheetId": "1f_QlVesQid6gYXZvVPaHjfyq_4KyjYtTSAiWFXtUlN8",
+    "spreadsheetName": "ChatGPT True Expense Work",
+    "sourceVersion": "pv-options-2026-10-15-v1",
+    "importedOn": "2026-10-15",
+    "panelRange": "PV Prices!B54:H63",
+    "inverterRange": "PV Prices!J54:N59",
+    "extrasRange": "System+AddOns!F3:K35"
+  },
+  "panelOptions": [
+    { "id": "panel-talesun-450", "brand": "Talesun", "wattage": 450, "adjustments": [{"sizeKw":6.6,"amountCents":0},{"sizeKw":8,"amountCents":0},{"sizeKw":10,"amountCents":0},{"sizeKw":13,"amountCents":0},{"sizeKw":15,"amountCents":0},{"sizeKw":20,"amountCents":0},{"sizeKw":25,"amountCents":0},{"sizeKw":30,"amountCents":0},{"sizeKw":35,"amountCents":0}] },
+    { "id": "panel-jinko-475", "brand": "Jinko", "wattage": 475, "adjustments": [{"sizeKw":6.6,"amountCents":50000},{"sizeKw":8,"amountCents":70000},{"sizeKw":10,"amountCents":90000},{"sizeKw":13,"amountCents":110000},{"sizeKw":15,"amountCents":120000},{"sizeKw":20,"amountCents":160000},{"sizeKw":25,"amountCents":190000},{"sizeKw":30,"amountCents":240000},{"sizeKw":35,"amountCents":270000}] },
+    { "id": "panel-ja-475", "brand": "JA Solar", "wattage": 475, "adjustments": [{"sizeKw":6.6,"amountCents":30000},{"sizeKw":8,"amountCents":30000},{"sizeKw":10,"amountCents":40000},{"sizeKw":13,"amountCents":50000},{"sizeKw":15,"amountCents":50000},{"sizeKw":20,"amountCents":80000},{"sizeKw":25,"amountCents":90000},{"sizeKw":30,"amountCents":110000},{"sizeKw":35,"amountCents":130000}] },
+    { "id": "panel-ae-440", "brand": "AE Solar", "wattage": 440, "adjustments": [{"sizeKw":6.6,"amountCents":40000},{"sizeKw":8,"amountCents":60000},{"sizeKw":10,"amountCents":60000},{"sizeKw":13,"amountCents":90000},{"sizeKw":15,"amountCents":100000},{"sizeKw":20,"amountCents":130000},{"sizeKw":25,"amountCents":150000},{"sizeKw":30,"amountCents":190000},{"sizeKw":35,"amountCents":220000}] },
+    { "id": "panel-trina-440", "brand": "Trina", "wattage": 440, "adjustments": [{"sizeKw":6.6,"amountCents":20000},{"sizeKw":8,"amountCents":30000},{"sizeKw":10,"amountCents":30000},{"sizeKw":13,"amountCents":40000},{"sizeKw":15,"amountCents":50000},{"sizeKw":20,"amountCents":60000},{"sizeKw":25,"amountCents":70000},{"sizeKw":30,"amountCents":80000},{"sizeKw":35,"amountCents":90000}] }
+  ],
+  "inverterOptions": [
+    { "id": "inverter-solis-25", "sizeKw": 25, "brand": "Solis", "label": "Solis 25 kW three phase", "amountCents": 110000 },
+    { "id": "inverter-sungrow-30", "sizeKw": 30, "brand": "Sungrow", "label": "Sungrow 30 kW three phase", "amountCents": 160000 },
+    { "id": "inverter-sungrow-50", "sizeKw": 50, "brand": "Sungrow", "label": "Sungrow 50 kW three phase", "amountCents": 40000 },
+    { "id": "inverter-saj-100", "sizeKw": 100, "brand": "SAJ", "label": "SAJ 100 kW three phase", "amountCents": 140000 },
+    { "id": "inverter-sungrow-110", "sizeKw": 110, "brand": "Sungrow", "label": "Sungrow 110 kW three phase", "amountCents": 320000 }
+  ],
+  "extras": [
+    {"id":"install-ev-charger","category":"EV charger","name":"EV charger installation","serviceType":"Install only","description":"Install 5 metre run","unit":"job","defaultQuantity":1,"amountCents":80000},
+    {"id":"battery-partial-backup","category":"Battery backup","name":"Partial-home backup","serviceType":"Install only","description":"Partial home — 3 circuits","unit":"job","defaultQuantity":1,"amountCents":50000},
+    {"id":"battery-full-backup","category":"Battery backup","name":"Full-home backup","serviceType":"Install only","description":"Full home — 3 circuits","unit":"job","defaultQuantity":1,"amountCents":70000},
+    {"id":"scissor-lift-1","category":"Site access","name":"Scissor lift — 1 day","serviceType":"Supply and install","description":"One-day scissor lift allowance","unit":"job","defaultQuantity":1,"amountCents":100000},
+    {"id":"scissor-lift-2","category":"Site access","name":"Scissor lift — 2 days","serviceType":"Supply and install","description":"Two-day scissor lift allowance","unit":"job","defaultQuantity":1,"amountCents":150000},
+    {"id":"scissor-lift-3","category":"Site access","name":"Scissor lift — 3 days","serviceType":"Supply and install","description":"Three-day scissor lift allowance","unit":"job","defaultQuantity":1,"amountCents":200000},
+    {"id":"terracotta-roof","category":"Roof","name":"Terracotta roof installation","serviceType":"Install only","description":"Standard terracotta roof","unit":"job","defaultQuantity":1,"amountCents":50000},
+    {"id":"spanish-swiss-terracotta","category":"Roof","name":"Spanish or Swiss terracotta","serviceType":"Install only","description":"Special terracotta roof","unit":"job","defaultQuantity":1,"amountCents":150000},
+    {"id":"klip-lock","category":"Materials","name":"Klip-Lok fitting","serviceType":"Supply and install","description":"Priced per unit","unit":"unit","defaultQuantity":1,"amountCents":750},
+    {"id":"spare-tile","category":"Materials","name":"Spare roof tile","serviceType":"Supply and install","description":"Priced per tile","unit":"unit","defaultQuantity":1,"amountCents":1500},
+    {"id":"tilt-kit","category":"Racking","name":"Tilt kit","serviceType":"Supply and install","description":"Priced per panel","unit":"panel","defaultQuantity":1,"amountCents":2000},
+    {"id":"remove-panels","category":"Labour","name":"Remove existing panels","serviceType":"Supply and install","description":"Priced per panel","unit":"panel","defaultQuantity":1,"amountCents":3000},
+    {"id":"ac-extra-cable","category":"Electrical","name":"Additional AC cable","serviceType":"Supply and install","description":"Cable run over 5 metres","unit":"metre","defaultQuantity":1,"amountCents":4000},
+    {"id":"battery-ac-isolator","category":"Battery","name":"Battery AC isolator","serviceType":"Supply","description":"Priced per unit","unit":"unit","defaultQuantity":1,"amountCents":20000},
+    {"id":"battery-dc-to-inverter","category":"Battery","name":"Connect existing PV to battery inverter","serviceType":"Supply","description":"DC-to-battery work — optional only","unit":"job","defaultQuantity":1,"amountCents":45000},
+    {"id":"battery-bollard","category":"Battery","name":"Battery bollard","serviceType":"Supply","description":"Priced each when required","unit":"unit","defaultQuantity":1,"amountCents":10000},
+    {"id":"fox-l-11","category":"EV charger","name":"FoxESS L Series 11 kW","serviceType":"Supply","description":"Three phase, 5 metre cable","unit":"unit","defaultQuantity":1,"amountCents":80000},
+    {"id":"fox-a-22-black","category":"EV charger","name":"FoxESS A Series 22 kW — black","serviceType":"Supply","description":"Three phase, 6 metre cable","unit":"unit","defaultQuantity":1,"amountCents":120000},
+    {"id":"fox-a-22-white","category":"EV charger","name":"FoxESS A Series 22 kW — white","serviceType":"Supply","description":"Three phase, 6 metre cable","unit":"unit","defaultQuantity":1,"amountCents":120000},
+    {"id":"fox-a-7-white","category":"EV charger","name":"FoxESS A Series 7 kW — white","serviceType":"Supply","description":"Single phase, 6 metre cable","unit":"unit","defaultQuantity":1,"amountCents":90000},
+    {"id":"fox-a-7-black","category":"EV charger","name":"FoxESS A Series 7 kW — black","serviceType":"Supply","description":"Single phase, 6 metre cable","unit":"unit","defaultQuantity":1,"amountCents":90000},
+    {"id":"fox-l-7-black","category":"EV charger","name":"FoxESS L Series 7 kW — black","serviceType":"Supply","description":"Single phase charger","unit":"unit","defaultQuantity":1,"amountCents":70000},
+    {"id":"goodwe-ac-22","category":"EV charger","name":"GoodWe AC Gen 2 — 22 kW","serviceType":"Supply","description":"Three phase, 7.5 metre cable","unit":"unit","defaultQuantity":1,"amountCents":140000},
+    {"id":"goodwe-ac-7","category":"EV charger","name":"GoodWe AC Gen 2 — 7 kW","serviceType":"Supply","description":"Single phase, 6 metre cable","unit":"unit","defaultQuantity":1,"amountCents":110000},
+    {"id":"sigen-ac-7","category":"EV charger","name":"Sigen EV AC — 7 kW","serviceType":"Supply","description":"Single phase, 5 metre cable","unit":"unit","defaultQuantity":1,"amountCents":120000},
+    {"id":"sigen-ac-11","category":"EV charger","name":"Sigen EV AC — 11 kW","serviceType":"Supply","description":"Single phase, 5 metre cable","unit":"unit","defaultQuantity":1,"amountCents":140000},
+    {"id":"sigen-ac-22","category":"EV charger","name":"Sigen EV AC — 22 kW","serviceType":"Supply","description":"Three phase, 5 metre cable","unit":"unit","defaultQuantity":1,"amountCents":160000},
+    {"id":"sigen-dc-12","category":"EV charger","name":"Sigen EV DC — 12 kW","serviceType":"Supply","description":"Single phase, 7.5 metre cable","unit":"unit","defaultQuantity":1,"amountCents":300000},
+    {"id":"sigen-dc-25","category":"EV charger","name":"Sigen EV DC — 25 kW","serviceType":"Supply","description":"Single phase, 10 metre cable","unit":"unit","defaultQuantity":1,"amountCents":400000},
+    {"id":"sigen-gateway-sp","category":"Gateway","name":"Sigen Gateway Home SP AU Pro","serviceType":"Supply","description":"Single-phase gateway","unit":"unit","defaultQuantity":1,"amountCents":90000},
+    {"id":"sigen-gateway-tp-pro","category":"Gateway","name":"Sigen Gateway Home TP AU Pro","serviceType":"Supply","description":"Three phase, two inverter connections","unit":"unit","defaultQuantity":1,"amountCents":120000},
+    {"id":"sigen-gateway-tp","category":"Gateway","name":"Sigen Gateway Home TP","serviceType":"Supply","description":"Three-phase gateway","unit":"unit","defaultQuantity":1,"amountCents":180000}
+  ]
+}

@@ -1,0 +1,63 @@
+:root {
+  --h-royal: #082b5c;
+  --h-royal-dark: #051c3d;
+  --h-gold: #f7bd23;
+  --h-paper: #ffffff;
+  --h-porcelain: #f5f7fa;
+  --h-ink: #142033;
+  --h-muted: #6d788b;
+  --h-line: #dbe1ea;
+}
+
+.horizon,
+.horizon button,
+.horizon input,
+.horizon select { font-family: Bahnschrift, "Arial Nova", Arial, sans-serif; }
+.horizon { min-height: 100vh; color: var(--h-ink); background: var(--h-porcelain); }
+.horizon-nav { min-height: 78px; padding: 12px clamp(22px,5vw,76px); display: flex; align-items: center; gap: 42px; background: white; border-bottom: 1px solid var(--h-line); }
+.horizon-logo { width: 166px; height: 50px; overflow: hidden; border-radius: 9px; }
+.horizon-logo img { width: 100%; height: 100%; object-fit: contain; transform: scale(1.7); }
+.horizon-nav nav { align-self: stretch; display: flex; align-items: center; gap: 30px; }
+.horizon-nav nav a { height: 100%; display: flex; align-items: center; border-bottom: 3px solid transparent; color: #667185; font-size: 12px; font-weight: 600; }
+.horizon-nav nav a.active { color: var(--h-royal); border-color: var(--h-royal); }
+.horizon-user { margin-left: auto; display: flex; align-items: center; gap: 11px; color: #4d5c71; font-size: 11px; }
+.horizon-user b { width: 39px; height: 39px; display: grid; place-items: center; border-radius: 50%; color: white; background: var(--h-royal); }
+
+.horizon-hero { display: grid; grid-template-columns: 1.08fr .92fr; min-height: 590px; }
+.horizon-message { padding: clamp(64px,8vw,118px) clamp(28px,7vw,110px); color: white; background: linear-gradient(145deg, var(--h-royal-dark), var(--h-royal)); }
+.horizon-message > span { color: #bfcdf5; font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .18em; }
+.horizon-message h1 { margin: 28px 0 0; font-size: clamp(48px,5.6vw,78px); line-height: .98; letter-spacing: -.045em; }
+.horizon-message h1 em { color: var(--h-gold); font-style: normal; }
+.horizon-message p { max-width: 650px; margin: 28px 0 0; color: #d8e1fb; font-size: 17px; line-height: 1.7; }
+.horizon-actions { margin-top: 36px; display: flex; align-items: center; gap: 24px; }
+.horizon-actions button { min-height: 51px; border: 0; border-radius: 9px; padding: 0 18px; color: #211900; background: var(--h-gold); font-weight: 700; box-shadow: 0 14px 34px rgba(10,22,57,.25); cursor: pointer; }
+.horizon-actions button b { margin-left: 22px; }.horizon-actions a { color: white; border-bottom: 1px solid rgba(255,255,255,.5); padding-bottom: 4px; font-size: 12px; }
+
+.horizon-day { margin: auto clamp(28px,6vw,90px); padding: 30px; border-radius: 20px; background: white; box-shadow: 0 28px 80px rgba(20,32,51,.14); }
+.horizon-day-heading { display: flex; justify-content: space-between; align-items: center; padding-bottom: 20px; border-bottom: 1px solid var(--h-line); }
+.horizon-day-heading span { color: var(--h-royal); font-size: 9px; text-transform: uppercase; letter-spacing: .16em; }.horizon-day-heading h2 { margin: 6px 0 0; font-size: 28px; }
+.horizon-day-heading > b { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 13px; color: white; background: var(--h-royal); font-size: 18px; }
+.horizon-task { padding: 18px 0; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 13px; border-bottom: 1px solid #e8ecf2; }
+.horizon-task > i { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; color: var(--h-royal); background: #e9eefc; font-style: normal; font-size: 9px; font-weight: 700; }
+.horizon-task div { display: grid; gap: 4px; }.horizon-task strong { font-size: 12px; }.horizon-task span { color: var(--h-muted); font-size: 9px; }
+.horizon-task button { border: 1px solid #c7cfdd; border-radius: 8px; padding: 8px 10px; color: var(--h-royal); background: white; font-size: 9px; font-weight: 650; }
+.horizon-progress { padding-top: 20px; display: grid; gap: 8px; }.horizon-progress > span { color: var(--h-muted); font-size: 9px; text-transform: uppercase; letter-spacing: .1em; }.horizon-progress > div { height: 7px; overflow: hidden; border-radius: 99px; background: #e8ecf2; }.horizon-progress > div i { width: 67%; height: 100%; display: block; background: var(--h-royal); }.horizon-progress > strong { font-size: 10px; }
+
+.horizon-system,.horizon-preview,.horizon-footer { max-width: 1360px; margin-left: auto; margin-right: auto; }
+.horizon-system { padding: 86px clamp(22px,5vw,70px) 44px; }
+.horizon-heading { max-width: 680px; }.horizon-heading > span { color: var(--h-royal); font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .18em; }.horizon-heading h2 { margin: 10px 0; font-size: 38px; letter-spacing: -.035em; }.horizon-heading p { margin: 0; color: var(--h-muted); font-size: 13px; line-height: 1.65; }
+.horizon-colours { margin-top: 28px; display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; }
+.horizon-colours article { overflow: hidden; display: grid; grid-template-columns: 68px 1fr; border: 1px solid var(--h-line); border-radius: 14px; background: white; }
+.horizon-colours article > i { min-height: 112px; background: currentColor; }.horizon-colours article > div { padding: 16px; display: grid; align-content: center; }.horizon-colours strong { color: var(--h-ink); font-size: 12px; }.horizon-colours code { margin-top: 3px; color: var(--h-muted); font-family: inherit; font-size: 9px; }.horizon-colours small { margin-top: 12px; color: var(--h-muted); font-size: 9px; line-height: 1.4; }
+.horizon-colours .royal { color: var(--h-royal); }.horizon-colours .porcelain { color: var(--h-porcelain); }.horizon-colours .sun { color: var(--h-gold); }.horizon-colours .ink { color: var(--h-ink); }
+
+.horizon-preview { padding: 50px clamp(22px,5vw,70px) 80px; }.horizon-heading.small h2 { font-size: 30px; }
+.horizon-form { margin-top: 24px; overflow: hidden; border: 1px solid var(--h-line); border-radius: 19px; background: white; box-shadow: 0 22px 55px rgba(20,32,51,.08); }
+.horizon-form-head { padding: 24px 26px; display: flex; align-items: center; justify-content: space-between; color: white; background: var(--h-royal); }.horizon-form-head span { color: #c5d2f5; font-size: 9px; text-transform: uppercase; letter-spacing: .15em; }.horizon-form-head h3 { margin: 5px 0 0; font-size: 22px; }.horizon-form-head > strong { color: #d9e1f8; font-size: 10px; font-weight: 500; }
+.horizon-fields { padding: 26px; display: grid; grid-template-columns: 1.2fr .8fr .8fr; gap: 12px; }.horizon-fields label { display: grid; gap: 7px; }.horizon-fields label span { color: #4c5b70; font-size: 10px; font-weight: 650; }.horizon-fields input,.horizon-fields select { width: 100%; height: 48px; border: 1px solid #cbd3df; border-radius: 9px; padding: 0 12px; outline: none; color: var(--h-ink); background: #fafbfc; font-weight: 550; }
+.horizon-decision { padding: 18px 26px; display: flex; align-items: center; gap: 20px; border-top: 1px solid var(--h-line); background: #f8f9fc; }.horizon-decision div { display: grid; gap: 3px; }.horizon-decision span { color: var(--h-royal); font-size: 9px; text-transform: uppercase; letter-spacing: .12em; }.horizon-decision strong { font-size: 11px; }.horizon-decision button { margin-left: auto; min-height: 46px; border: 0; border-radius: 9px; padding: 0 16px; color: #211900; background: var(--h-gold); font-weight: 700; cursor: pointer; }.horizon-decision button b { margin-left: 18px; }
+
+.horizon-footer { margin-bottom: 50px; padding: 23px 30px; display: flex; align-items: center; gap: 42px; border-radius: 17px; color: white; background: var(--h-royal); }.horizon-footer > div { min-width: 160px; display: grid; }.horizon-footer span { color: #c5d2f5; font-size: 9px; text-transform: uppercase; letter-spacing: .15em; }.horizon-footer strong { margin-top: 4px; color: var(--h-gold); font-size: 20px; }.horizon-footer p { margin: 0; color: #d8e1f8; font-size: 11px; line-height: 1.6; }
+
+@media (max-width: 920px) { .horizon-nav nav { display:none; }.horizon-hero { grid-template-columns: 1fr; }.horizon-day { margin-top: 45px; margin-bottom: 45px; }.horizon-colours { grid-template-columns: 1fr 1fr; }.horizon-fields { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .horizon-user span { display:none; }.horizon-hero { min-height: auto; }.horizon-message { padding: 58px 22px; }.horizon-actions { align-items: stretch; flex-direction: column; }.horizon-actions a { width: fit-content; }.horizon-day { margin: 26px 16px; padding: 21px; }.horizon-colours { grid-template-columns: 1fr; }.horizon-decision { align-items: stretch; flex-direction: column; }.horizon-decision button { margin-left: 0; }.horizon-footer { margin: 0 16px 40px; align-items: start; flex-direction: column; gap: 9px; } }

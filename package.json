@@ -1,0 +1,25 @@
+{
+  "name": "yello-energy-sales-crm",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test:pricing": "node scripts/validate-pricing-source.mjs && node scripts/validate-pricing-options.mjs && node scripts/validate-project-requirements.mjs",
+    "test:lead": "node scripts/validate-lead-creation.mjs"
+  },
+  "dependencies": {
+    "next": "16.4.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "typescript": "7.0.2"
+  },
+  "packageManager": "pnpm@10.18.3"
+}
