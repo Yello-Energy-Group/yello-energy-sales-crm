@@ -38,6 +38,7 @@ Use this file for decisions accepted by the user. Do not turn a suggestion into 
 | 2026-10-17 | Lay out Rep Quick Report in two fixed rows: Jack, Jaya, Alex, Nathan and Sam; then Vick, Phillip, Charisma and two New User positions, with Residential and Commercial totals stacked on the right. | Display names omit `Rep`, Vick appears in the allocation and filter, hover details remain, and Approved Leads sits beside Need Attention. This supersedes the earlier quick-report arrangement. |
 | 2026-10-17 | Size the Lead Management register to display at least ten normal rows before internal scrolling, retaining sticky headings. Keep future column show/hide and ordering behind Adjust View. | Management can scan a useful working set without extending the full page, and no separate Add Column action clutters the register. |
 | 2026-10-17 | Remove the redundant Lead Management top bar containing `See the Whole Picture`, the duplicate search box and the standalone notification. | The company view opens directly into the breadcrumb and hero; the operative search remains with the Lead Register controls. |
+| 2026-10-17 | Centre Total Lead and rep-allocation numbers across their complete cards, and keep ten generic demo leads in the preview data for register testing. | The approved visual alignment is unambiguous, while the default Residential view contains more than ten rows to verify the ten-row viewport and internal scrolling without using customer data. |
 
 ## Proposed, not yet approved
 

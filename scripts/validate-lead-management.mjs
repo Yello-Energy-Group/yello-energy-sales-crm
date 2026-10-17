@@ -65,9 +65,12 @@ assert.ok(page.includes("Rep Quick Report"), "The rep quick report must remain v
 assert.ok(page.includes("teamAllocationSummary"), "The persistent rep report must include all reps for the applied period");
 assert.ok(page.includes("repQuickBoard"), "The rep report must keep the approved team allocation layout");
 assert.ok(page.includes("teamRepSlots"), "The rep report must keep the approved rep positions and open user slots");
+assert.equal((page.match(/clientName: "Demo (?:Residential|Commercial) \d{2}"/g) ?? []).length, 10, "The preview must include ten clearly generic demonstration leads");
+assert.ok(page.includes('clientName: "Demo Residential 07"'), "The default Residential register must contain more than ten rows so internal scrolling can be checked");
 assert.ok(!page.includes("See the Whole Picture."), "The redundant top title must stay removed");
 assert.ok(!page.includes("globalSearch"), "Lead search belongs in the register controls, not the removed top bar");
 assert.ok(css.includes("max-height: 620px") && css.includes("scrollbar-gutter: stable"), "The register must show a ten-row working area before internal scrolling");
+assert.ok(css.includes("justify-self: center; align-self: center; color: var(--navy); font-size: 28px; text-align: center;"), "Rep allocation counts must be centred across the complete card");
 assert.ok(page.includes("Make the Next Move Count."), "Lead Management must provide the approved hero message");
 assert.ok(page.includes("Total Leads and Rep Allocation"), "Total Leads must stay with rep allocation totals");
 assert.ok(policy.includes("leadStatusSummary"), "Lead summary totals must use one controlled calculation");

@@ -93,7 +93,7 @@
 .allocationGrid.repQuickGrid { grid-template-columns: repeat(5, minmax(100px, 1fr)); grid-template-rows: repeat(2, minmax(132px, 1fr)); }
 .repQuickGrid article { min-height: 132px; padding: 12px; align-content: stretch; grid-template-rows: 1fr auto auto; }
 .repQuickGrid article > div:first-child { grid-row: 2; align-self: end; }
-.repQuickGrid article > b { grid-row: 1; align-self: start; justify-self: end; }
+.repQuickGrid article > b { grid-row: 1; align-self: center; justify-self: center; }
 .repQuickGrid .allocationBar { grid-row: 3; grid-column: 1 / -1; }
 .repQuickTotals { height: 100%; grid-template-columns: 1fr; grid-template-rows: repeat(2, 1fr); }
 .repQuickTotals article { min-height: 0; grid-template-rows: auto 1fr; align-content: stretch; }
@@ -172,22 +172,22 @@
 .allocationTotals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .allocationTotals article { min-height: 88px; padding: 13px; display: grid; align-content: space-between; border: 1px solid var(--line); border-top: 4px solid var(--gold); border-radius: 3px; background: #fbfcfc; }
 .allocationTotals article span { color: #69757e; text-transform: uppercase; letter-spacing: .08em; font-size: 7px; font-weight: 900; }
-.allocationTotals article strong { color: var(--navy); font-size: 27px; }
+.allocationTotals article strong { justify-self: center; align-self: center; color: var(--navy); font-size: 27px; text-align: center; }
 .allocationTotals .actionTotal { border-top-color: var(--red); background: #fff5f6; }
 .allocationTotals .actionTotal strong { color: var(--red); }
 .allocationBoard .allocationTotals.repQuickTotals { height: 100%; grid-template-columns: 1fr; grid-template-rows: repeat(2, minmax(132px, 1fr)); }
 .allocationBoard .allocationTotals.repQuickTotals article { min-height: 132px; grid-template-rows: auto 1fr; align-content: stretch; }
 .allocationBoard .allocationTotals.repQuickTotals article strong { align-self: center; justify-self: center; font-size: 34px; }
 .allocationGrid { display: grid; grid-template-columns: repeat(2, minmax(180px, 1fr)); gap: 8px; }
-.allocationGrid article { position: relative; min-height: 88px; padding: 14px; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 3px; background: #fbfcfc; }
+.allocationGrid article { position: relative; min-height: 88px; padding: 14px; display: grid; grid-template-columns: 1fr; grid-template-rows: 1fr auto auto; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 3px; background: #fbfcfc; }
 .allocationGrid article.repNeedsAction { border-left: 4px solid var(--red); }
-.allocationGrid article > div:first-child { display: flex; align-items: center; gap: 9px; }
+.allocationGrid article > div:first-child { grid-row: 2; display: flex; align-items: center; gap: 9px; }
 .allocationGrid i { width: 33px; height: 33px; display: grid; place-items: center; border-radius: 50%; color: white; background: var(--green); font: 9px Bahnschrift, sans-serif; }
 .allocationGrid article span { display: grid; }
 .allocationGrid article span strong { color: var(--navy); font-size: 11px; }
 .allocationGrid article span small { color: #8a959d; text-transform: uppercase; letter-spacing: .08em; font-size: 7px; }
-.allocationGrid article > b { color: var(--navy); font-size: 28px; }
-.allocationBar { grid-column: 1 / -1; height: 6px; display: flex; overflow: hidden; border-radius: 1px; background: #e5eaed; }
+.allocationGrid article > b { grid-row: 1; justify-self: center; align-self: center; color: var(--navy); font-size: 28px; text-align: center; }
+.allocationBar { grid-row: 3; grid-column: 1 / -1; height: 6px; display: flex; overflow: hidden; border-radius: 1px; background: #e5eaed; }
 .allocationBar span { display: block !important; height: 100%; }
 .allocationBar .barNew { background: var(--gold); }
 .allocationBar .barApproved { background: var(--green); }
