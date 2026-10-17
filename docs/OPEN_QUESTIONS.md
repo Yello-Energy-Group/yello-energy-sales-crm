@@ -32,3 +32,7 @@ These are intentionally unresolved. Answer them only when they affect the next b
 3. Confirm product families included in the pilot.
 4. Confirm whether release one needs formal quotes/PDFs or only approved pricing and project selection.
 
+## Before Lead Management automation goes live
+
+1. What default first-contact timeframe should be assigned when management has not entered a contact date and time, and should it vary by lead source, working hours or priority?
+

@@ -8,7 +8,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test:pricing": "node scripts/validate-pricing-source.mjs && node scripts/validate-pricing-options.mjs && node scripts/validate-project-requirements.mjs",
-    "test:lead": "node scripts/validate-lead-creation.mjs"
+    "test:lead": "node scripts/validate-lead-creation.mjs",
+    "test:lead-management": "node scripts/validate-lead-management.mjs"
   },
   "dependencies": {
     "next": "16.4.0",

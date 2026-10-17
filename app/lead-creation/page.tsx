@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { FormEvent, useMemo, useState } from "react";
 import { formatLeadReference } from "@/lib/leads/lead-reference";
 import styles from "./lead-creation.module.css";
@@ -180,7 +181,7 @@ export default function LeadCreationPage() {
         </div>
         <nav aria-label="CRM navigation">
           <a href="#"><span>⌂</span>Home</a>
-          <a href="#" className={styles.active}><span>●</span>Leads</a>
+          <Link href="/lead-management" className={styles.active}><span>●</span>Leads</Link>
           <a href="#"><span>◆</span>Deals</a>
           <a href="#"><span>▦</span>Calendar</a>
           <a href="#"><span>◎</span>Pricing</a>
