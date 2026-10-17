@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../app/lead-creation/page.tsx", import.meta.url), "utf8");
+const referenceSource = readFileSync(new URL("../lib/leads/lead-reference.ts", import.meta.url), "utf8");
 
 const requiredFields = ["Lead Type", "Site Type", "System Type", "Appointment Type", "Lead Notes", "Client Name", "Contact 1", "Lead Source"];
 const optionalFields = ["Appointment Time/Date", "Location", "Suburb", "Postcode", "Contact 2", "Email 1", "Email 2", "Company Name", "Business Name", "Industry", "Position", "ABN"];
@@ -30,5 +31,12 @@ assert.ok(source.includes("Upload Files"), "Residential and Commercial contact f
 assert.ok(source.includes("multiple"), "The upload field must accept multiple files");
 assert.ok(source.includes('normalized.includes(firstName)'), "Files must contain the client first name");
 assert.ok(source.includes('normalized.includes("bill") || normalized.includes("meter")'), "Files must be restricted to bill or meter naming");
+assert.ok(source.includes('formatLeadReference("PL", 1000)'), "A new lead must preview the PL stage reference");
+assert.ok(source.includes("Lead ID"), "The automatic lead reference must appear beside the form actions");
+assert.ok(source.includes("the number stays fixed while PL changes to NL, AL, DEAL or DC"), "The UI must explain the approved journey-reference rule");
+for (const stage of ["PL", "NL", "AL", "DEAL", "DC"]) {
+  assert.ok(referenceSource.includes(` ${stage}:`), `Missing lead journey stage: ${stage}`);
+}
+assert.ok(referenceSource.includes('padStart(6, "0")'), "Lead sequence must use one consistent six-digit display");
 
 console.log("Lead Creation field contract validated.");

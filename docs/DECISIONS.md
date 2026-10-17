@@ -20,6 +20,7 @@ Use this file for decisions accepted by the user. Do not turn a suggestion into 
 | 2026-10-17 | Approve Field 1 Lead Creation as the first staged CRM form. | Residential and Commercial contact layouts open from Site Type; Client Name stays above Location, and both support two contacts and two emails. |
 | 2026-10-17 | Accept only Lead Creation filenames containing the client first name plus `bill` or `meter`. | Invalid filenames are rejected before entering the accepted-file list; uploads remain optional at this stage. |
 | 2026-10-17 | Keep form links out of Lead Creation and expose them later as dashboard shortcuts for management and reps. | The lead form stays focused on creating the record while role-appropriate dashboard navigation provides fast access. |
+| 2026-10-17 | Keep one lead sequence number for the complete customer journey and change only its visible lifecycle prefix: `PL`, `NL`, `AL`, `DEAL` or `DC`. | A record such as `PL-001245` can progress to `AL-001245` and `DEAL-001245` without losing its identity; each transition is retained in the Activity Log for dashboard timelines and reporting. |
 
 ## Proposed, not yet approved
 

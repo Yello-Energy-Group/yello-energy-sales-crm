@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { FormEvent, useMemo, useState } from "react";
+import { formatLeadReference } from "@/lib/leads/lead-reference";
 import styles from "./lead-creation.module.css";
 
 const leadTypes = ["New Site", "Existing PV", "ADD PV", "New Construction", "Not Given"];
@@ -108,6 +109,7 @@ export default function LeadCreationPage() {
   const [attempted, setAttempted] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState("");
+  const previewLeadReference = formatLeadReference("PL", 1000);
 
   const update = (field: keyof FormState, value: string) => {
     setSubmitted(false);
@@ -311,10 +313,11 @@ export default function LeadCreationPage() {
               <div className={styles.fieldGrid}><SelectField label="Lead Source" value={form.leadSource} options={leadSources} onChange={(value) => update("leadSource", value)} /></div>
 
               {attempted && !formReady && <div className={styles.formError}>Complete the required fields and fix the highlighted contact details.</div>}
-              {submitted && <div className={styles.success}><b>✓</b><div><strong>Lead ready.</strong><span>This review build has validated the lead. Saving to the live CRM will be connected after approval.</span></div></div>}
+              {submitted && <div className={styles.success}><b>✓</b><div><strong>Lead ready · {previewLeadReference}</strong><span>Saving to the live CRM will be connected after approval. The live CRM will assign the next sequence when saving; the number stays fixed while PL changes to NL, AL, DEAL or DC as the outcome progresses.</span></div></div>}
 
               <div className={styles.actions}>
                 <button type="button" className={styles.secondary} onClick={() => { setForm(initialForm); setAttempted(false); setSubmitted(false); setFiles([]); setFileError(""); }}>Clear</button>
+                <div className={styles.leadId} aria-label={`Lead ID ${previewLeadReference}`}><span>Lead ID</span><strong>{previewLeadReference}</strong></div>
                 <button type="submit" className={styles.primary}>Create Lead <b>→</b></button>
               </div>
             </form>
