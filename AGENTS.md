@@ -10,6 +10,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Yello Energy project rules
 
+## After a feature is approved and locked
+
+- Run the relevant automated tests, TypeScript checks, production build and final visual review before recording completion.
+- Update the approved Excel/Google Sheets backup so it matches the finished software logic and field structure. Lock or rename an approved tab only after the user confirms it is final; remove superseded tabs only when explicitly instructed.
+- Capture clear final screenshots of the approved screen and save them in the organised Google Drive screenshot folder using the agreed field/order naming. Screenshots are a required handoff record, not an optional extra.
+- Commit and push approved code to GitHub only after the user authorises the handoff.
+- Update the Excel `Build Reference Log` with the field name, approved change, source/language type, GitHub file, commit, Excel backup status, locked status and Sydney date/time.
+- Update the rule and decision registers where applicable so later work starts from the approved logic.
+- Confirm the Google Sheet, screenshots, GitHub commit, Build Reference Log and project instructions were all updated before calling the section complete.
+
 - Read `PROJECT.md`, `docs/BUSINESS_RULES.md`, `docs/DECISIONS.md` and `docs/OPEN_QUESTIONS.md` before material feature or pricing changes.
 - Preserve approved field names and build in small user-reviewed stages.
 - Never invent missing prices, rebate rules, commission thresholds or compliance inputs.
