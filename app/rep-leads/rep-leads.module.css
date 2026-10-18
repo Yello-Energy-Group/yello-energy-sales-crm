@@ -1,0 +1,185 @@
+.repHero {
+  min-height: 180px;
+  background:
+    linear-gradient(110deg, rgba(7, 28, 44, .98), rgba(13, 47, 75, .96)),
+    radial-gradient(circle at 88% 20%, rgba(255, 208, 90, .32), transparent 24%);
+}
+
+.repHero > div:first-child {
+  width: min(760px, 100%);
+  max-width: none;
+}
+
+.workCard { margin-top: 22px; }
+
+.headingActions { display: flex; align-items: center; gap: 10px; }
+.organizerTabs { display: flex; border: 1px solid #d6dfe5; border-radius: 3px; overflow: hidden; }
+.organizerTabs button { min-height: 42px; padding: 0 13px; border: 0; border-right: 1px solid #d6dfe5; color: #62717c; background: #f8fafb; font-family: inherit; font-size: 9px; font-weight: 900; cursor: pointer; }
+.organizerTabs button:last-child { border-right: 0; }
+.organizerTabs button.activeOrganizerTab { color: #081b2b; background: #ffd05a; }
+
+.createOwnLead {
+  min-width: 160px;
+  height: 42px;
+  padding: 0 16px;
+}
+
+.toolbar {
+  padding: 16px 22px;
+  display: grid;
+  grid-template-columns: minmax(270px, 1.3fr) minmax(130px, .55fr) minmax(120px, .45fr) minmax(120px, .45fr) 120px 82px;
+  gap: 10px;
+  align-items: end;
+  background: #f7f9fa;
+}
+
+.toolbar label { display: grid; gap: 6px; }
+.toolbar label > span {
+  color: #69757e;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  font-size: 8px;
+  font-weight: 900;
+}
+
+.toolbar input,
+.toolbar select,
+.toolbar button {
+  width: 100%;
+  height: 42px;
+  box-sizing: border-box;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 10px;
+}
+
+.toolbar input,
+.toolbar select {
+  padding: 0 11px;
+  border: 1px solid #ced7dd;
+  color: #17202a;
+  background: white;
+}
+
+.toolbar button { font-weight: 900; cursor: pointer; }
+.searchButton { border: 0; color: white; background: #10786a; box-shadow: 0 8px 18px rgba(16, 120, 106, .18); }
+.searchField div { position: relative; }
+.searchField div b { position: absolute; left: 12px; top: 12px; color: #10786a; }
+.searchField div input { padding-left: 35px; }
+
+.repTable table { min-width: 1370px; }
+.contactStack { display: grid; gap: 4px; }
+.contactStack a { color: #0d2f4b; font-weight: 700; text-decoration: none; }
+.contactStack a:hover { color: #e86c20; text-decoration: underline; }
+.createdDate { margin-top: 4px; display: block; color: #7c8992; font-size: 8px; }
+.nextAction { color: #10786a; font-family: Bahnschrift, sans-serif; font-size: 10px; }
+.documentCount { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 2px; color: #081b2b; background: #ffd05a; }
+
+.kanbanWrap { padding: 18px 20px 24px; display: grid; grid-auto-flow: column; grid-auto-columns: 252px; gap: 10px; overflow-x: auto; background: #eef3f6; scrollbar-gutter: stable; }
+.kanbanColumn { min-height: 520px; border: 1px solid #d7e0e5; border-top: 4px solid #0d2f4b; border-radius: 3px; background: #f8fafb; }
+.kanbanColumn.approvedColumn { border-top-color: #10786a; }
+.kanbanColumn.rejectedColumn { border-top-color: #aa1624; }
+.kanbanColumn > header { min-height: 48px; padding: 10px 11px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #dfe6ea; }
+.kanbanColumn > header span { color: #0d2f4b; text-transform: uppercase; letter-spacing: .07em; font-size: 9px; font-weight: 900; }
+.kanbanColumn > header b { min-width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; color: white; background: #0d2f4b; font-size: 8px; }
+.kanbanColumn.keyStageColumn > header span { font-weight: 950; letter-spacing: .09em; }
+.kanbanColumn > div { padding: 8px; display: grid; align-content: start; gap: 8px; }
+.kanbanColumn article { position: relative; padding: 12px; display: grid; gap: 7px; border: 1px solid #dbe3e8; border-left: 4px solid #0d2f4b; border-radius: 3px; background: white; box-shadow: 0 7px 18px rgba(18, 42, 58, .06); cursor: grab; }
+.kanbanColumn article.bookedCard { border-left-color: #ffd05a; box-shadow: inset 0 3px #ffd05a, 0 7px 18px rgba(18, 42, 58, .06); }
+.bookedBadge { width: max-content; padding: 4px 7px; color: #5f4300; background: #fff0ad; text-transform: uppercase; letter-spacing: .06em; font-size: 7px; font-weight: 900; }
+.kanbanColumn article > a:first-of-type { color: #0d2f4b; font-size: 13px; font-weight: 900; text-decoration: none; }
+.kanbanColumn article > a:not(:first-of-type) { color: #10786a; font-size: 9px; font-weight: 800; text-decoration: none; }
+.kanbanColumn article > small { color: #798791; font-size: 8px; }
+.kanbanColumn article > p { margin: 0; color: #566570; font: 9px/1.45 "Segoe UI", sans-serif; }
+.kanbanColumn article > dl { margin: 2px 0; display: grid; gap: 4px; }
+.kanbanColumn article > dl div { display: flex; justify-content: space-between; gap: 10px; }
+.kanbanColumn dt { color: #78858e; text-transform: uppercase; letter-spacing: .05em; font-size: 7px; font-weight: 800; }
+.kanbanColumn dd { margin: 0; color: #0d2f4b; font-size: 8px; font-weight: 800; text-align: right; }
+.kanbanColumn article > strong { color: #10786a; font-size: 9px; }
+.openActivityButton { min-height: 31px; padding: 0 9px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #b9c9d3; border-radius: 2px; color: #0d2f4b; background: white; font-family: inherit; font-size: 8px; font-weight: 900; text-decoration: none; white-space: nowrap; }
+.openActivityButton:hover { color: white; background: #0d2f4b; }
+.inlineActivityLink { margin-top: 6px; padding: 4px 6px; display: inline-block; border: 1px solid #b9c9d3; border-radius: 2px; color: #0d2f4b; background: white; font-family: inherit; font-size: 7px; font-weight: 900; text-decoration: none; }
+.inlineActivityLink:hover { color: white; background: #0d2f4b; }
+.kanbanColumn article > label { display: grid; gap: 4px; }
+.kanbanColumn article > label span { color: #7a8790; text-transform: uppercase; font-size: 7px; font-weight: 900; }
+.kanbanColumn article select { width: 100%; height: 32px; border: 1px solid #cfd8de; border-radius: 2px; color: #273946; background: #f8fafb; font-family: inherit; font-size: 8px; }
+.emptyColumn { margin: 18px 0; color: #9aa6ae; text-align: center; font: 9px "Segoe UI", sans-serif; }
+
+.calendarView { padding: 22px; background: #f7f9fa; }
+.calendarHeading { display: flex; align-items: end; justify-content: space-between; gap: 20px; }
+.calendarHeading span { color: #e86c20; text-transform: uppercase; letter-spacing: .1em; font-size: 8px; font-weight: 900; }
+.calendarHeading h3 { margin: 4px 0 0; color: #0d2f4b; font-size: 21px; }
+.calendarHeading p { margin: 0; color: #6e7d88; font: 10px/1.5 "Segoe UI", sans-serif; }
+.calendarHeading p b { color: #10786a; }
+.calendarWeekdays { margin-top: 16px; display: grid; grid-template-columns: repeat(7, 1fr); border: 1px solid #d9e1e6; border-bottom: 0; background: #0d2f4b; }
+.calendarWeekdays span { padding: 9px; color: white; border-right: 1px solid rgba(255,255,255,.13); text-align: center; text-transform: uppercase; letter-spacing: .08em; font-size: 8px; font-weight: 900; }
+.calendarWeekdays span:last-child { border-right: 0; }
+.calendarGrid { display: grid; grid-template-columns: repeat(7, minmax(105px, 1fr)); border-top: 1px solid #d9e1e6; border-left: 1px solid #d9e1e6; overflow-x: auto; }
+.calendarGrid > section, .calendarBlank { min-height: 128px; padding: 8px; border-right: 1px solid #d9e1e6; border-bottom: 1px solid #d9e1e6; background: white; }
+.calendarBlank { background: #f0f3f5; }
+.calendarGrid > section > time { width: 24px; height: 24px; display: grid; place-items: center; margin-left: auto; color: #5f6d77; font-size: 9px; font-weight: 900; }
+.calendarGrid > section.calendarDayBooked { background: #fffdf7; }
+.calendarGrid article { margin-top: 5px; padding: 7px; display: grid; gap: 3px; border-left: 4px solid #ffd05a; background: #fff0ad; box-shadow: 0 4px 10px rgba(91, 70, 10, .08); }
+.calendarGrid article span { color: #6d5000; font-size: 7px; font-weight: 900; }
+.calendarGrid article a { overflow: hidden; color: #332800; font-size: 9px; font-weight: 900; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.calendarGrid article a:last-child { padding: 0; border: 0; color: #0d2f4b; background: transparent; text-align: left; font-family: inherit; font-size: 7px; font-weight: 900; text-decoration: none; }
+
+.meetingsView { padding: 22px; background: #f7f9fa; }
+.meetingsHeading span { color: #e86c20; text-transform: uppercase; letter-spacing: .1em; font-size: 8px; font-weight: 900; }
+.meetingsHeading h3 { margin: 4px 0 0; color: #0d2f4b; font-size: 21px; }
+.meetingTabs { margin-top: 16px; display: flex; border-bottom: 1px solid #d5dfe5; }
+.meetingTabs button { min-height: 40px; padding: 0 17px; border: 0; border-top: 3px solid transparent; color: #667681; background: transparent; font-family: inherit; font-size: 9px; font-weight: 900; cursor: pointer; }
+.meetingTabs button.activeMeetingTab { color: #0d2f4b; border-top-color: #ffd05a; background: white; }
+.meetingList { margin-top: 12px; display: grid; gap: 8px; }
+.meetingList article { min-height: 78px; padding: 12px 14px; display: grid; grid-template-columns: 145px minmax(170px, .75fr) minmax(230px, 1.1fr) minmax(160px, .7fr) 135px; align-items: center; gap: 14px; border: 1px solid #e1d297; border-left: 6px solid #ffd05a; background: #fffdf7; }
+.meetingList time { color: #6b4d00; font-size: 10px; font-weight: 900; }
+.meetingList article > div { display: grid; gap: 3px; }
+.meetingList article > div a { color: #0d2f4b; font-size: 12px; font-weight: 900; text-decoration: none; }
+.meetingList article > div span { color: #75838c; font-size: 8px; }
+.meetingList article > p { margin: 0; color: #4f606c; font: 9px/1.45 "Segoe UI", sans-serif; }
+.meetingList article > strong { color: #10786a; font-size: 9px; }
+.keyStatus { font-weight: 950 !important; letter-spacing: .045em; }
+.repTable tbody tr.bookedRow td { background:#fff8d8; border-bottom-color:#e6cf79; }
+.repTable tbody tr.bookedRow td:first-child { box-shadow:inset 5px 0 0 #ffd05a; }
+.bookingView { padding: 22px; background: #f7f9fa; }
+.bookingView > header { padding: 17px 19px; display: flex; align-items: center; justify-content: space-between; gap: 20px; color: white; background: #0d2f4b; border-left: 6px solid #ffd05a; }
+.bookingView > header span { color: #ffd05a; text-transform: uppercase; letter-spacing: .1em; font-size: 8px; font-weight: 900; }
+.bookingView > header h3 { margin: 4px 0; font-size: 20px; }
+.bookingView > header p { margin: 0; color: #c7d4df; font: 9px/1.45 "Segoe UI", sans-serif; }
+.bookingView > header b { padding: 8px 10px; color: #0d2f4b; background: #ffd05a; font-size: 8px; text-transform: uppercase; }
+.bookingControls { padding: 16px 0 12px; display: grid; grid-template-columns: minmax(280px, 1fr) 220px; gap: 12px; }
+.bookingControls label { display: grid; gap: 5px; }
+.bookingControls label span { color: #64737e; text-transform: uppercase; letter-spacing: .06em; font-size: 7px; font-weight: 900; }
+.bookingControls select, .bookingControls input { min-height: 42px; padding: 8px 10px; border: 1px solid #c5d0d7; color: #233844; background: white; font-family: inherit; font-size: 9px; }
+.timeSlots { display: grid; grid-template-columns: repeat(4, minmax(125px, 1fr)); gap: 8px; }
+.timeSlots button { min-height: 58px; padding: 9px; display: grid; gap: 3px; border: 1px solid #b9c8d1; color: #0d2f4b; background: white; font-family: inherit; cursor: pointer; }
+.timeSlots button strong { font-size: 11px; }
+.timeSlots button span { color: #10786a; font-size: 7px; font-weight: 900; text-transform: uppercase; }
+.timeSlots button.selectedTime { border-color: #ffd05a; box-shadow: inset 0 -4px #ffd05a; background: #fff9df; }
+.timeSlots button:disabled { color: #7b8790; border-color: #d8dfe3; background: #e8ecef; cursor: not-allowed; }
+.timeSlots button:disabled span { color: #aa1624; }
+.bookingView > footer { margin-top: 15px; padding-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 18px; border-top: 1px solid #d5dfe5; }
+.bookingView > footer span { color: #50616c; font-size: 9px; font-weight: 800; }
+.bookingView > footer button { min-height: 42px; padding: 0 18px; border: 0; color: #171200; background: #ffd05a; font-family: inherit; font-size: 9px; font-weight: 900; cursor: pointer; }
+.bookingView > footer button:disabled { color: #7b8790; background: #dce1e5; cursor: not-allowed; }
+
+@media (max-width: 1050px) {
+  .headingActions { align-items: flex-end; flex-direction: column; }
+  .toolbar { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 720px) {
+  .repHero > div:first-child { width: auto; }
+  .toolbar { grid-template-columns: 1fr; }
+  .createOwnLead { width: 100%; }
+  .organizerTabs { width: 100%; }
+  .organizerTabs button { flex: 1; }
+  .calendarHeading { align-items: flex-start; flex-direction: column; }
+  .calendarView { overflow-x: auto; }
+  .calendarWeekdays, .calendarGrid { min-width: 760px; }
+  .meetingTabs { display: grid; grid-template-columns: 1fr 1fr; }
+  .meetingList article { grid-template-columns: 1fr; gap: 6px; }
+  .bookingView > header, .bookingView > footer { align-items: flex-start; flex-direction: column; }
+  .bookingControls { grid-template-columns: 1fr; }
+  .timeSlots { grid-template-columns: 1fr 1fr; }
+}

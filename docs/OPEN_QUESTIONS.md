@@ -36,3 +36,7 @@ These are intentionally unresolved. Answer them only when they affect the next b
 
 1. What default first-contact timeframe should be assigned when management has not entered a contact date and time, and should it vary by lead source, working hours or priority?
 
+## Before calendar integration goes live
+
+1. Confirm the production Google Calendar account/ownership model, event duration rules, working-day rules, timezone enforcement, reschedule/cancellation permissions and conflict handling before replacing the approved prototype meeting store.
+

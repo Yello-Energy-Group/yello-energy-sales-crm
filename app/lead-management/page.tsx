@@ -11,7 +11,7 @@ import {
 } from "@/lib/leads/lead-management";
 import styles from "./lead-management.module.css";
 
-const previewLeads: LeadSummary[] = [
+export const previewLeads: LeadSummary[] = [
   {
     id: "PL-001000",
     leadCost: 50,
@@ -527,6 +527,7 @@ export default function LeadManagementPage() {
       "Lead Status",
       "Lead Owner",
       "Lead Source",
+      "Bill Amount",
       "Book Date - Time",
       "Lead Notes",
       "Lead Creation Date",
@@ -729,6 +730,7 @@ export default function LeadManagementPage() {
                     <th>Lead Status</th>
                     <th>Lead Owner</th>
                     <th>Lead Source</th>
+                    <th>Bill Amount</th>
                     <th>Book Date - Time</th>
                     <th>Lead Notes</th>
                     <th>Lead Creation Date</th>
@@ -742,9 +744,10 @@ export default function LeadManagementPage() {
                     <tr key={lead.id}>
                       <td><strong className={styles.leadId}>{lead.id}</strong></td>
                       <td><Link className={styles.clientLink} href={`/client-profile?leadId=${lead.id}`}>{lead.clientName}<span>Open record →</span></Link></td>
-                      <td><span className={`${styles.status} ${styles[lead.leadStatus.toLowerCase().replaceAll(" ", "")]}`}>{lead.leadStatus}</span>{actionFlags.get(lead.id)?.needsAction && <span className={styles.actionFlag} title={actionFlags.get(lead.id)?.reason}>Need Attention</span>}</td>
+                      <td><span className={`${styles.status} ${styles[lead.leadStatus.toLowerCase().replace(/[^a-z0-9]/g, "")]}`}>{lead.leadStatus}</span>{actionFlags.get(lead.id)?.needsAction && <span className={styles.actionFlag} title={actionFlags.get(lead.id)?.reason}>Need Attention</span>}</td>
                       <td><span className={styles.owner}><i>{lead.leadOwner.split(" ").map((part) => part[0]).join("")}</i>{lead.leadOwner}</span></td>
                       <td>{lead.leadSource}</td>
+                      <td>{lead.billAmount !== undefined ? `$${lead.billAmount.toLocaleString("en-AU")}` : "Not Given"}</td>
                       <td>{lead.bookDateTime ? dateTimeFormatter.format(new Date(lead.bookDateTime)) : lead.contactDueAt ? <span className={styles.contactDue}>Contact by {dateTimeFormatter.format(new Date(lead.contactDueAt))}</span> : <span className={styles.actionFlag}>Contact time required</span>}</td>
                       <td><p className={styles.notes}>{lead.leadNotes}</p></td>
                       <td>{dateFormatter.format(new Date(lead.leadCreationDate))}</td>
@@ -754,7 +757,7 @@ export default function LeadManagementPage() {
                     </tr>
                   ))}
                   {!filteredLeads.length && (
-                    <tr><td colSpan={11}><div className={styles.emptyState}><strong>No leads match this view.</strong><span>Clear the search or reporting period and try again.</span></div></td></tr>
+                    <tr><td colSpan={12}><div className={styles.emptyState}><strong>No leads match this view.</strong><span>Clear the search or reporting period and try again.</span></div></td></tr>
                   )}
                 </tbody>
               </table>

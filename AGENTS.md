@@ -76,3 +76,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Keep Total Leads and Lead Allocation by Rep together as a quick board showing total, residential, commercial and Needs Action counts. Use controlled status colours and reveal each rep's status mix on hover.
 - Prefer flat, square operational cards with minimal corner rounding in Lead Management.
 - Run the relevant validation, TypeScript and production-build checks before handoff.
+- Keep the rep Activity Log inside Client Profile focused on client contact. Reps may append `Call`, `SMS`, `WhatsApp`, `Email` and `Face to Face` entries, but cannot edit/delete submitted entries or access the full management audit history.
+- The Rep Lead Workspace has List, Kanban, Calendar, Upcoming Meetings and Book a Meeting views backed by the same role-filtered leads. Use the approved Kanban sequence and persist each move as an auditable status event in production.
+- Render `New Lead`, `Approved`, `Contacted`, `Nurture` and `Rejected` as bold uppercase key labels. Use Yello to identify a lead with a booked meeting.
+- Meeting availability runs in half-hour slots from 8:00 AM through 7:00 PM. A booking blocks its slot and must appear consistently in the lead record, Calendar and Upcoming Meetings. Browser storage is prototype-only; production requires server-side conflict-safe persistence, role enforcement and the approved calendar integration.

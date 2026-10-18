@@ -2,6 +2,16 @@ export type LeadSiteType = "Residential" | "Commercial";
 
 export type LeadStatus =
   | "New Lead"
+  | "Attempt 1"
+  | "Attempt 2"
+  | "Attempt 3"
+  | "Attempt 4"
+  | "Attempted 5+"
+  | "Contacted"
+  | "Call Back 1"
+  | "Call Back 2"
+  | "Call Back 3"
+  | "Call Back 4+"
   | "Assigned"
   | "Working On It"
   | "No Contact"
@@ -31,6 +41,8 @@ export type LeadSummary = {
   contactDueAt?: string;
   contact: string;
   email?: string;
+  billAmount?: number;
+  documentsGiven?: number;
 };
 
 export type LeadViewer =

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { formatLeadReference } from "@/lib/leads/lead-reference";
 import styles from "./lead-creation.module.css";
 
@@ -33,6 +33,7 @@ const leadSources = [
   "Call Centre - 1",
   "Call Centre - 2",
 ];
+const repLeadSources = ["Yello - Referral", "Yello - Self Generated"];
 
 type FormState = {
   leadType: string;
@@ -110,7 +111,16 @@ export default function LeadCreationPage() {
   const [attempted, setAttempted] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState("");
+  const [repMode, setRepMode] = useState(false);
   const previewLeadReference = formatLeadReference("PL", 1000);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mode") === "rep") {
+      setRepMode(true);
+      setForm((current) => ({ ...current, leadSource: "Yello - Self Generated" }));
+    }
+  }, []);
 
   const update = (field: keyof FormState, value: string) => {
     setSubmitted(false);
@@ -311,7 +321,8 @@ export default function LeadCreationPage() {
                 </section>
               </div>}
 
-              <div className={styles.fieldGrid}><SelectField label="Lead Source" value={form.leadSource} options={leadSources} onChange={(value) => update("leadSource", value)} /></div>
+              {repMode && <div className={styles.success}><b>✓</b><div><strong>This lead will be allocated to Jack automatically.</strong><span>Reps can create only their own Self Generated or Referral leads. Lead Owner is assigned by the system and cannot be changed here.</span></div></div>}
+              <div className={styles.fieldGrid}><SelectField label="Lead Source" value={form.leadSource} options={repMode ? repLeadSources : leadSources} onChange={(value) => update("leadSource", value)} /></div>
 
               {attempted && !formReady && <div className={styles.formError}>Complete the required fields and fix the highlighted contact details.</div>}
               {submitted && <div className={styles.success}><b>✓</b><div><strong>Lead ready · {previewLeadReference}</strong><span>Saving to the live CRM will be connected after approval. The live CRM will assign the next sequence when saving; the number stays fixed while PL changes to NL, AL, DEAL or DC as the outcome progresses.</span></div></div>}

@@ -79,6 +79,19 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | Management displays events newest to oldest and selects the latest event first, while immutable timestamps preserve the complete chronology. | Approved |
 | The journey display order is `Lead Created`, `Nurture`, `Rejected`, `Approved`, `Deal`, `Deal Lost`, `Sale Submitted`. Rejected and Deal Lost are alternative outcomes, not mandatory steps. | Approved |
 | Preserve both current stage and furthest stage reached for reporting and drop-off analysis. | Approved |
+| The rep Activity Log is a focused client workspace, not the complete management audit view. Reps may append client-contact notes using `Call`, `SMS`, `WhatsApp`, `Email` or `Face to Face`; submitted entries cannot be edited or deleted by the rep. | Approved |
+
+## Rep Lead Workspace
+
+| Rule | Status |
+| --- | --- |
+| A rep sees only leads allocated to that rep plus leads the rep creates through the approved self-generated/referral flow. | Approved |
+| The Rep Lead Workspace provides List, Kanban, Calendar, Upcoming Meetings and Book a Meeting views over the same lead records. | Approved |
+| The Kanban stages are `New Lead`, `Attempt 1`, `Attempt 2`, `Attempt 3`, `Attempt 4`, `Attempted 5+`, `Contacted`, `Call Back 1`, `Call Back 2`, `Call Back 3`, `Call Back 4+`, `Nurture`, `Approved` and `Rejected`. Moving a card changes the lead's current status and must create an auditable status event in production. | Approved |
+| `New Lead`, `Approved`, `Contacted`, `Nurture` and `Rejected` are displayed in bold uppercase wherever they act as key status labels. | Approved |
+| Meetings use available half-hour slots from 8:00 AM through 7:00 PM. A booked slot is blocked from reuse and the booking appears consistently in the lead record, Calendar and Upcoming Meetings. | Approved |
+| A lead with a booked meeting is highlighted in Yello across the operational lead views. | Approved |
+| Calendar synchronisation must use the approved connected calendar integration as the production source of truth. Prototype browser storage is review-only and must be replaced by server-side persistence, role checks and conflict-safe booking before deployment. | Approved |
 
 ## Product-specific working rules
 

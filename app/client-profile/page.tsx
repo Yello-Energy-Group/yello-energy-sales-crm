@@ -2,11 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ChangeEvent, ReactNode, useMemo, useState } from "react";
+import { ChangeEvent, ReactNode, useEffect, useMemo, useState } from "react";
 import { calculateBatteryUnitCount } from "@/lib/battery-calculations.mjs";
 import { calculateContractExtraSummary, calculateDealDiscount } from "@/lib/extra-calculations.mjs";
 import { getProductGroupsForSystemType, type ContractSystemType } from "@/lib/product-system-groups.mjs";
 import { calculateRackingKitCount, calculateRailCount } from "@/lib/racking-calculations.mjs";
+import { loadRepWorkspace, updateStoredLead } from "@/lib/leads/rep-workspace-storage";
+import type { LeadStatus } from "@/lib/leads/lead-management";
 import "./client-profile.css";
 
 type SectionKey =
@@ -28,6 +30,15 @@ type FinanceProvider = "Plenti" | "Brighte" | "Energy Eaze" | "Creditex" | "NSW 
 type FinanceStatus = "Pending" | "Applied" | "Not Applied" | "Rejected" | "New Vendor" | "Approved";
 type ExtraTreatment = "Charged" | "Included";
 type SubmissionPath = "approved" | "management";
+type RepActivitySource = "Call" | "SMS" | "WhatsApp" | "Email" | "Face to Face" | "Calendar";
+type RepActivityEntry = {
+  id: string;
+  createdAt: string;
+  person: "Jack" | "System";
+  source: RepActivitySource;
+  detail: string;
+  followUpAt?: string;
+};
 type ContractExtra = {
   id: string;
   name: string;
@@ -101,6 +112,7 @@ const documentTypeRules = [
 type DocumentType = typeof documentTypeRules[number]["label"];
 const mandatoryDocumentTypes = documentTypeRules.filter((type) => type.required).map((type) => type.label);
 const financeProviders: FinanceProvider[] = ["Plenti", "Brighte", "Energy Eaze", "Creditex", "NSW Rebate - Plenti", "NSW Rebate - Brighte"];
+const clientMeetingTimes = ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00"];
 
 function Field({ label, required, children, hint }: { label: string; required?: boolean; children: ReactNode; hint?: string }) {
   return (
@@ -141,7 +153,16 @@ export default function ClientProfilePage() {
   const [gridConnection, setGridConnection] = useState<GridConnection>("New Connect");
   const [nmi, setNmi] = useState("");
   const [gridProvider, setGridProvider] = useState<GridProvider>("");
+  const [billAmount, setBillAmount] = useState("");
   const [clientName, setClientName] = useState("Aarav Sharma");
+  const [clientPhone, setClientPhone] = useState("0400 123 456");
+  const [clientEmail, setClientEmail] = useState("aarav@example.com");
+  const [clientLocation, setClientLocation] = useState("12 Solar Street");
+  const [clientSuburb, setClientSuburb] = useState("Parramatta");
+  const [clientPostcode, setClientPostcode] = useState("2150");
+  const [selectedLeadId, setSelectedLeadId] = useState("PL-001000");
+  const [leadStatus, setLeadStatus] = useState<LeadStatus>("New Lead");
+  const [leadBookedAt, setLeadBookedAt] = useState<string | undefined>();
   const [selectedDocumentTypes, setSelectedDocumentTypes] = useState<DocumentType[]>(["Meter Pic"]);
   const [documents, setDocuments] = useState<ClientDocument[]>([
     { name: "Aarav bill.pdf", label: "Electricity Bill" },
@@ -163,8 +184,43 @@ export default function ClientProfilePage() {
   const [manualApprovalRequested, setManualApprovalRequested] = useState(false);
   const [submissionPath, setSubmissionPath] = useState<SubmissionPath | null>(null);
   const [submissionMessageIndex, setSubmissionMessageIndex] = useState<number | null>(null);
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [activitySource, setActivitySource] = useState<RepActivitySource>("Call");
+  const [activityDetail, setActivityDetail] = useState("");
+  const [activityFollowUp, setActivityFollowUp] = useState("");
+  const [repActivityEntries, setRepActivityEntries] = useState<RepActivityEntry[]>([]);
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const [meetingDate, setMeetingDate] = useState("2026-10-20");
+  const [meetingTime, setMeetingTime] = useState("");
+  const [workspaceMeetings, setWorkspaceMeetings] = useState(() => loadRepWorkspace());
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const leadId = params.get("leadId") ?? "PL-001000";
+    const workspace = loadRepWorkspace();
+    const selectedLead = workspace[leadId];
+    setSelectedLeadId(leadId);
+    setWorkspaceMeetings(workspace);
+    if (selectedLead) {
+      setClientName(selectedLead.clientName);
+      setClientPhone(selectedLead.contact);
+      setClientEmail(selectedLead.email ?? "");
+      setLeadStatus(selectedLead.leadStatus);
+      setLeadBookedAt(selectedLead.bookDateTime);
+    }
+    if (params.get("activity") === "open") setActivityOpen(true);
+    if (params.get("meeting") === "book") setBookingOpen(true);
+  }, []);
 
   const activeIndex = sections.findIndex((section) => section.key === activeSection);
+  const blockedClientMeetingSlots = useMemo(() => new Map(Object.values(workspaceMeetings).flatMap((lead) => {
+    if (!lead.bookDateTime) return [];
+    const booked = new Date(lead.bookDateTime);
+    const bookedDate = `${booked.getFullYear()}-${String(booked.getMonth() + 1).padStart(2, "0")}-${String(booked.getDate()).padStart(2, "0")}`;
+    if (bookedDate !== meetingDate) return [];
+    const bookedTime = `${String(booked.getHours()).padStart(2, "0")}:${String(booked.getMinutes()).padStart(2, "0")}`;
+    return [[bookedTime, lead.clientName] as const];
+  })), [meetingDate, workspaceMeetings]);
   const firstName = useMemo(() => clientName.trim().split(/\s+/)[0].toLowerCase(), [clientName]);
   const showSiteVisitChecks = siteVisitStatus !== "Visit not Required" || remoteVisitOptions.length > 0;
   const inspectionRequested = siteVisitStatus === "Request Inspection" || remoteVisitOptions.includes("Request Inspection");
@@ -224,16 +280,16 @@ export default function ClientProfilePage() {
     { id: "client-name", label: "Client Name", value: clientName },
     { id: "client-position", label: "Position", value: "Director" },
     { id: "client-abn", label: "ABN", value: "12 345 678 901" },
-    { id: "client-phone", label: "Phone", value: "0400 123 456" },
-    { id: "client-email", label: "Email", value: "aarav@example.com" },
-    { id: "client-location", label: "Location", value: "12 Solar Street" },
-    { id: "client-suburb-postcode", label: "Suburb & Postcode", value: "Parramatta NSW 2150" },
+    { id: "client-phone", label: "Phone", value: clientPhone || "Not Given" },
+    { id: "client-email", label: "Email", value: clientEmail || "Not Given" },
+    { id: "client-location", label: "Location", value: clientLocation || "Not Given" },
+    { id: "client-suburb-postcode", label: "Suburb & Postcode", value: `${clientSuburb} ${clientPostcode}`.trim() || "Not Given" },
   ] : [
     { id: "client-name", label: "Client Name", value: clientName },
-    { id: "client-phone", label: "Phone", value: "0400 123 456" },
-    { id: "client-email", label: "Email", value: "aarav@example.com" },
-    { id: "client-location", label: "Location", value: "12 Solar Street" },
-    { id: "client-suburb-postcode", label: "Suburb & Postcode", value: "Parramatta NSW 2150" },
+    { id: "client-phone", label: "Phone", value: clientPhone || "Not Given" },
+    { id: "client-email", label: "Email", value: clientEmail || "Not Given" },
+    { id: "client-location", label: "Location", value: clientLocation || "Not Given" },
+    { id: "client-suburb-postcode", label: "Suburb & Postcode", value: `${clientSuburb} ${clientPostcode}`.trim() || "Not Given" },
     { id: "client-type", label: "Client Type", value: siteType },
   ];
   const productChecklist = [
@@ -255,6 +311,7 @@ export default function ClientProfilePage() {
       { id: "site-phase", label: "Phase Type", value: "One - Phase" },
       { id: "site-roof", label: "Roof Type", value: "Tile" },
       { id: "site-height", label: "Height", value: "Single" },
+      { id: "site-bill-amount", label: "Bill Amount", value: billAmount ? `$${Number(billAmount).toLocaleString("en-AU")}` : "Not Given" },
       { id: "site-visit-check", label: "Site Visit", value: siteVisitStatus },
       { id: "site-remote", label: "Remote Site Visit", value: remoteVisitOptions.length ? remoteVisitOptions.join(", ") : "Not used" },
     ] },
@@ -317,6 +374,45 @@ export default function ClientProfilePage() {
   function toggleDocumentType(type: DocumentType) {
     setSelectedDocumentTypes((current) => current.includes(type) ? current.filter((item) => item !== type) : [...current, type]);
     setFileError("");
+  }
+
+  function submitActivityEntry() {
+    const detail = activityDetail.trim();
+    if (!detail) return;
+    const entry: RepActivityEntry = {
+      id: `rep-activity-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      person: "Jack",
+      source: activitySource,
+      detail,
+      followUpAt: activityFollowUp || undefined,
+    };
+    setRepActivityEntries((current) => [entry, ...current]);
+    setActivityDetail("");
+    setActivityFollowUp("");
+  }
+
+  function openProfileSection(section: SectionKey) {
+    setActiveSection(section);
+    setActivityOpen(false);
+    setBookingOpen(false);
+    setProfileSourceOpen(false);
+  }
+
+  function confirmClientMeeting() {
+    if (!meetingDate || !meetingTime || blockedClientMeetingSlots.has(meetingTime)) return;
+    const bookedAt = new Date(`${meetingDate}T${meetingTime}:00`).toISOString();
+    updateStoredLead(selectedLeadId, { bookDateTime: bookedAt }, { id: selectedLeadId, clientName, contact: clientPhone, email: clientEmail || undefined, leadStatus, bookDateTime: bookedAt });
+    setLeadBookedAt(bookedAt);
+    setWorkspaceMeetings(loadRepWorkspace());
+    setRepActivityEntries((current) => [{
+      id: `calendar-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      person: "System",
+      source: "Calendar",
+      detail: `Meeting booked for ${new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short" }).format(new Date(bookedAt))}.`,
+    }, ...current]);
+    setMeetingTime("");
   }
 
   function submitDeal() {
@@ -383,9 +479,9 @@ export default function ClientProfilePage() {
               {siteType === "Residential" ? (
                 <>
                   <Field label="Client Name" required><input value={clientName} onChange={(event) => setClientName(event.target.value)} /></Field>
-                  <Field label="Contact 1" required><input type="tel" defaultValue="0400 123 456" /></Field>
+                  <Field label="Contact 1" required><input type="tel" value={clientPhone} onChange={(event) => setClientPhone(event.target.value)} /></Field>
                   <Field label="Contact 2"><input type="tel" placeholder="Optional" /></Field>
-                  <Field label="Email 1"><input type="email" defaultValue="aarav@example.com" /></Field>
+                  <Field label="Email 1"><input type="email" value={clientEmail} onChange={(event) => setClientEmail(event.target.value)} /></Field>
                   <Field label="Email 2"><input type="email" placeholder="Optional" /></Field>
                 </>
               ) : (
@@ -396,15 +492,15 @@ export default function ClientProfilePage() {
                   <Field label="Client Name" required><input value={clientName} onChange={(event) => setClientName(event.target.value)} /></Field>
                   <Field label="Position"><select defaultValue="Director"><option>Director</option><option>Owner</option><option>Partner</option><option>CEO</option><option>Sole Trader</option><option>Other</option></select></Field>
                   <Field label="ABN"><input defaultValue="12 345 678 901" /></Field>
-                  <Field label="Contact 1" required><input type="tel" defaultValue="0400 123 456" /></Field>
+                  <Field label="Contact 1" required><input type="tel" value={clientPhone} onChange={(event) => setClientPhone(event.target.value)} /></Field>
                   <Field label="Contact 2"><input type="tel" placeholder="Optional" /></Field>
-                  <Field label="Email 1"><input type="email" defaultValue="aarav@example.com" /></Field>
+                  <Field label="Email 1"><input type="email" value={clientEmail} onChange={(event) => setClientEmail(event.target.value)} /></Field>
                   <Field label="Email 2"><input type="email" placeholder="Optional" /></Field>
                 </>
               )}
-              <Field label="Location" required><input defaultValue="12 Solar Street" /></Field>
-              <Field label="Suburb" required><input defaultValue="Parramatta" /></Field>
-              <Field label="Postcode" required><input inputMode="numeric" defaultValue="2150" /></Field>
+              <Field label="Location" required><input value={clientLocation} onChange={(event) => setClientLocation(event.target.value)} /></Field>
+              <Field label="Suburb" required><input value={clientSuburb} onChange={(event) => setClientSuburb(event.target.value)} /></Field>
+              <Field label="Postcode" required><input inputMode="numeric" value={clientPostcode} onChange={(event) => setClientPostcode(event.target.value)} /></Field>
             </div>
           </>
         );
@@ -417,6 +513,7 @@ export default function ClientProfilePage() {
             <Field label="Phase Type" required><select><option>One - Phase</option><option>Two - Phase</option><option>Three - Phase</option><option>Unsure</option></select></Field>
             <Field label="Roof Type" required><select><option>Tile</option><option>Tile - Terracotta</option><option>Tile - Spanish</option><option>Metal</option><option>Metal - Klip Lock</option><option>Metal Flat</option><option>Metal - Tilt</option><option>Metal Unsure</option><option>Concrete</option></select></Field>
             <Field label="Height" required><select><option>Single</option><option>Double</option><option>Tripple</option><option>Scissor Lift</option></select></Field>
+            <Field label="Bill Amount" hint="Optional · copied into Lead Management and the rep lead organizer."><input type="number" min="0" step="0.01" value={billAmount} onChange={(event) => setBillAmount(event.target.value)} placeholder="Enter the client’s bill amount" /></Field>
             <Field label="Site Visit" required><select value={siteVisitStatus} onChange={(event) => setSiteVisitStatus(event.target.value as SiteVisitStatus)}><option>Visit Done</option><option>Visit Post Contract</option><option>Visit Pre Contract</option><option>Scheduled Visit</option><option>Request Inspection</option><option>Visit not Required</option></select></Field>
             <Field label="Remote Site Visit" hint="Select every remote check used for this site."><details className="cp-multiselect"><summary>{remoteVisitOptions.length ? `${remoteVisitOptions.length} selected` : "Select remote options"}</summary><div>{(["Pictures Given", "Video Given", "Video Call", "Google View", "Request Inspection"] as RemoteVisitOption[]).map((option) => <label key={option}><input type="checkbox" checked={remoteVisitOptions.includes(option)} onChange={() => toggleRemoteVisit(option)} />{option}</label>)}</div></details></Field>
           </div>
@@ -563,19 +660,56 @@ export default function ClientProfilePage() {
       </aside>
 
       <section className="cp-workspace">
-        <header className="cp-topbar"><div><span>CLIENT PROFILE</span><strong>Move the Deal Forward With Confidence.</strong></div><label><span>⌕</span><input placeholder="Search client, lead or deal" /></label><button aria-label="Notifications">●</button></header>
+        <header className={`cp-topbar ${activityOpen || bookingOpen ? "focused" : ""}`}><div><span>CLIENT PROFILE</span><strong>Move the Deal Forward With Confidence.</strong></div>{!activityOpen && !bookingOpen && <label><span>⌕</span><input placeholder="Search client, lead or deal" /></label>}<button aria-label="Notifications">●</button></header>
         <div className="cp-content">
           <section className="cp-hero">
-            <div><span>APPROVED · READY FOR PROPOSAL</span><h1>{clientName}</h1><p>Everything the rep needs from client details to a clean Sale Submission—without the management-only clutter.</p></div>
-            <div className="cp-identifiers" aria-label="Client journey identifiers">
-              <article><span>CLIENT ID</span><b>CID-001245</b></article>
-              <article><span>LEAD ID</span><b>AL-001245</b></article>
-              <article><span>DEAL ID</span><b>DEAL-001245</b></article>
-              <article><span>SALE ID</span><b>YEG-001245</b></article>
-            </div>
+            <div><span>{leadStatus.toUpperCase()} · {leadBookedAt ? "MEETING BOOKED" : "NEXT ACTION READY"}</span><h1>{clientName}</h1><p>Open the client details, record the conversation or book the next meeting.</p></div>
           </section>
 
-          <div className="cp-layout">
+          <nav className="cp-client-actions" aria-label="Client actions">
+            <button type="button" className={activityOpen ? "active" : ""} onClick={() => { setActivityOpen(true); setBookingOpen(false); }}>Activity Log <b>{repActivityEntries.length}</b></button>
+            <button type="button" className={bookingOpen ? "active" : ""} onClick={() => { setBookingOpen(true); setActivityOpen(false); }}>Book a Meeting <b>▦</b></button>
+            {(activityOpen || bookingOpen) && <button type="button" onClick={() => { setActivityOpen(false); setBookingOpen(false); }}>Back to Client Profile →</button>}
+          </nav>
+
+          {activityOpen && <section className="cp-activity-log open" id="activity-log">
+            <nav className="cp-activity-profile-tabs" aria-label="Client profile information tabs">{sections.slice(0, 6).map((section) => <button key={section.key} type="button" onClick={() => openProfileSection(section.key)}>{section.short}</button>)}</nav>
+            <section className="cp-know-client">
+              <header><span>KNOW YOUR CLIENT</span><h2>Information Captured So Far</h2><p>This summary keeps populating as the rep fills the Client Profile tabs above.</p></header>
+              <div>{clientChecklist.filter((item) => item.value && item.value !== "Not Given").map((item) => <article key={item.id}><span>{item.label}</span><strong>{item.value}</strong></article>)}</div>
+            </section>
+            <div className="cp-activity-workspace">
+              <section className="cp-activity-entry">
+                <header><div><span>ADD ACTIVITY ENTRY</span><h2>What Happened With the Client?</h2></div><b>Logged as Jack</b></header>
+                <div>
+                  <Field label="Source" required><select value={activitySource} onChange={(event) => setActivitySource(event.target.value as RepActivitySource)}><option>Call</option><option>SMS</option><option>WhatsApp</option><option>Email</option><option>Face to Face</option></select></Field>
+                  <Field label="What Happened" required><textarea value={activityDetail} onChange={(event) => setActivityDetail(event.target.value)} placeholder="Write the contact, outcome and any commitment made" /></Field>
+                  <Field label="Next Follow-Up"><input type="datetime-local" value={activityFollowUp} onChange={(event) => setActivityFollowUp(event.target.value)} /></Field>
+                  <button type="button" onClick={submitActivityEntry} disabled={!activityDetail.trim()}>Submit Entry</button>
+                </div>
+                <p><b>Permanent record:</b> after Submit Entry, the rep cannot edit or delete it. If something is wrong, add a new correction entry or request an Admin correction.</p>
+                <button type="button" className="cp-book-from-activity" onClick={() => { setBookingOpen(true); setActivityOpen(false); }}>▦ Book a Meeting With {clientName} →</button>
+              </section>
+              <section className="cp-rep-activity-history" aria-label="Rep client activity entries">
+                <header><span>NEWEST TO OLDEST</span><h3>Client Contact Entries</h3></header>
+                {repActivityEntries.length ? <div>{repActivityEntries.map((entry) => <article key={entry.id}>
+                  <time>{new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.createdAt))}</time>
+                  <strong>{entry.person} · {entry.source}</strong>
+                  <p>{entry.detail}</p>
+                  <small>{entry.followUpAt ? `Next follow-up: ${new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.followUpAt))}` : "No follow-up time recorded"}</small>
+                </article>)}</div> : <p className="cp-activity-empty">No rep-entered activity yet. System and communication events remain available to management in the complete audit log.</p>}
+              </section>
+            </div>
+          </section>}
+
+          {bookingOpen && <section className="cp-client-booking" id="book-meeting">
+            <header><div><span>BOOK A MEETING</span><h2>Confirm an Available Time With {clientName}.</h2><p>Unavailable times are already blocked by another meeting.</p></div><b>Jack&apos;s Calendar</b></header>
+            <div className="cp-client-booking-date"><Field label="Meeting Date" required><input type="date" value={meetingDate} min="2026-10-19" onChange={(event) => { setMeetingDate(event.target.value); setMeetingTime(""); }} /></Field>{leadBookedAt && <p><b>Current booking</b>{new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short" }).format(new Date(leadBookedAt))}</p>}</div>
+            <div className="cp-client-time-slots" aria-label="Available meeting times">{clientMeetingTimes.map((time) => { const bookedBy = blockedClientMeetingSlots.get(time); return <button key={time} type="button" disabled={Boolean(bookedBy)} className={meetingTime === time ? "selected" : ""} onClick={() => setMeetingTime(time)}><strong>{new Intl.DateTimeFormat("en-AU", { hour: "numeric", minute: "2-digit" }).format(new Date(`${meetingDate}T${time}:00`))}</strong><span>{bookedBy ? "Booked" : "Available"}</span></button>; })}</div>
+            <footer><span>{meetingTime ? `${meetingDate} · ${meetingTime}` : "Choose an available time above."}</span><button type="button" disabled={!meetingTime} onClick={confirmClientMeeting}>Confirm Meeting</button></footer>
+          </section>}
+
+          {!activityOpen && !bookingOpen && <div className="cp-layout">
             <nav className="cp-flow" aria-label="Client profile sections">{sections.map((section, index) => { const complete = isSectionComplete(section.key); return <button key={section.key} className={section.key === activeSection ? "active" : complete ? "complete" : ""} onClick={() => { setActiveSection(section.key); setProfileSourceOpen(false); }}><b>{complete ? "✓" : index + 1}</b><span>{section.short}</span></button>; })}</nav>
             <div className="cp-profile-body">
               <aside className="cp-profile-attachments">
@@ -593,7 +727,7 @@ export default function ClientProfilePage() {
                 <div className="cp-source-preview">{reviewingContract ? signedContractDocument ? signedContractDocument.previewUrl ? signedContractDocument.name.toLowerCase().match(/\.(png|jpe?g|gif|webp)$/) ? <img src={signedContractDocument.previewUrl} alt={signedContractDocument.name} /> : <iframe src={signedContractDocument.previewUrl} title={signedContractDocument.name} /> : <div><b>Signed Sales Contract</b><strong>{signedContractDocument.name}</strong><span>The secure document will open here when connected storage supplies its URL.</span></div> : <div><b>Signed Sales Contract</b><strong>Awaiting upload</strong><span>This source will open here as soon as it is attached to the client.</span></div> : selectedReviewDocument ? selectedReviewDocument.previewUrl ? selectedReviewDocument.name.toLowerCase().match(/\.(png|jpe?g|gif|webp)$/) ? <img src={selectedReviewDocument.previewUrl} alt={selectedReviewDocument.name} /> : <iframe src={selectedReviewDocument.previewUrl} title={selectedReviewDocument.name} /> : <div><b>{selectedReviewDocument.label}</b><strong>{selectedReviewDocument.name}</strong><span>The secure attachment will open here when connected storage supplies its URL.</span></div> : <div><b>Source Files</b><strong>No file selected</strong><span>Select the contract or an attachment from the left.</span></div>}</div>
               </section> : <section className="cp-card">{sectionBody()}<footer className="cp-actions"><button className="secondary" disabled={activeIndex === 0} onClick={() => goTo(activeIndex - 1)}>← Previous</button><span>Changes in this review build are not saved.</span><button className="primary" disabled={activeIndex === sections.length - 1} onClick={() => goTo(activeIndex + 1)}>Save &amp; Continue →</button></footer></section>}
             </div>
-          </div>
+          </div>}
         </div>
         <div className="cp-watermark" aria-hidden="true">JACK · REP VIEW · 18 OCT 2026</div>
       </section>

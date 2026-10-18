@@ -11,6 +11,7 @@ const approvedColumns = [
   "Lead Status",
   "Lead Owner",
   "Lead Source",
+  "Bill Amount",
   "Book Date - Time",
   "Lead Notes",
   "Lead Creation Date",

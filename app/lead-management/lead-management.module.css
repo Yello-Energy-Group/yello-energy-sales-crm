@@ -132,10 +132,13 @@
 .resultBar small { color: #87919a; font-size: 9px; }
 
 .tableWrap { max-height: 620px; overflow: auto; scrollbar-gutter: stable; }
-.tableWrap table { width: 100%; min-width: 1530px; border-collapse: collapse; }
-.tableWrap th { position: sticky; top: 0; z-index: 2; padding: 12px 11px; color: #d8e5ee; background: var(--navy); text-align: left; text-transform: uppercase; letter-spacing: .075em; font-size: 8px; white-space: nowrap; }
+.tableWrap table { width: 100%; min-width: 1640px; border-collapse: collapse; }
+.tableWrap th { position: sticky; top: 0; z-index: 2; padding: 12px 11px; color: #d8e5ee; background: var(--navy); border-right: 1px solid rgba(255, 255, 255, .12); text-align: left; text-transform: uppercase; letter-spacing: .075em; font-size: 8px; white-space: nowrap; }
+.tableWrap th:last-child { border-right: 0; }
 .tableWrap th:first-child { padding-left: 22px; }
-.tableWrap td { max-width: 210px; padding: 13px 11px; border-bottom: 1px solid #e5eaed; color: #3e4a53; font: 10px/1.45 "Segoe UI", sans-serif; vertical-align: middle; }
+.tableWrap td { max-width: 210px; padding: 13px 11px; border-right: 1px solid #edf1f3; border-bottom: 1px solid #e5eaed; color: #3e4a53; font: 10px/1.45 "Segoe UI", sans-serif; vertical-align: middle; }
+.tableWrap td:last-child { border-right: 0; }
+.tableWrap tbody tr:nth-child(even) { background: #fbfcfd; }
 .tableWrap td:first-child { padding-left: 22px; }
 .tableWrap tbody tr:hover { background: #fffaf0; }
 .leadId { color: var(--navy); font-family: Bahnschrift, sans-serif; font-size: 11px; white-space: nowrap; }
@@ -148,6 +151,9 @@
 .status.nurture { color: #4f4b78; background: #ebe9ff; }
 .status.nocontact { color: #8d1721; background: #ffe0e3; }
 .status.newlead { color: #1b5f89; background: #dceefa; }
+.status.attempt1, .status.attempt2, .status.attempt3, .status.attempt4, .status.attempted5 { color: #8e3609; background: #ffe3d2; }
+.status.contacted { color: #075f53; background: #d9f3ed; }
+.status.callback1, .status.callback2, .status.callback3, .status.callback4 { color: #28506b; background: #e6f0f5; }
 .status.rejected { color: #626b72; background: #eaedef; }
 .actionFlag { margin-top: 5px; display: block; width: max-content; padding: 4px 6px; color: white; background: var(--red); border-radius: 2px; font: 7px Bahnschrift, sans-serif; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
 .contactDue { color: #8a4c0b; font-weight: 700; }

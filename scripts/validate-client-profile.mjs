@@ -9,6 +9,7 @@ const source = readFileSync(join(root, "app", "client-profile", "page.tsx"), "ut
 const requiredSections = [
   "Client Information",
   "Site Information",
+  "Bill Amount",
   "Grid Information",
   "Product Information",
   "Price Information",
@@ -34,7 +35,6 @@ if (source.includes('{ key: "proposal"')) throw new Error("Proposal workspace mu
 if (source.includes('{ key: "outcome"') || source.includes('{ key: "progress"')) throw new Error("Outcome and Progress belong in Deals, not Client Profile.");
 
 for (const required of [
-  "CID-001245",
   "The record locks after Sale Submission.",
   "authorised Admin",
   "REP VIEW",
@@ -170,10 +170,14 @@ for (const required of [
   "Inverter Model No",
   "Inverer Phase Type",
   "Model No",
-  "CID-001245",
-  "AL-001245",
-  "DEAL-001245",
-  "YEG-001245",
+  "Activity Log",
+  "ADD ACTIVITY ENTRY",
+  "What Happened",
+  "Next Follow-Up",
+  "Submit Entry",
+  "Face to Face",
+  "the rep cannot edit or delete it",
+  "NEWEST TO OLDEST",
 ]) {
   if (!source.includes(required)) throw new Error(`Missing protected workflow text: ${required}`);
 }
@@ -229,6 +233,27 @@ if (!source.includes('className={`cp-submission-success ${submissionPath}`}') ||
 }
 if (!source.includes("A NOTE FROM VICK") || !source.includes("Projects will love you for this clean submission.")) {
   throw new Error("The success screen must retain Vick's personal morale note for the rep.");
+}
+if (!source.includes("function submitActivityEntry()") || !source.includes("setRepActivityEntries((current) => [entry, ...current])")) {
+  throw new Error("Client Profile activity entries must append immutably in newest-first order.");
+}
+if (source.includes('className="cp-identifiers"') || source.includes("Client journey identifiers")) {
+  throw new Error("Client/deal identifier boxes belong in the main records view, not the compact Client Profile hero.");
+}
+if (!source.includes("Book a Meeting") || !source.includes("blockedClientMeetingSlots") || !source.includes("confirmClientMeeting")) {
+  throw new Error("Client Profile must offer collision-aware meeting booking inside and outside Activity Log.");
+}
+if (!source.includes('"08:00"') || !source.includes('"19:00"')) {
+  throw new Error("Client meeting availability must run from 8:00 AM through 7:00 PM.");
+}
+if (!source.includes("Information Captured So Far") || !source.includes("clientChecklist.filter")) {
+  throw new Error("Activity Log must show a live Know Your Client summary using populated profile data.");
+}
+if (!source.includes("!activityOpen && !bookingOpen && <label>")) {
+  throw new Error("The general client search must be hidden in the dedicated Activity Log and meeting booking views.");
+}
+if (source.includes("deleteActivityEntry") || source.includes("editActivityEntry")) {
+  throw new Error("Rep-submitted activity entries must not expose edit or delete controls.");
 }
 
 const extraSummary = calculateContractExtraSummary([
