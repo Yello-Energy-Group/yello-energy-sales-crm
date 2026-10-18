@@ -63,6 +63,23 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | Reps see availability indicators, not exact quantities or dispatch activity. | Approved |
 | Management can mark products as new or prioritised for selling. | Approved |
 
+## Client Activity Log
+
+| Rule | Status |
+| --- | --- |
+| Each client has one permanent chronological Activity Log from lead creation to final outcome. | Approved |
+| The management display uses `Date & Time`, `Person`, `Source` and `What Happened`. | Approved |
+| Approved Source values are `Call`, `SMS`, `Change Field`, `WhatsApp`, `Email`, `Calendar`, `Document` and `System`. | Approved |
+| Activity events are append-only. A correction creates a new linked event and never overwrites the original event. | Approved |
+| Server or trusted-integration timestamps are authoritative. Rep-entered claims cannot replace verified timestamps. | Approved |
+| Reps receive relevant tasks, reminders and next actions but cannot access the complete management audit timeline. | Approved |
+| Protected evidence may include Client ID, Event ID, source reference, direction, scheduled time, actual time, delay minutes, previous/new values and an evidence link. | Approved |
+| A future PABX/SIP integration records inbound, outbound, missed and returned calls with the provider event reference and duration when supported. | Approved |
+| An unmatched integration event must be quarantined for management review and never attached to a guessed client. | Approved |
+| Management displays events newest to oldest and selects the latest event first, while immutable timestamps preserve the complete chronology. | Approved |
+| The journey display order is `Lead Created`, `Nurture`, `Rejected`, `Approved`, `Deal`, `Deal Lost`, `Sale Submitted`. Rejected and Deal Lost are alternative outcomes, not mandatory steps. | Approved |
+| Preserve both current stage and furthest stage reached for reporting and drop-off analysis. | Approved |
+
 ## Product-specific working rules
 
 - Residential and commercial PV pricing remain distinct.

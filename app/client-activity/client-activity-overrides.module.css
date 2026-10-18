@@ -1,0 +1,186 @@
+.redBanner {
+  background: linear-gradient(110deg, #59170d, #7c1018 62%, #aa1624);
+}
+
+.filterControl {
+  font-family: Bahnschrift, "Arial Nova", Arial, sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+}
+
+.stagePanel {
+  margin-top: 16px;
+  border: 1px solid #d5dde6;
+  background: #fff;
+}
+
+.stageHeading {
+  min-height: 56px;
+  padding: 11px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #fff;
+  background: linear-gradient(110deg, #59170d, #7c1018 62%, #aa1624);
+}
+
+.stageHeading div {
+  display: grid;
+  gap: 3px;
+}
+
+.stageHeading span {
+  color: #ffd05a;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .12em;
+}
+
+.stageHeading strong {
+  font-size: 17px;
+}
+
+.stageHeading > b {
+  padding: 8px 12px;
+  color: #59170d;
+  background: #ffd05a;
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+.stageTrack {
+  margin: 0;
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  list-style: none;
+}
+
+.stageTrack li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  color: #7b8796;
+  font-size: 9px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.stageTrack li::before {
+  position: absolute;
+  top: 14px;
+  right: 50%;
+  width: 100%;
+  height: 3px;
+  content: "";
+  background: #d5dde6;
+}
+
+.stageTrack li:first-child::before {
+  display: none;
+}
+
+.stageTrack i {
+  position: relative;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  color: #647286;
+  background: #edf1f5;
+  border: 2px solid #c4cfda;
+  border-radius: 50%;
+  font-style: normal;
+}
+
+.stageTrack .reached {
+  color: #59170d;
+}
+
+.stageTrack .connected::before {
+  background: #aa1624;
+}
+
+.stageTrack .reached i {
+  color: #fff;
+  background: #7c1018;
+  border-color: #7c1018;
+}
+
+.stageTrack .current i {
+  color: #59170d;
+  background: #ffd05a;
+  border-color: #aa1624;
+  box-shadow: 0 0 0 4px rgba(170, 22, 36, .14);
+}
+
+.fullWidthGrid {
+  grid-template-columns: 1fr;
+}
+
+.evidenceTop {
+  position: static;
+}
+
+.evidenceTop > header {
+  min-height: 58px;
+  background: linear-gradient(110deg, #59170d, #7c1018 65%, #aa1624);
+}
+
+.compactEvidence {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 12px 16px;
+  align-items: stretch;
+}
+
+.redVerified {
+  min-height: 88px;
+  align-content: center;
+  display: grid;
+  gap: 5px;
+  background: linear-gradient(145deg, #7c1018, #aa1624);
+}
+
+.compactEvidence dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid #d5dde6;
+}
+
+.compactEvidence dl div {
+  padding: 9px 11px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+  border-right: 1px solid #d5dde6;
+  border-bottom: 1px solid #d5dde6;
+}
+
+.compactEvidence dl div:nth-child(4n) {
+  border-right: 0;
+}
+
+.compactEvidence footer {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+@media (max-width: 900px) {
+  .stageTrack {
+    grid-template-columns: repeat(7, minmax(90px, 1fr));
+    overflow-x: auto;
+  }
+
+  .compactEvidence {
+    grid-template-columns: 1fr;
+  }
+
+  .compactEvidence dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
