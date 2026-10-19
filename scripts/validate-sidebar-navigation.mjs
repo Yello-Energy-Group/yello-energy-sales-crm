@@ -11,7 +11,7 @@ const pages = [
   "../app/approvals/page.tsx",
   "../app/rep-tools/page.tsx",
   "../app/inventory/page.tsx",
-  "../app/extras-addons/page.tsx",
+  "../app/contractors/page.tsx",
 ];
 
 for (const [label, href] of [
@@ -24,7 +24,7 @@ for (const [label, href] of [
   ["Approvals", "/approvals"],
   ["Rep Tools", "/rep-tools"],
   ["Inventory Costs", "/inventory"],
-  ["Extras & Add-ons", "/extras-addons"],
+  ["Contractors & Electricians", "/contractors"],
 ]) {
   assert.ok(nav.includes(`label: "${label}"`) || nav.includes(`>${label}<`), `${label} is missing from the shared sidebar`);
   assert.ok(nav.includes(`href: "${href}"`) || nav.includes(`href="${href}"`), `${href} is missing from the shared sidebar`);

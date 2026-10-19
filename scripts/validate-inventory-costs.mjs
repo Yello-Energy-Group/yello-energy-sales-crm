@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { calculateDirectCost, calculateDirectCostBreakdown, calculateInventoryLineCost, calculateNearestResidentialPvMaterialCost, calculateReservedStock, calculateStockInHand, createSaleCostSnapshot, reviewInventoryPriceChange, toCents } from "../lib/inventory-costs.mjs";
 
 assert.equal(toCents("83.10"), 8310);
@@ -38,5 +39,13 @@ const estimate = createSaleCostSnapshot({ saleId: "YEG-001245", directCostCents:
 assert.equal(estimate.stage, "Estimated");
 assert.equal(Object.isFrozen(estimate), true);
 assert.throws(() => createSaleCostSnapshot({ saleId: "YEG-001245", directCostCents: 353800, stage: "Pending", recordedAt: "2026-10-19T22:00:00+11:00" }), /Estimated or Accurate/);
+
+const inventoryPage = await readFile(new URL("../app/inventory/page.tsx", import.meta.url), "utf8");
+const contractorsPage = await readFile(new URL("../app/contractors/page.tsx", import.meta.url), "utf8");
+assert.match(inventoryPage, /Extras &amp; Add-ons/);
+assert.match(inventoryPage, /upgraded panels, upgraded inverters, EV chargers, gateways and smart meters/);
+assert.match(inventoryPage, /extra cable runs, panel removal, smoke alarms/);
+assert.match(inventoryPage, /An Add-on only reserves stock when it maps to a controlled physical inventory item/);
+assert.match(contractorsPage, /Missing contractor inputs must block accurate GP/);
 
 console.log("Inventory cost register, protected price change and sale cost snapshots validated.");

@@ -78,7 +78,9 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | A management price change uses a protected two-step review and confirmation. The active cost does not change until confirmation; the timeline records when the item was introduced and every confirmed price change with source/reason, actor and timestamp. | Approved |
 | Sale Submission freezes an `Estimated` Direct Cost snapshot. Comms Approval freezes the later `Accurate` Direct Cost snapshot; the estimate is preserved for variance and audit. | Approved |
 | Sale Submission immediately creates the product reservations and sends the sale to `Sale Material Check`; it does not wait for management or Comms approval. Cancelled/released sales no longer count toward Reserved Stock. | Approved |
-| Inventory and Sale Material Check are separate tabs. Inventory shows product cost, Actual Stock, Reserved Stock and `Stock in Hand = Actual Stock - Reserved Stock`; Sale Material Check shows the submitted sale's material lines and Estimated/Accurate cost reference. | Approved |
+| Inventory, Extras & Add-ons, Sale Direct Cost Check and Stock Levels are separate tabs in the Inventory workspace. Add-ons are supplied equipment or product upgrades, including upgraded panels/inverters, EV chargers, gateways and smart meters. Extras are installation/site work, including extra cable runs, panel removal and smoke alarms. | Approved |
+| An Add-on reserves stock only when mapped to a controlled physical Inventory item. Extras never change physical stock. Both remain distinct sale lines and flow into Direct Cost; missing approved costs block GP. | Approved |
+| Contractors & Electricians is a separate management page for labour/direct-cost sources and is not an employee register. | Approved |
 | SKU/accounting identifiers remain optional placeholders until the accounting inventory system is connected. | Approved |
 
 ## Client Activity Log
