@@ -14,6 +14,8 @@
   --shadow: 0 22px 60px rgba(12, 21, 30, 0.12);
 }
 
+.crm-nav-label{margin:12px 10px 2px;color:#ffd05a;font-size:8px;font-weight:900;letter-spacing:.14em;line-height:1.4}.crm-nav-label:first-child{margin-top:0}.crm-nav-pinned{border:1px solid rgba(255,208,90,.32)!important}.crm-nav-pinned-active{color:#fff!important;background:rgba(255,208,90,.11)!important;box-shadow:inset 4px 0 #ffd05a!important}
+
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--cream); color: var(--ink); font-family: "Segoe UI", Arial, sans-serif; }

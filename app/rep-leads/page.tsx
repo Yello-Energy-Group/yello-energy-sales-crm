@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { useEffect, useMemo, useState } from "react";
 import { previewLeads } from "@/app/lead-management/page";
 import {
@@ -209,14 +210,7 @@ export default function RepLeadViewPage() {
         <div className={base.logoWrap}>
           <Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority />
         </div>
-        <nav aria-label="CRM navigation">
-          <a href="#"><span>⌂</span>Home</a>
-          <Link href="/rep-leads" className={base.active}><span>●</span>My Leads</Link>
-          <a href="#"><span>◆</span>Deals</a>
-          <a href="#"><span>▦</span>Calendar</a>
-          <a href="#"><span>◎</span>Pricing</a>
-          <a href="#"><span>✓</span>Approvals</a>
-        </nav>
+        <CrmSidebarNav active="rep-leads" activeClass={base.active} view="rep" />
         <section className={base.supportCard}>
           <span>Your Focus</span>
           <strong>Make the connection count.</strong>

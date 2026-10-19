@@ -218,9 +218,9 @@
 }
 
 @media (max-width: 1100px) {
-  .appShell { grid-template-columns: 88px minmax(0, 1fr); }
+  .appShell { grid-template-columns: 176px minmax(0, 1fr); }
   .sidebar { padding: 18px 11px; }
-  .sidebar nav a { justify-content: center; font-size: 0; }
+  .sidebar nav a { justify-content: flex-start; font-size: 10px; }
   .sidebar nav a span { font-size: 14px; }
   .supportCard, .userCard div { display: none; }
   .userCard { justify-content: center; }

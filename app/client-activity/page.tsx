@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { useMemo, useState } from "react";
 import {
   ACTIVITY_SOURCES,
@@ -163,12 +164,7 @@ export default function ClientActivityPage() {
         <Link href="/lead-management" className={styles.logo} aria-label="Yello Energy management home">
           <Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority />
         </Link>
-        <nav aria-label="Management navigation">
-          <Link href="/lead-management">⌂ <span>Lead Management</span></Link>
-          <Link href="/client-profile">◆ <span>Client Profile</span></Link>
-          <a className={styles.active} aria-current="page">≡ <span>Activity Log</span></a>
-          <Link href="/approvals">✓ <span>Approvals</span></Link>
-        </nav>
+        <CrmSidebarNav active="activity" activeClass={styles.active} view="management" />
         <section className={styles.accessBoundary}>
           <b>MANAGEMENT VIEW</b>
           <span>The full audit timeline is not available in the rep workspace.</span>

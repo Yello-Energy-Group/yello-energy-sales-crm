@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { formatLeadReference } from "@/lib/leads/lead-reference";
 import styles from "./lead-creation.module.css";
@@ -189,14 +189,7 @@ export default function LeadCreationPage() {
         <div className={styles.logoWrap}>
           <Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority />
         </div>
-        <nav aria-label="CRM navigation">
-          <a href="#"><span>⌂</span>Home</a>
-          <Link href="/lead-management" className={styles.active}><span>●</span>Leads</Link>
-          <a href="#"><span>◆</span>Deals</a>
-          <a href="#"><span>▦</span>Calendar</a>
-          <a href="#"><span>◎</span>Pricing</a>
-          <a href="#"><span>✓</span>Approvals</a>
-        </nav>
+        <CrmSidebarNav active="lead-creation" activeClass={styles.active} view={repMode ? "rep" : "management"} />
         <section className={styles.supportCard}>
           <span>Need a hand?</span>
           <strong>We&apos;re here to help.</strong>

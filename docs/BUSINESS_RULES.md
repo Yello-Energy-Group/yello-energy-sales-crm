@@ -45,11 +45,20 @@ The exact treatment of retained STC/PRC value in price and GP formulas must be c
 
 Commission is based on the approved sold price under the applicable plan. It is not created by cutting a rep's commission in half to recover GP.
 
-| Rep group | Base | Target rate | First two monthly PV sales |
+An approved Sale Submission automatically creates a Raw Comms record from the same signed-sale snapshot. The record carries Sale ID, Deal ID, rep, client, system type, Total OFP, Rep GP Price, Extras, Add-ons and submission date without rep re-entry. Management reviews one row at a time and assigns `Approved`, `Held` or `Cancelled`; later corrections create audited adjustments and never silently overwrite the submitted source.
+
+| Commission criteria | Rep group | Base | Target rate |
 | --- | ---: | ---: | --- |
-| Jack, Jaya, Charisma | 4% | 5% | No commission |
-| Alex, Sam | 1.3% | 2% | No commission |
-| Phillip | 8% flat | 8% | Commission applies from first sale |
+| Salary Comms | Jack, Jaya, Charisma | 4% | 5% |
+| Contractor No Base | Phillip | 8% flat | 8% |
+| Overseas Contractors | Alex, Sam | 1.2% | 2% |
+| Non Sales-Rep Comms | Names assigned later | 5% flat | No target |
+
+Nathan is assigned to Salary Comms. Non Sales-Rep Comms has no minimum sales commitment and no target uplift. One lowest-commission eligible sale per applicable week earns no commission, approved Add-ons and EV Charger values remain non-commissionable, and payment is scheduled in the second month after the sale month.
+
+The raw-sale management queue is named `Comms Approval`: filtered Review workload first, then Approved, Held and Cancelled groups. It is an approval-only workbench and does not display estimated/actual comms reporting. A sale enters `Comms Approved` only when management clicks Approve in Comms Approval; Review, Held and Cancelled records never appear there. Comms Approved follows the source sheet: date-period and pay-period filters; Estimated and Accurate comms by rep; Accurate Comms, Held Comms, Cancelled, Paid, Balance, Month and Comms Pay Date summaries; and an approved-sale register with Sale ID, Client, Rep Name, System Type, Submitted, Total OFP, Approved OFP and Notes. When Accurate Comms is recorded for a sale, that sale's Estimated Comms becomes $0. Accurate, Paid and Balance remain pending until final management checks; the original approved source is never overwritten. All displayed dates use Australian day-month-year formatting.
+
+`Audit & Reports` is the single management section for sales audit visibility and report generation across Leads, Deals, Sale Submission, Comms and later connected sales workflows. Operational modules may show the information required to complete their work, but must not duplicate full report builders or permanent audit reporting.
 
 Monthly targets, qualification rules, retrospective/prospective treatment, cancellations and clawbacks remain unconfirmed.
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { useState } from "react";
 import "./approvals.css";
 
@@ -26,7 +26,7 @@ export default function ApprovalsPage() {
     <main className="ap-app">
       <aside className="ap-sidebar">
         <div className="ap-logo"><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div>
-        <nav aria-label="CRM navigation"><Link href="/lead-management">⌂ <span>Home</span></Link><Link href="/client-profile">◆ <span>Client Profile</span></Link><Link href="/">◎ <span>Pricing</span></Link><Link href="/rep-tools">↗ <span>Rep Tools</span></Link><a className="active">✓ <span>Approvals</span></a></nav>
+        <CrmSidebarNav active="approvals" view="rep" />
       </aside>
       <section className="ap-workspace">
         <header><div><span>APPROVALS</span><strong>Keep Every Client Decision Moving.</strong></div><b>JR</b></header>

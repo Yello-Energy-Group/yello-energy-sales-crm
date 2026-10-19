@@ -12,11 +12,28 @@ These are intentionally unresolved. Answer them only when they affect the next b
 
 ## Before commissions
 
-1. What monthly target applies to each rep?
-2. Does the target rate apply retrospectively to eligible sales for the month or only to later sales?
-3. What makes a sale commission-eligible: signed, deposit paid, installed, paid in full or another milestone?
-4. How are cancellations, refunds, reassignment and clawbacks treated?
-5. Is commission calculated on GST-inclusive or GST-exclusive sold price?
+Working direction supplied on 19 October 2026, pending final confirmation:
+
+- Australian sales reps receive 4%, increasing to 5% when the applicable monthly target is met.
+- Overseas Contractors receive 1.2%, increasing to 2% when the applicable monthly target is met.
+- Phillip remains on a flat 8% at both the standard and target price levels.
+- Non Sales-Rep Comms is a flat 5% with no minimum commitment or target. The names assigned to this criterion will be supplied later.
+- Commission is paid two calendar months after the sale month; for example, October sales are scheduled for the December commission period rather than waiting for installation.
+- One sale for each applicable week in the sales month receives no commission. At month-end, the exclusion is applied to the lowest commission amounts: four excluded sales for a four-week month or five for a five-week month.
+- The CRM displays a live estimate while sales are made, then finalises the period calculation at month-end.
+- System Add-ons and EV Chargers are non-commissionable. Their line values are excluded from the commission base rather than deducted after commission is calculated.
+
+Confirm before implementation:
+
+1. What monthly target applies to each rep, and does meeting it change all eligible sales in that month retrospectively to the target rate?
+2. What is the commission base: the approved sold/OFP price, GP, or another stored amount, and is it GST-inclusive or GST-exclusive?
+3. Does the new one-sale-per-week exclusion replace the previous first-two-monthly-PV-sales rule, and does that weekly exclusion apply to Phillip or does his existing commission-from-first-sale exception remain?
+4. Are the lowest weekly exclusions permanently non-commissionable, or merely held for later release? If a rep has fewer eligible sales than applicable weeks, are all sales excluded?
+5. How is an applicable week counted: calendar week, payroll week, or each commission-payment week ending in the month?
+6. What precise event assigns a sale to a sales month: signed contract date, deposit date, approval date or another milestone?
+7. How are cancellations, refunds, reassignment, unresolved job issues and later clawbacks treated?
+8. If a combined package contains an EV Charger or System Add-on, must the contract preserve separate line values so those amounts can be removed deterministically from the commission base?
+9. If a rep leaves, is valid commission only held until documented job issues are resolved, or can it be forfeited under an approved employment/contractor policy?
 
 ## Before inventory launch
 

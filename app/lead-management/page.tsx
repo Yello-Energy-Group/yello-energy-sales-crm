@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { useMemo, useRef, useState } from "react";
 import {
   getLeadActionFlag,
@@ -567,14 +568,7 @@ export default function LeadManagementPage() {
         <div className={styles.logoWrap}>
           <Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority />
         </div>
-        <nav aria-label="CRM navigation">
-          <a href="#"><span>⌂</span>Home</a>
-          <Link href="/lead-management" className={styles.active}><span>●</span>Leads</Link>
-          <a href="#"><span>◆</span>Deals</a>
-          <a href="#"><span>▦</span>Calendar</a>
-          <a href="#"><span>◎</span>Pricing</a>
-          <a href="#"><span>✓</span>Approvals</a>
-        </nav>
+        <CrmSidebarNav active="lead-management" activeClass={styles.active} view="management" />
         <section className={styles.supportCard}>
           <span>Keep Moving</span>
           <strong>Your next lead is clear.</strong>

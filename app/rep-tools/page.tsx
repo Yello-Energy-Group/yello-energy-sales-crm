@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import "./rep-tools.css";
 
 const financeApplications = [
@@ -16,12 +16,7 @@ export default function RepToolsPage() {
     <main className="rt-app">
       <aside className="rt-sidebar">
         <div className="rt-logo"><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div>
-        <nav aria-label="CRM navigation">
-          <Link href="/lead-management">⌂ <span>Home</span></Link>
-          <Link href="/client-profile">◆ <span>Client Profile</span></Link>
-          <Link href="/">◎ <span>Pricing</span></Link>
-          <a className="active">↗ <span>Rep Tools</span></a>
-        </nav>
+        <CrmSidebarNav active="rep-tools" view="rep" />
       </aside>
       <section className="rt-workspace">
         <header><span>REP TOOLS</span><strong>Everything You Need to Move the Deal Forward.</strong></header>

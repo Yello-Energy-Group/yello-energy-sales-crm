@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { ChangeEvent, ReactNode, useEffect, useMemo, useState } from "react";
 import { calculateBatteryUnitCount } from "@/lib/battery-calculations.mjs";
 import { calculateContractExtraSummary, calculateDealDiscount } from "@/lib/extra-calculations.mjs";
@@ -654,7 +655,7 @@ export default function ClientProfilePage() {
     <main className="cp-app">
       <aside className="cp-sidebar">
         <div className="cp-logo"><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div>
-        <nav aria-label="CRM navigation"><Link href="/lead-management"><span>⌂</span>Home</Link><Link href="/lead-management"><span>◉</span>Leads</Link><a className="active"><span>◆</span>Client Profile</a><a><span>▦</span>Calendar</a><Link href="/"><span>◎</span>Pricing</Link><Link href="/rep-tools"><span>↗</span>Rep Tools</Link><Link href="/approvals"><span>✓</span>Approvals</Link></nav>
+        <CrmSidebarNav active="client-profile" view="rep" />
         <div className="cp-sidebar-message"><span>YOUR CLIENT. YOUR NEXT MOVE.</span><strong>We&apos;ll Keep the Path Clear.</strong></div>
         <div className="cp-user"><b>JR</b><div><strong>Jack</strong><span>Sales Representative</span></div></div>
       </aside>
