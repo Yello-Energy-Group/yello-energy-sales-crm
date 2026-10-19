@@ -14,7 +14,8 @@
     "test:navigation": "node scripts/validate-sidebar-navigation.mjs",
     "test:client-profile": "node scripts/validate-client-profile.mjs && node scripts/validate-approvals.mjs && node scripts/validate-racking-calculations.mjs && node scripts/validate-battery-calculations.mjs && node scripts/validate-product-system-types.mjs",
     "test:client-activity": "node scripts/validate-client-activity.mjs",
-    "test:commissions": "node scripts/validate-commissions.mjs"
+    "test:commissions": "node scripts/validate-commissions.mjs",
+    "test:inventory": "node scripts/validate-inventory-costs.mjs"
   },
   "dependencies": {
     "next": "16.4.0",

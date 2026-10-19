@@ -71,6 +71,15 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | Management sees exact on-hand, reserved, allocated and dispatched quantities. | Approved |
 | Reps see availability indicators, not exact quantities or dispatch activity. | Approved |
 | Management can mark products as new or prioritised for selling. | Approved |
+| The current Inventory module is a management Product Cost Register for Direct Cost and GP; it is not a warehouse-management system. | Approved |
+| Panels, Batteries, Cabinets, Inverters, EV Chargers, Gateways, Smart Meters and Racking are grouped as `Supplier Stock`. Electricals and Roofing Material are grouped as `Other Material Cost`. | Approved |
+| Supplier Stock and Other Material Cost are subtotalled separately and then combined into Total Direct Cost for GP. Missing approved costs block the calculation and are never guessed. | Approved |
+| Residential Other Material Cost applies only when System Type includes PV. It is sourced from the controlled residential PV schedule and an in-between PV size uses the nearest approved source size; exact midpoint uses the higher size. Battery-only receives no additional allowance because its material is already included in the contractor electrician charge. Out-of-range sizes block Direct Cost and GP. | Approved |
+| A management price change uses a protected two-step review and confirmation. The active cost does not change until confirmation; the timeline records when the item was introduced and every confirmed price change with source/reason, actor and timestamp. | Approved |
+| Sale Submission freezes an `Estimated` Direct Cost snapshot. Comms Approval freezes the later `Accurate` Direct Cost snapshot; the estimate is preserved for variance and audit. | Approved |
+| Sale Submission immediately creates the product reservations and sends the sale to `Sale Material Check`; it does not wait for management or Comms approval. Cancelled/released sales no longer count toward Reserved Stock. | Approved |
+| Inventory and Sale Material Check are separate tabs. Inventory shows product cost, Actual Stock, Reserved Stock and `Stock in Hand = Actual Stock - Reserved Stock`; Sale Material Check shows the submitted sale's material lines and Estimated/Accurate cost reference. | Approved |
+| SKU/accounting identifiers remain optional placeholders until the accounting inventory system is connected. | Approved |
 
 ## Client Activity Log
 

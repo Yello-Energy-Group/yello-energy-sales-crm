@@ -35,12 +35,11 @@ Confirm before implementation:
 8. If a combined package contains an EV Charger or System Add-on, must the contract preserve separate line values so those amounts can be removed deterministically from the commission base?
 9. If a rep leaves, is valid commission only held until documented job issues are resolved, or can it be forfeited under an approved employment/contractor policy?
 
-## Before inventory launch
+## Before Product Cost Register handover
 
-1. What creates a reservation and when does it expire?
-2. Can managers oversell or substitute stock, and what approval is required?
-3. What thresholds produce In stock, Low stock and Out of stock for reps?
-4. Which system or file supplies opening counts and later stock receipts?
+1. Which approved source and exact costs should populate the currently blank Electricals, Roofing Material and Smart Meter rows?
+2. When the accounting inventory is connected, confirm its Accounting ID/SKU mapping and whether accounting or the CRM owns the active cost.
+3. Full stock movement, reservation expiry, substitutions and availability thresholds belong to the future inventory-management integration and are outside this version.
 
 ## Product and deployment
 

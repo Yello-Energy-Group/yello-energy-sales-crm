@@ -1,0 +1,12 @@
+export type InventoryCostLine = { productId: string; unitCostCents: number | null; quantity: number };
+export type InventoryCostGroup = "Supplier Stock" | "Other Material Cost";
+export function toCents(value: number | string): number;
+export function calculateInventoryLineCost(unitCostCents: number | null, quantity: number): number | null;
+export function calculateDirectCost(lines: InventoryCostLine[]): number;
+export function calculateDirectCostBreakdown(lines: Array<InventoryCostLine & { costGroup: InventoryCostGroup }>): { supplierStockCents: number; otherMaterialCents: number; totalDirectCostCents: number };
+export type PvMaterialCostPoint = { sizeKw: number; costCents: number };
+export function calculateNearestResidentialPvMaterialCost(input: { systemType: string; systemSizeKw: number | null; schedule: PvMaterialCostPoint[] }): { costCents: number; matchedSizeKw: number | null } | null;
+export function calculateReservedStock(submittedSales: Array<{ reservationStatus: "Reserved" | "Released"; lines: Array<{ productId: string; quantity: number }> }>): Record<string, number>;
+export function calculateStockInHand(actualStock: number | null, reservedStock: number): number | null;
+export function reviewInventoryPriceChange(input: { currentCostCents: number | null; proposedCostCents: number; note: string }): { currentCostCents: number | null; proposedCostCents: number; differenceCents: number | null; note: string };
+export function createSaleCostSnapshot(input: { saleId: string; directCostCents: number; stage: "Estimated" | "Accurate"; recordedAt: string }): Readonly<{ saleId: string; directCostCents: number; stage: "Estimated" | "Accurate"; recordedAt: string }>;

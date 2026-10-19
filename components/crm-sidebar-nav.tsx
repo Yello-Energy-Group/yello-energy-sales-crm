@@ -10,6 +10,8 @@ export type CrmNavPage =
   | "activity"
   | "pricing"
   | "commissions"
+  | "inventory"
+  | "extras-addons"
   | "audit-reports"
   | "approvals"
   | "rep-tools";
@@ -34,6 +36,8 @@ const managementItems: NavItem[] = [
   { key: "activity", href: "/client-activity", icon: "≡", label: "Activity Log" },
   { key: "pricing", href: "/", icon: "◎", label: "Pricing" },
   { key: "commissions", href: "/commissions", icon: "%", label: "Comms" },
+  { key: "inventory", href: "/inventory", icon: "▦", label: "Inventory Costs" },
+  { key: "extras-addons", href: "/extras-addons", icon: "+", label: "Extras & Add-ons" },
   { key: "audit-reports", href: "/audit-reports", icon: "▤", label: "Audit & Reports" },
   { key: "approvals", href: "/approvals", icon: "✓", label: "Approvals" },
   { key: "rep-tools", href: "/rep-tools", icon: "↗", label: "Rep Tools" },
