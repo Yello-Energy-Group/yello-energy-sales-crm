@@ -1,0 +1,33 @@
+.calculatorSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(330px, .85fr);
+  gap: 16px;
+  margin-top: 14px;
+  align-items: stretch;
+}
+
+.inputPane { min-width: 0; }
+.inputGrid { grid-template-columns: repeat(2, minmax(150px, 1fr)) !important; margin-top: 0 !important; }
+.lockedField input { color: #52657b !important; background: #e8edf2 !important; cursor: not-allowed; font-weight: 800 !important; }
+.outputPane { min-height: 100%; padding: 16px; border: 1px solid #234c74; background: linear-gradient(145deg, #0d355f, #08294a); box-shadow: 0 15px 32px rgba(8,41,74,.2); }
+.result { grid-template-columns: repeat(2, 1fr) !important; gap: 1px; margin-top: 0 !important; border: 1px solid #315476 !important; background: #315476; box-shadow: none; }
+.result > div { min-height: 104px !important; display: grid; align-content: center; justify-items: center; text-align: center; border: 0 !important; background: #123d67 !important; }
+.result span { color: #b8cde0 !important; letter-spacing: .08em; }
+.result strong { margin-top: 9px !important; color: #fff; font-size: 26px !important; }
+.totalCount { background: #174b76 !important; box-shadow: inset 0 4px #f5b820; }
+.totalPrice { background: #e8f7ef !important; box-shadow: inset 0 4px #087f4f; }
+.totalPrice span { color: #176a49 !important; }
+.totalPrice strong { color: #087f4f !important; font-size: 30px !important; }
+.resultPlaceholder { min-height: 290px; display: grid; place-content: center; text-align: center; padding: 30px; color: #fff; background: #123d67; border: 1px dashed #6687a6; }
+.resultPlaceholder span { color: #ffd05a; font-size: 9px; font-weight: 900; letter-spacing: .14em; }
+.resultPlaceholder strong { margin-top: 9px; font-size: 24px; }
+.resultPlaceholder p { max-width: 310px; margin: 9px auto 0; color: #c7d8e7; font-size: 10px; line-height: 1.55; }
+
+@media (max-width: 950px) {
+  .calculatorSplit { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 580px) {
+  .inputGrid, .result { grid-template-columns: 1fr !important; }
+  .result > div { border-right: 0 !important; border-bottom: 1px solid #cbd6e0; }
+}

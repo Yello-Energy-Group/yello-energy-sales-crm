@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test:pricing": "node scripts/validate-pricing-source.mjs && node scripts/validate-pricing-options.mjs && node scripts/validate-project-requirements.mjs",
+    "test:pricing": "node scripts/validate-pricing-source.mjs && node scripts/validate-approved-battery-combo-pricing.mjs && node scripts/validate-pricing-options.mjs && node scripts/validate-project-requirements.mjs",
     "test:lead": "node scripts/validate-lead-creation.mjs",
     "test:lead-management": "node scripts/validate-lead-management.mjs",
     "test:rep-leads": "node scripts/validate-rep-leads.mjs",
@@ -15,7 +15,9 @@
     "test:client-profile": "node scripts/validate-client-profile.mjs && node scripts/validate-approvals.mjs && node scripts/validate-racking-calculations.mjs && node scripts/validate-battery-calculations.mjs && node scripts/validate-product-system-types.mjs",
     "test:client-activity": "node scripts/validate-client-activity.mjs",
     "test:commissions": "node scripts/validate-commissions.mjs",
-    "test:inventory": "node scripts/validate-inventory-costs.mjs"
+    "test:inventory": "node scripts/validate-inventory-costs.mjs",
+    "test:calculators": "node scripts/validate-rebate-calculations.mjs",
+    "test:new-workspaces": "node scripts/validate-new-workspaces.mjs"
   },
   "dependencies": {
     "next": "16.4.0",

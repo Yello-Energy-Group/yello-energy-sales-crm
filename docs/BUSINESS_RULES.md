@@ -14,7 +14,7 @@ Status labels: **Approved**, **Working**, **Unconfirmed**, **Historical**.
 | The current PV workbook work used a 20% low/minimum GP setting; this is not yet a universal software floor. | Working |
 | Reps do not see GP, cost or floor values. Going below the rep-approved price requires approval. | Approved |
 
-The exact treatment of retained STC/PRC value in price and GP formulas must be confirmed from accepted workbook examples before implementation.
+For the approved PV source rows, GP Protection uses `Net Cost = Direct Cost − Yello-retained STC value`, then `GP dollars = Sale Price − Net Cost` and `GP% = GP dollars ÷ Sale Price`. Supplier-retained rebates are never deducted from company cost. A universal cross-product GP floor is not inferred; each package uses its controlled Full, Rep and Minimum source values.
 
 ## STCs, rebates and PRCs
 
@@ -28,6 +28,20 @@ The exact treatment of retained STC/PRC value in price and GP formulas must be c
 | STC rules and effective values belong in controlled reference data. | Approved |
 | PRCs require a separate calculator and relevant compliance, site and activity inputs. | Approved |
 | A supplier-retained rebate must not be counted again as company-retained value. | Approved |
+| PV STCs are rounded down once after `PV DC kW × zone rating × deeming years`; deeming years are `2031 − installation year`. | Approved |
+| Federal battery STCs use nominal eligibility of 5–100 kWh and cap usable claim capacity at 50 kWh. From 1 May 2026 the first 14 kWh are weighted at 100%, 14–28 kWh at 60%, and 28–50 kWh at 15%, then the date factor is applied and certificates are rounded down once. | Approved |
+| The working BESS4 PRC calculator supports NSW business sites only, implementations from 7 September 2026, usable capacity above 20 and no more than 200 kWh, and capacity no greater than six times inverter output. Calculation capacity is capped at four times inverter output. | Approved |
+| BESS4 uses 6 summer peak hours, 15-year lifetime, 10 certificates per kW and DNSP loss factor 1.04 for Ausgrid or 1.05 for Endeavour/Essential. The working rate is $2 per PRC. | Working |
+| BESS4 returns no certificate or dollar output if a mandatory eligibility or compliance control fails. | Approved |
+
+## Pricing calculators
+
+| Rule | Status |
+| --- | --- |
+| Price Match compares the complete approved selling price with the customer-requested price. A lower result requires management approval and never exposes costs, GP or floors to a rep. | Approved |
+| Quick Price Calc supports non-standard combinations by preserving existing equipment separately from new line items. Every line requires a description/model, quantity, current approved unit selling price and source confirmation. | Approved |
+| Quick Price Calc does not invent cost, GP or rebate values. Its result still passes through GP Protection before proposal approval. | Approved |
+| Deals and Proposals remain outside this calculator build and require a separate workflow discussion. | Approved |
 
 ## Costs
 
@@ -80,7 +94,10 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | Sale Submission immediately creates the product reservations and sends the sale to `Sale Material Check`; it does not wait for management or Comms approval. Cancelled/released sales no longer count toward Reserved Stock. | Approved |
 | Inventory, Extras & Add-ons, Sale Direct Cost Check and Stock Levels are separate tabs in the Inventory workspace. Add-ons are supplied equipment or product upgrades, including upgraded panels/inverters, EV chargers, gateways and smart meters. Extras are installation/site work, including extra cable runs, panel removal and smoke alarms. | Approved |
 | An Add-on reserves stock only when mapped to a controlled physical Inventory item. Extras never change physical stock. Both remain distinct sale lines and flow into Direct Cost; missing approved costs block GP. | Approved |
-| Contractors & Electricians is a separate management page for labour/direct-cost sources and is not an employee register. | Approved |
+| Direct Cost is the management parent section for Inventory & Add-ons, Labour Cost, Comms and GP Protection. | Approved |
+| Labour Cost keeps internal employee-technician cost and external electrician/contractor cost separate from hardware inventory, while both feed the deal's Direct Cost. | Approved |
+| The approved electrician day rate is $700. Electrician days are determined by the selected system-size source cost and must reconcile exactly as Electrician Cost = Electrician Days × $700. | Approved |
+| Technician Cost is the internal employee-team Direct Cost. The working PV source applies the approved technician days and a $1,200 team day cost for Anil, Vinus and Kush. | Working |
 | SKU/accounting identifiers remain optional placeholders until the accounting inventory system is connected. | Approved |
 
 ## Client Activity Log
@@ -118,5 +135,35 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 - Residential and commercial PV pricing remain distinct.
 - PV + battery packages use explicit supported combinations rather than inferred combinations.
 - Talesun-based residential combos and Trina 500-based commercial combos are separate product families.
+- The rep Pricing catalogue exposes the approved full selling price for PV, Battery Only and PV + Battery. Battery and combo GP, minimum price and Direct Cost remain management-only. Non-standard combinations use Quick Price Calc and still require GP Protection.
 - Cabinet storage/C&I pricing is a later phase requiring dimensions, compliance and PRC mapping first.
+
+## Rep Product Database
+
+| Rule | Status |
+| --- | --- |
+| Product documents use one canonical Drive file and reusable hyperlinks for the CRM and proposals; duplicate or superseded copies are archived rather than permanently deleted. | Approved |
+| Product categories mirror the controlled Drive folders: EV Chargers, Sigenergy Document Cross-check, Racking System, Hybrid Inverters, Grid Tied Inverters, Company Documents, C&I Battery, Battery and Solar Panels. | Approved |
+| Each product record carries Brand, Product, Model, Manufacturer CEC Name, CEC Expiry Date, Warranty and available document links. | Approved |
+| The Product Alert list flags a verified CEC expiry when it is within 60 days. Missing CEC data remains visibly pending and never creates a guessed alert. | Approved |
+
+## Finance Calculators
+
+| Rule | Status |
+| --- | --- |
+| STC, PRC, Plenti, NSW Interest-Free, Energy Ease and later finance calculators live in one rep calculator workspace. | Approved |
+| A Plenti financed amount is cash sale price plus percentage merchant fee plus one-time fee plus monthly fee multiplied by term; the repayment guide is the resulting amount divided by the selected months. Provider rates and fees remain configurable and blocked from quoting until approved. | Working |
+| NSW Interest-Free uses the approved 10-year term: eligible loan amount divided by 120 monthly repayments. | Approved |
+| Every finance provider has space for its approved application link, loan requirements and terms so the same controlled information can feed proposals. | Approved |
+| The rep STC Calculator offers PV, Battery and PV + Battery modes. Each mode reveals only its applicable inputs; combined mode preserves separate PV and battery calculations before displaying combined certificate and retained-value totals. The controlled planning rate and agent fee are preset, locked and positioned last in the rep inputs. STCs are assigned to Yello internally and the rep does not receive an allocation control. | Approved |
+
+## Deals Workspace
+
+| Rule | Status |
+| --- | --- |
+| Deals is the rep command centre for visibility, next actions, follow-ups, pricing access, proposal speed, client engagement and estimated Comms. | Approved |
+| Management receives pipeline, rep coverage, overdue follow-up, proposal-not-sent and engagement visibility without duplicating the full reporting module. | Approved |
+| Gmail, SMS, WhatsApp, Facebook, website and Zendesk are connection points only until authenticated integrations, permissions and immutable Activity Log writes are implemented. | Approved |
+| Proposal open and view-duration events must come from trusted server-side tracking. Demonstration values are not production evidence. | Approved |
+| Rep-facing estimated Comms never exposes management-only direct cost, GP or pricing floors. | Approved |
 
