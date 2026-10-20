@@ -151,10 +151,11 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 
 | Rule | Status |
 | --- | --- |
-| STC, PRC, Plenti, NSW Interest-Free, Energy Ease and later finance calculators live in one rep calculator workspace. | Approved |
+| STC and PRC remain independent calculators. Finance tools are grouped under `Vendor Calculators`, which opens the existing `Plenti Finance` calculator by default and provides `NSW Interest-Free`, `Energy Ease Finance` and `Brighte Finance` tabs. | Approved |
 | A Plenti financed amount is cash sale price plus percentage merchant fee plus one-time fee plus monthly fee multiplied by term; the repayment guide is the resulting amount divided by the selected months. Provider rates and fees remain configurable and blocked from quoting until approved. | Working |
 | NSW Interest-Free uses the approved 10-year term: eligible loan amount divided by 120 monthly repayments. | Approved |
 | Every finance provider has space for its approved application link, loan requirements and terms so the same controlled information can feed proposals. | Approved |
+| `Finance Approval Criteria` is a separate top calculator tab containing controlled Plenti, Brighte, Energy Ease and NSW Interest Free lending criteria. Missing criteria and application links remain visibly pending and are never guessed. | Approved |
 | The rep STC Calculator offers PV, Battery and PV + Battery modes. Each mode reveals only its applicable inputs; combined mode preserves separate PV and battery calculations before displaying combined certificate and retained-value totals. The controlled planning rate and agent fee are preset, locked and positioned last in the rep inputs. STCs are assigned to Yello internally and the rep does not receive an allocation control. | Approved |
 
 ## Deals Workspace
