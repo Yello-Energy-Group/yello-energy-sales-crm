@@ -36,6 +36,8 @@ const financePage=await readFile(new URL("../app/finance-calculator/finance-calc
 for(const label of ["Interest Free","Energy Ease Finance","Brighte Finance","Plenti Finance","NSW","Finance Approval Criteria","Plenti","Brighte","Energy Ease","NSW Interest Free"]) assert.match(financePage,new RegExp(label));
 assert.match(financePage,/Awaiting approved criteria/);
 assert.match(financePage,/No estimate will be generated from guessed inputs/);
+for(const providerId of ["interest-free","energy-ease","brighte","plenti","nsw"]) assert.match(financePage,new RegExp(`id:\"${providerId}\"`));
+assert.match(financePage,/href={`\/finance-calculator\?section=vendors&provider=\$\{p\.id\}`}/);
 const calculatorShell=await readFile(new URL("../components/calculator-shell.tsx",import.meta.url),"utf8");
 assert.match(calculatorShell,/href="\/finance-calculator\?section=vendors&provider=interest-free"/);
 assert.match(calculatorShell,/href="\/finance-calculator\?section=criteria"/);

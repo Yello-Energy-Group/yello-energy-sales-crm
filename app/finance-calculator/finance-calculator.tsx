@@ -17,7 +17,7 @@ const criteriaProviders = ["Plenti", "Brighte", "Energy Ease", "NSW Interest Fre
 
 export default function FinanceCalculator({ initialProvider, initialSection }: { initialProvider: string; initialSection: string }) {
   const section = initialSection === "criteria" ? "criteria" : "vendors";
-  const [provider,setProvider] = useState(providers.some((p)=>p.id===initialProvider) ? initialProvider : "interest-free");
+  const provider = providers.some((item)=>item.id===initialProvider) ? initialProvider : "interest-free";
   const [sale,setSale] = useState(10000);
   const [term,setTerm] = useState(36);
   const [rate,setRate] = useState(0);
@@ -37,7 +37,7 @@ export default function FinanceCalculator({ initialProvider, initialSection }: {
   </CalculatorShell>;
 
   return <CalculatorShell active="finance-calculator" financeSection="vendors" title="Vendor Calculators" eyebrow="FINANCE WORKSPACE" description="Choose the correct finance provider, explain the repayment clearly and never use an unapproved rate or lending rule." view="rep">
-    <section className={styles.providerTabs} aria-label="Vendor calculators">{providers.map((p)=><button key={p.id} onClick={()=>setProvider(p.id)} className={provider===p.id?styles.active:""}>{p.label}</button>)}</section>
+    <nav className={styles.providerTabs} aria-label="Vendor calculators">{providers.map((p)=><a key={p.id} href={`/finance-calculator?section=vendors&provider=${p.id}`} className={provider===p.id?styles.active:""}>{p.label}</a>)}</nav>
     {provider === "interest-free" && <section className={styles.info}><span>INTEREST FREE</span><h2>Choose the exact finance provider</h2><p className={styles.note}>Interest-free products can use different fees, terms and approval criteria. Select the provider-specific tab before giving the client a repayment guide.</p><div className={styles.infoGrid}><article><b>Energy Ease Finance</b><p>Calculator inputs and approved rate structure are awaiting confirmation.</p></article><article><b>Brighte Finance</b><p>Calculator inputs and approved rate structure are awaiting confirmation.</p></article><article><b>Plenti Finance</b><p>Use the Plenti tab for its controlled repayment guide.</p></article></div></section>}
     {provider === "plenti" && <>
       <div className={styles.subtabs}><button className={plentiTab==="calculator"?styles.active:""} onClick={()=>setPlentiTab("calculator")}>Calculator</button><button className={plentiTab==="terms"?styles.active:""} onClick={()=>setPlentiTab("terms")}>Terms & Conditions</button></div>
