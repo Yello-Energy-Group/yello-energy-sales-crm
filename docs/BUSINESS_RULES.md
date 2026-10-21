@@ -176,4 +176,5 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | Product Type controls available Brand and Size filters. Multiple selections apply only on Submit; Clear removes draft and applied selections. | Approved |
 | An Inventory product without approved Full, Rep and Minimum GP prices remains visible as blocked. The system does not invent a Comms amount. | Approved |
 | The workbench shows 20 rows with horizontal and vertical scrolling and keeps an append-only Comms activity log. | Approved |
+| The management-only STC / PRC workbench search contains only Product Type and one Client Type: `Residential`, `Commercial` or `Business PRCs`. Brand, Size and Enable Certificate are omitted from this search. Only `Business PRCs` exposes PRC generation; Residential and Commercial show controlled STC values. The workbench keeps explicit Submit/Clear actions, 20-row scrolling, separate STC and PRC columns and a dedicated append-only activity log. Missing approved retained values stay visible and blocked. | Approved |
 

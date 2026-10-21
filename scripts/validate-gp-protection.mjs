@@ -18,6 +18,9 @@ for (const label of ["Anil", "Vinus", "John", "New Guy", "Kush", "Stevan", "EDIT
 for (const label of ["MANAGEMENT ONLY · Inventory-linked Comms coverage", "Full Comms", "Rep Comms", "Minimum Comms", "Edit Comms", "Confirm Comms Update", "+ Add New Product", "Horizontal table scroll", "Comms Activity Log", "Cabinet Storage", "PV+Battery", "GP PRICES REQUIRED"]) {
   assert.ok(component.includes(label), `Linked Comms/GP control is missing: ${label}`);
 }
+for (const label of ["Client Type", "Residential", "Commercial", "Business PRCs", "STC Retained", "PRC Retained", "Required deal inputs pending", "Generate PRC", "Edit STC", "Confirm STC / PRC Update", "STC / PRC Activity Log"]) {
+  assert.ok(component.includes(label), `Linked STC/PRC control is missing: ${label}`);
+}
 for (const sourceField of ["fullGpPriceCents", "repGpPriceCents", "minimumGpPriceCents", "fullGpValueCents", "repGpValueCents", "minimumGpValueCents", "directCostCents", "commissionCents", "electricianCostCents", "technicianCostCents"]) {
   assert.ok(page.includes(sourceField), `GP Protection source mapping is missing: ${sourceField}`);
 }
@@ -40,6 +43,14 @@ assert.doesNotMatch(component, /removeAttribute\("open"\)/, "Search dropdowns mu
 assert.match(component, /rows\.filter\(\(row\) => allowedProducts\.includes\(row\.productType\)\)/, "Size choices must depend on the selected Product Type");
 assert.match(component, /inventoryCommsCoverage\.filter\(\(item\) => allowedProducts\.includes\(item\.productType\)\)/, "Brand choices must include Inventory-linked products for the selected Product Type");
 assert.match(component, /activity\.filter\(\(entry\) => entry\.field\.startsWith\("Comms Rate"\)\)/, "The Comms page must show its own management activity log");
+assert.match(component, /activity\.filter\(\(entry\) => entry\.field === fieldLabels\.rebateValue\)/, "The STC/PRC page must show its own management activity log");
+assert.match(component, /function StcTable/, "STC/PRC must use its own protected workbench");
+assert.match(component, /<SyncedTableScroll compactRows>/, "STC/PRC and Comms must use the twenty-row scrolling workbench");
+assert.match(component, /rebateValue, updatedOn: occurredAt/, "Confirmed STC/PRC changes must update the controlled retained value with a timestamp");
+assert.match(component, /clientType === "Business PRCs"/, "Only the Business PRCs client type may enable PRC actions");
+assert.match(component, /showAll=\{false\}/, "Client Type must offer only the three approved choices without an All option");
+assert.doesNotMatch(component, /Enable Certificate/, "STC\/PRC search must not duplicate Client Type with a certificate selector");
+assert.match(component, /row\.productType !== "PV"/, "PRC results must exclude PV-only rows");
 assert.match(component, /setDraftProducts\(\[\]\); setDraftBrands\(\[\]\); setDraftSizes\(\[\]\)/, "Clear must empty every selected search value");
 assert.match(component, /draftProducts\.length \? draftProducts : productOptions/, "Submit must populate results when Product Type is blank");
 assert.match(component, /draftBrands\.length \? draftBrands : \[\.\.\.new Set\(\[\.\.\.productRows\.flatMap/, "Submit must populate product-relevant Inventory coverage when Brand is blank");
@@ -48,6 +59,10 @@ for (const productId of ["panel-ae-440", "panel-jinko-475", "panel-dmegc-475"]) 
 const commsTable = component.slice(component.indexOf("function CommsTable"), component.indexOf("function SourceTable"));
 assert.ok(!commsTable.includes("Total Direct Cost"), "Comms view must not show Total Direct Cost");
 assert.ok(!commsTable.includes("Net Cost"), "Comms view must not show Net Cost");
+const stcTable = component.slice(component.indexOf("function StcTable"), component.indexOf("function SourceTable"));
+assert.ok(!stcTable.includes("<th>Status</th>"), "STC/PRC view must not show a Status column");
+assert.ok(!stcTable.includes("<th>Source</th>"), "STC/PRC view must not show a Source column");
+assert.match(stcTable, /STC Retained<\/th><th>PRC Retained/, "STC and PRC must be separate columns");
 assert.match(component, /setAppliedProducts\(products\)/, "Submit must apply the selected product filters");
 assert.match(component, /setAppliedBrands\(brands\)/, "Submit must apply the selected brand filters");
 assert.match(component, /setAppliedSizes\(sizes\)/, "Submit must apply the selected size filters");
