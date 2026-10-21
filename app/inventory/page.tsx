@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import pvPriceSource from "@/data/pricing/pv-prices.2026-10-15.json";
 import pvOptionsSource from "@/data/pricing/pv-options.2026-10-15.json";
+import { commissionablePanelInventory } from "@/data/inventory/commissionable-panels";
 import { calculateDirectCostBreakdown, calculateNearestResidentialPvMaterialCost, calculateReservedStock, calculateStockInHand, reviewInventoryPriceChange, toCents } from "@/lib/inventory-costs.mjs";
 import styles from "./inventory.module.css";
 
@@ -25,10 +26,7 @@ const listed = (input: Omit<CostProduct, "timeline" | "actualStock">): CostProdu
 });
 
 const seed: CostProduct[] = [
-  listed({ id: "panel-ae-440", category: "Panels", costGroup: "Supplier Stock", product: "AE SOLAR · AES-AE440CMD", specification: "440 W", supplier: "OSW", costCents: 9900, introduced: "16 Sep 2026", lastChanged: "16 Sep 2026" }),
-  listed({ id: "panel-trina-440", category: "Panels", costGroup: "Supplier Stock", product: "TRINA · TSM-440NEG9R.28", specification: "440 W", supplier: "OSW + Achievers", costCents: 8310, introduced: "16 Sep 2026", lastChanged: "16 Sep 2026" }),
-  listed({ id: "panel-talesun-450", category: "Panels", costGroup: "Supplier Stock", product: "TALESUN · TM3G48M-450", specification: "450 W", supplier: "Yello Energy", costCents: 7875, introduced: "16 Sep 2026", lastChanged: "16 Sep 2026" }),
-  listed({ id: "panel-trina-500", category: "Panels", costGroup: "Supplier Stock", product: "TRINA · TSM-500NEG18R.28", specification: "500 W", supplier: "OSW", costCents: 8500, introduced: "16 Sep 2026", lastChanged: "16 Sep 2026" }),
+  ...commissionablePanelInventory.map((item) => listed({ id: item.id, category: "Panels", costGroup: "Supplier Stock", product: item.product, specification: item.specification, supplier: item.supplier, costCents: item.costCents, introduced: item.introduced, lastChanged: item.lastChanged })),
   listed({ id: "inverter-goodwe-10", category: "Hybrid Inverters", costGroup: "Supplier Stock", product: "GOODWE · GW9.99K-ETA-G20", specification: "10 kW · 3 Phase", supplier: "OSW", costCents: 187600, introduced: "16 Sep 2026", lastChanged: "16 Sep 2026" }),
   listed({ id: "inverter-fox-10", category: "Hybrid Inverters", costGroup: "Supplier Stock", product: "FOXESS · FOX-KH10-2CTs", specification: "10 kW · 1 Phase", supplier: "OSW", costCents: 172900, introduced: "16 Sep 2026", lastChanged: "16 Sep 2026" }),
   listed({ id: "grid-solplanet-10", category: "Grid Inverters", costGroup: "Supplier Stock", product: "SOLPLANET · ASW10000-S-A", specification: "10 kW · 1 Phase", supplier: "OSW", costCents: 74000, introduced: "19 Oct 2026", lastChanged: "19 Oct 2026" }),
@@ -51,9 +49,6 @@ const seed: CostProduct[] = [
 
 type SourceExtra = [CostCategory, string, string, string, number | null, string?];
 const sourceExtras: SourceExtra[] = [
-  ["Panels", "JA SOLAR · JAM54D40-475", "475 W", "OSW", 9453],
-  ["Panels", "DMEGC · DM475G12RTG48HBB-L", "475 W", "OSW", 10450],
-  ["Panels", "JINKO · JKM475N-48QL6-DB", "475 W", "OSW", 12350],
   ["Hybrid Inverters", "FOXESS · H1-5.0-E-G2", "5 kW · 1 Phase", "OSW", 102900],
   ["Hybrid Inverters", "FOXESS · KH8-2CTs", "8 kW · 1 Phase", "OSW", 162900],
   ["Hybrid Inverters", "FOXESS · H3-5.0-Smart", "5 kW · 3 Phase", "OSW", 157900],

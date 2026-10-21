@@ -17,6 +17,7 @@
     "test:commissions": "node scripts/validate-commissions.mjs",
     "test:inventory": "node scripts/validate-inventory-costs.mjs",
     "test:calculators": "node scripts/validate-rebate-calculations.mjs",
+    "test:gp-protection": "node scripts/validate-gp-protection.mjs",
     "test:new-workspaces": "node scripts/validate-new-workspaces.mjs"
   },
   "dependencies": {

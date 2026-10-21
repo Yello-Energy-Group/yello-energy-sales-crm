@@ -168,3 +168,12 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | Proposal open and view-duration events must come from trusted server-side tracking. Demonstration values are not production evidence. | Approved |
 | Rep-facing estimated Comms never exposes management-only direct cost, GP or pricing floors. | Approved |
 
+## GP Protection Comms Workbench
+
+| Rule | Status |
+| --- | --- |
+| The management-only Comms workbench covers every commissionable product in controlled Inventory. | Approved |
+| Product Type controls available Brand and Size filters. Multiple selections apply only on Submit; Clear removes draft and applied selections. | Approved |
+| An Inventory product without approved Full, Rep and Minimum GP prices remains visible as blocked. The system does not invent a Comms amount. | Approved |
+| The workbench shows 20 rows with horizontal and vertical scrolling and keeps an append-only Comms activity log. | Approved |
+

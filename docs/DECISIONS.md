@@ -72,6 +72,7 @@ Use this file for decisions accepted by the user. Do not turn a suggestion into 
 | 2026-10-20 | Place rep calculators in one workspace while preserving independent deterministic rules. | STC, PRC, Plenti, NSW Interest-Free and Energy Ease are available as tabs; unapproved finance rates, fees, terms and application links fail visibly instead of being guessed. |
 | 2026-10-20 | Group finance providers without replacing the calculators already built. | `Vendor Calculators` opens `Plenti Finance` by default and preserves the existing Plenti fields. `NSW Interest-Free` preserves the 10-year calculator. Energy Ease and Brighte remain pending until approved formulas are supplied, and Finance Approval Criteria remains a separate top tab. |
 | 2026-10-20 | Make Deals a distinct action-focused workspace for reps and an oversight workspace for management. | The first-release design prioritises next action, follow-up timing, proposal speed, engagement signals and rep-safe estimated Comms; external communication and proposal telemetry remain clearly marked pending integrations. |
+| 2026-10-22 | Link the GP Protection Comms workbench to the controlled Inventory product register. | Every commissionable Inventory product is searchable by dependent Product Type, Brand and Size filters. Missing approved GP tiers are shown as blocked rows rather than omitted or assigned a guessed Comms value. |
 
 ## Proposed, not yet approved
 
