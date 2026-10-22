@@ -75,6 +75,7 @@ Use this file for decisions accepted by the user. Do not turn a suggestion into 
 | 2026-10-22 | Link the GP Protection Comms workbench to the controlled Inventory product register. | Every commissionable Inventory product is searchable by dependent Product Type, Brand and Size filters. Missing approved GP tiers are shown as blocked rows rather than omitted or assigned a guessed Comms value. |
 | 2026-10-22 | Simplify the GP Protection STC / PRC search. | The search contains Product Type and one Client Type only: Residential, Commercial or Business PRCs. Brand, Size and Enable Certificate are removed from this tab while Submit/Clear, 20-row scrolling and its activity log remain. |
 | 2026-10-22 | Present STC and PRC as separate retained-value columns in GP Protection. | The compact management table omits separate Status and Source columns. Residential and Commercial display controlled STC values. Only Business PRCs exposes PRC generation and routes the row to the PRC calculator because BESS activity, implementation date, network, inverter and solar inputs are required before generation. |
+| 2026-10-22 | Centralise GP Protection audit history. | One top-level `Activity Logs` tab now contains a combined Master Activity Log and separate views for GP Price Build, Inventory, Contractors, Technicians, Comms and STC / PRC. Repeated activity tables are removed from individual page bottoms. |
 
 ## Proposed, not yet approved
 

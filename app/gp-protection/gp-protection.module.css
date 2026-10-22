@@ -167,11 +167,14 @@
 .calculateLink { min-height:28px; padding:5px 8px; display:inline-flex; align-items:center; justify-content:center; border:1px solid #0d355f; background:#0d355f; color:#fff; font-size:7px; font-weight:900; letter-spacing:.04em; text-decoration:none; }
 .sourceTable { min-width:1180px; }
 .activityTable { min-width:1050px; }
-.commsActivity { border-top:10px solid #eef3f7; background:#fff; }
-.commsActivity>header { padding:14px 16px 11px; border-bottom:1px solid #cbd6e0; }
-.commsActivity>header span { color:#941b22; font-size:8px; font-weight:900; letter-spacing:.13em; }
-.commsActivity>header h3 { margin:4px 0 2px; color:#10243e; font-size:18px; }
-.commsActivity>header p { margin:0; color:#607087; font-size:8px; }
+.activityLogWorkspace { background:#eef3f7; }
+.activityLogTabs { padding:10px; display:grid; grid-template-columns:repeat(7,minmax(125px,1fr)); gap:6px; overflow-x:auto; background:#fff; border-bottom:1px solid #cbd6e0; }
+.activityLogTabs button { min-height:40px; padding:8px 10px; border:1px solid #b9c6d2; background:#fff; color:#314359; font-size:8px; font-weight:900; cursor:pointer; white-space:nowrap; }
+.activityLogTabs .activityLogTabActive { border-color:#0d355f; color:#0d355f; background:#fff4bf; box-shadow:inset 0 3px #ffc400; }
+.activityLogSummary { padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid #cbd6e0; background:#fff9dc; }
+.activityLogSummary strong { color:#0d355f; font-size:11px; }
+.activityLogSummary span { color:#607087; font-size:8px; }
+.unifiedActivityTable { min-width:1120px; }
 .contractorTable { min-width:760px; table-layout:fixed; }
 .contractorTable th:nth-child(1) { width:16%; }
 .contractorTable th:nth-child(2) { width:28%; }
@@ -200,7 +203,7 @@
 .reviewList article b { color:#a87500; text-align:center; }
 .contractorWorkspace { background:#eef3f7; }
 .contractorToolbar { padding:12px 14px; display:flex; align-items:flex-end; justify-content:space-between; gap:16px; border-bottom:1px solid #cbd6e0; background:#fff; }
-.contractorToolbar>div>span,.contractorActivity header>span,.singleRateField>span,.contractorForm label>span { color:#52657b; font-size:8px; font-weight:900; letter-spacing:.08em; text-transform:uppercase; }
+.contractorToolbar>div>span,.singleRateField>span,.contractorForm label>span { color:#52657b; font-size:8px; font-weight:900; letter-spacing:.08em; text-transform:uppercase; }
 .contractorChoices { margin-top:7px; display:flex; flex-wrap:wrap; gap:6px; }
 .contractorChoices button { min-width:92px; height:36px; padding:0 14px; border:1px solid #aebbc7; background:#fff; color:#26384d; font-size:9px; font-weight:900; cursor:pointer; }
 .contractorChoices .contractorChoiceActive { border-color:#0d355f; color:#0d355f; background:#fff4bf; box-shadow:inset 0 3px #ffc400; }
@@ -213,10 +216,6 @@
 .contractorTable td:nth-child(2) { text-align:left; }
 .contractorRate { color:#0d624d !important; background:#e7f5ee; font-weight:900; }
 .missingRate { color:#8b1d23 !important; background:#fde9ea; font-weight:900; }
-.contractorActivity { margin:12px 0 0; border-top:5px solid #0d355f; background:#fff; }
-.contractorActivity>header { padding:14px 16px; border-bottom:1px solid #cbd6e0; }
-.contractorActivity h3 { margin:5px 0 2px; font-size:18px; }
-.contractorActivity p { margin:0; color:#607087; font-size:8px; }
 .singleRateField { margin-top:18px; display:grid; gap:7px; }
 .singleRateField>div { display:grid; grid-template-columns:42px 1fr; }
 .singleRateField b { display:grid; place-items:center; color:#fff; background:#0d355f; }

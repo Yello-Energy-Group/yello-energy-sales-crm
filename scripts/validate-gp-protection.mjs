@@ -6,19 +6,19 @@ const page = await readFile(new URL("../app/gp-protection/page.tsx", import.meta
 const shell = await readFile(new URL("../components/calculator-shell.tsx", import.meta.url), "utf8");
 const inventoryCoverage = await readFile(new URL("../data/inventory/commissionable-panels.ts", import.meta.url), "utf8");
 
-for (const label of ["Full GP Price", "Full GP $", "Full GP %", "Rep GP Price", "Minimum GP Price", "Product Type", "Brand", "Size", "Inventory", "Contractors", "Technicians", "Comms", "STC / PRC", "Activity Log", "Review Changes", "Confirm Pricing Update", "ADMINISTRATOR ONLY"]) {
+for (const label of ["Full GP Price", "Full GP $", "Full GP %", "Rep GP Price", "Minimum GP Price", "Product Type", "Brand", "Size", "Inventory", "Contractors", "Technicians", "Comms", "STC / PRC", "Activity Logs", "Review Changes", "Confirm Pricing Update", "ADMINISTRATOR ONLY"]) {
   assert.ok(component.includes(label), `GP Protection is missing: ${label}`);
 }
-for (const label of ["Matt", "Scott", "James", "Select All", "Base Rate (Battery)", "AC Isolator", "Cable Run Over 5m", "Add New Contractor", "Add New Expense", "Edit Rate", "Last Updated", "CONTRACTOR ACTIVITY LOG", "Date not recorded", "Rate not supplied"]) {
+for (const label of ["Matt", "Scott", "James", "Select All", "Base Rate (Battery)", "AC Isolator", "Cable Run Over 5m", "Add New Contractor", "Add New Expense", "Edit Rate", "Last Updated", "Date not recorded", "Rate not supplied"]) {
   assert.ok(component.includes(label), `Contractor rate register is missing: ${label}`);
 }
-for (const label of ["Anil", "Vinus", "John", "New Guy", "Kush", "Stevan", "EDITABLE TEAM PRESETS", "ONE DAY COST", "SALARY DAILY COST SCHEDULE", "TEAM JOB COST SCHEDULE", "Edit Team Presets", "No. of Days", "TECHNICIAN ACTIVITY LOG", "Confirm Labour Update", "Confirm Team Presets"]) {
+for (const label of ["Anil", "Vinus", "John", "New Guy", "Kush", "Stevan", "EDITABLE TEAM PRESETS", "ONE DAY COST", "SALARY DAILY COST SCHEDULE", "TEAM JOB COST SCHEDULE", "Edit Team Presets", "No. of Days", "Confirm Labour Update", "Confirm Team Presets"]) {
   assert.ok(component.includes(label), `Technician rate register is missing: ${label}`);
 }
-for (const label of ["MANAGEMENT ONLY · Inventory-linked Comms coverage", "Full Comms", "Rep Comms", "Minimum Comms", "Edit Comms", "Confirm Comms Update", "+ Add New Product", "Horizontal table scroll", "Comms Activity Log", "Cabinet Storage", "PV+Battery", "GP PRICES REQUIRED"]) {
+for (const label of ["MANAGEMENT ONLY · Inventory-linked Comms coverage", "Full Comms", "Rep Comms", "Minimum Comms", "Edit Comms", "Confirm Comms Update", "+ Add New Product", "Horizontal table scroll", "Cabinet Storage", "PV+Battery", "GP PRICES REQUIRED"]) {
   assert.ok(component.includes(label), `Linked Comms/GP control is missing: ${label}`);
 }
-for (const label of ["Client Type", "Residential", "Commercial", "Business PRCs", "STC Retained", "PRC Retained", "Required deal inputs pending", "Generate PRC", "Edit STC", "Confirm STC / PRC Update", "STC / PRC Activity Log"]) {
+for (const label of ["Client Type", "Residential", "Commercial", "Business PRCs", "STC Retained", "PRC Retained", "Required deal inputs pending", "Generate PRC", "Edit STC", "Confirm STC / PRC Update"]) {
   assert.ok(component.includes(label), `Linked STC/PRC control is missing: ${label}`);
 }
 for (const sourceField of ["fullGpPriceCents", "repGpPriceCents", "minimumGpPriceCents", "fullGpValueCents", "repGpValueCents", "minimumGpValueCents", "directCostCents", "commissionCents", "electricianCostCents", "technicianCostCents"]) {
@@ -42,8 +42,11 @@ assert.match(component, /compactRows/, "Comms must use the twenty-row vertical s
 assert.doesNotMatch(component, /removeAttribute\("open"\)/, "Search dropdowns must remain open while management selects filters");
 assert.match(component, /rows\.filter\(\(row\) => allowedProducts\.includes\(row\.productType\)\)/, "Size choices must depend on the selected Product Type");
 assert.match(component, /inventoryCommsCoverage\.filter\(\(item\) => allowedProducts\.includes\(item\.productType\)\)/, "Brand choices must include Inventory-linked products for the selected Product Type");
-assert.match(component, /activity\.filter\(\(entry\) => entry\.field\.startsWith\("Comms Rate"\)\)/, "The Comms page must show its own management activity log");
-assert.match(component, /activity\.filter\(\(entry\) => entry\.field === fieldLabels\.rebateValue\)/, "The STC/PRC page must show its own management activity log");
+for (const label of ["Master Activity Log", "GP Price Build", "Inventory", "Contractors", "Technicians", "Comms", "STC / PRC"]) assert.ok(component.includes(label), `Central Activity Logs are missing the ${label} view`);
+assert.match(component, /function ActivityLogsWorkspace/, "All GP Protection audit histories must be centralized in one Activity Logs workspace");
+assert.match(component, /localStorage\.getItem\(CONTRACTOR_ACTIVITY_KEY\)/, "Central Activity Logs must load contractor history");
+assert.match(component, /localStorage\.getItem\(TECHNICIAN_ACTIVITY_KEY\)/, "Central Activity Logs must load technician history");
+assert.doesNotMatch(component, /<h3>Comms Activity Log<\/h3>|<h3>STC \/ PRC Activity Log<\/h3>|CONTRACTOR ACTIVITY LOG|TECHNICIAN ACTIVITY LOG/, "Individual pages must not repeat activity logs at the bottom");
 assert.match(component, /function StcTable/, "STC/PRC must use its own protected workbench");
 assert.match(component, /<SyncedTableScroll compactRows>/, "STC/PRC and Comms must use the twenty-row scrolling workbench");
 assert.match(component, /rebateValue, updatedOn: occurredAt/, "Confirmed STC/PRC changes must update the controlled retained value with a timestamp");
