@@ -4,10 +4,11 @@ These are intentionally unresolved. Answer them only when they affect the next b
 
 ## Before the pricing engine
 
-1. What is the canonical sequence for sale price, customer-paid amount, retained STC/PRC value, direct cost and GP?
+1. Confirm the canonical non-PV sequence for sale price, customer-paid amount, retained PRC/battery-STC value, direct cost and GP. PV source-row treatment is now implemented separately.
 2. Are approved prices GST-inclusive, GST-exclusive or dependent on product/customer type?
 3. Which target, rep and minimum GP settings apply to each product family?
 4. At which stage is each price or GP value rounded, and in which direction?
+5. Confirm the governed source, approval workflow and effective-date process for annual STC deeming/factor and planning-rate changes. The calculator derives PV deeming years from the installation year, but imported GP rows and controlled planning rates must not silently refresh without an approved versioned source.
 5. Which workbook or Google Sheet version is the signed-off migration source?
 
 ## Before commissions
@@ -47,6 +48,24 @@ Confirm before implementation:
 2. Confirm users and roles for the first pilot.
 3. Confirm product families included in the pilot.
 4. Confirm whether release one needs formal quotes/PDFs or only approved pricing and project selection.
+
+## Before Rep Database alerts go live
+
+1. Supply the verified CEC Manufacturer Name and CEC Expiry Date for each listed product.
+2. Confirm the remaining unverified warranty terms, including Titan and JA Solar.
+3. Confirm who may replace a canonical document and the approval/version process for proposal links.
+
+## Before finance calculators are used for quotes
+
+1. Confirm the current effective Plenti merchant-rate schedule, one-time establishment fee, monthly account fee and official application URL.
+2. Supply the approved eligibility requirements, terms and application URLs for NSW Interest-Free and Energy Ease.
+3. Confirm the required disclosure and rounding rule for every client repayment output.
+
+## Before Deals integrations go live
+
+1. Approve the production deal stages, mandatory exit criteria and lost-deal reasons.
+2. Confirm ownership and authentication for Gmail, SMS, WhatsApp, Facebook, website and Zendesk connections.
+3. Confirm proposal tracking consent, event definitions, retention and notification thresholds.
 
 ## Before Lead Management automation goes live
 

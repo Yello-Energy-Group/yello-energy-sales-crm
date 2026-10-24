@@ -2,13 +2,19 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const component = await readFile(new URL("../app/gp-protection/gp-control-center.tsx", import.meta.url), "utf8");
+const css = await readFile(new URL("../app/gp-protection/gp-protection.module.css", import.meta.url), "utf8");
 const page = await readFile(new URL("../app/gp-protection/page.tsx", import.meta.url), "utf8");
+const batterySource = JSON.parse(await readFile(new URL("../data/pricing/gp-battery-review.2026-10-22.json", import.meta.url), "utf8"));
+const pvSource = JSON.parse(await readFile(new URL("../data/pricing/gp-pv-review.2026-10-22.json", import.meta.url), "utf8"));
+const comboSource = JSON.parse(await readFile(new URL("../data/pricing/gp-control-register.2026-10-20.json", import.meta.url), "utf8"));
+const cabinetSource = JSON.parse(await readFile(new URL("../data/pricing/cabinet-storage-battery-only.2026-10-24.json", import.meta.url), "utf8"));
 const shell = await readFile(new URL("../components/calculator-shell.tsx", import.meta.url), "utf8");
 const inventoryCoverage = await readFile(new URL("../data/inventory/commissionable-panels.ts", import.meta.url), "utf8");
 
-for (const label of ["Full GP Price", "Full GP $", "Full GP %", "Rep GP Price", "Minimum GP Price", "Product Type", "Brand", "Size", "Inventory", "Contractors", "Technicians", "Comms", "STC / PRC", "Activity Logs", "Review Changes", "Confirm Pricing Update", "ADMINISTRATOR ONLY"]) {
+for (const label of ["Full GP Price", "Rep GP Price", "Minmum GP Price", "GP Full % Input", "GP Rep % Input", "GP Minimum % Input", "GP Full Value", "GP Low Value", "GP Minimum Value", "Commission Cost", "Battery Cost", "Inverter Cost", "Material Cost", "Other Direct Cost", "Electrician Cost", "Direct Cost", "Federal Battery STCs", "PRCs", "STC Value Retained", "PRC Value", "Total Rebate Retained", "Product Type", "Brand", "Size", "Inventory", "Contractors", "Technicians", "Comms", "STC / PRC", "Cabinet Rules", "Activity Logs", "Review Changes", "Confirm Pricing Update", "ADMINISTRATOR ONLY"]) {
   assert.ok(component.includes(label), `GP Protection is missing: ${label}`);
 }
+for (const rule of ["Nominal × 90%", "Usable ÷ 4", "Ausgrid Multiplier", "1.04", "Endeavour Multiplier", "1.05", "next available compatible inverter size", "No final Cabinet price is produced until the network is selected", "One compatible inverter for multiple stacks", "inverter quantity remains one", "DELIVERY & LIFTING", "1,200 kg per cabinet", "Unit Lift Weight", "crane or a site forklift"]) assert.ok(component.includes(rule), `Cabinet Rules tab is missing: ${rule}`);
 for (const label of ["Matt", "Scott", "James", "Select All", "Base Rate (Battery)", "AC Isolator", "Cable Run Over 5m", "Add New Contractor", "Add New Expense", "Edit Rate", "Last Updated", "Date not recorded", "Rate not supplied"]) {
   assert.ok(component.includes(label), `Contractor rate register is missing: ${label}`);
 }
@@ -21,11 +27,60 @@ for (const label of ["MANAGEMENT ONLY · Inventory-linked Comms coverage", "Full
 for (const label of ["Client Type", "Residential", "Commercial", "Business PRCs", "STC Retained", "PRC Retained", "Required deal inputs pending", "Generate PRC", "Edit STC", "Confirm STC / PRC Update"]) {
   assert.ok(component.includes(label), `Linked STC/PRC control is missing: ${label}`);
 }
-for (const sourceField of ["fullGpPriceCents", "repGpPriceCents", "minimumGpPriceCents", "fullGpValueCents", "repGpValueCents", "minimumGpValueCents", "directCostCents", "commissionCents", "electricianCostCents", "technicianCostCents"]) {
-  assert.ok(page.includes(sourceField), `GP Protection source mapping is missing: ${sourceField}`);
+assert.equal(batterySource.batteries.length, 147, "GP Price Build must contain the 147 reviewed Battery Prices rows only");
+assert.ok(batterySource.batteries.every((row) => row.productType === "Battery" && row.sourceSheet === "Battery Prices"), "GP Price Build review data must contain Battery Prices rows only");
+assert.deepEqual(batterySource.source.columnHeaders, ["Battery", "Nominal Usage", "No of Battery ", "Size", "Inverter SIze", "Total Cost", "Full GP Price", "Rep GP Price", "Minmum GP Price", "GP Full % Input", "GP Rep % Input", "GP Minimum % Input", "GP Full Value", "GP Low Value", "GP Minimum Value", "Commission Cost", "Battery Cost", "Inverter Cost", "Material Cost", "Other Direct Cost", "Electrician Cost", "Direct Cost", "Federal Battery STCs", "PRCs", "STC Value Retained", "PRC Value", "Total Rebate Retained"], "Battery source headers and order must remain exact");
+assert.ok(batterySource.batteries.every((row) => row.sourceColumns && Object.keys(row.sourceColumns).length === 27), "Every Battery Prices row must retain all 27 source columns");
+assert.ok(batterySource.batteries.every((row) => row.commsCost === Math.round(row.fullPrice * 0.05 * 100) / 100), "Battery Comms cost must be five percent of Full GP Price");
+assert.equal(pvSource.pv.length, 41, "GP Price Build must contain all 41 confirmed PV source rows");
+assert.ok(pvSource.pv.every((row) => row.productType === "PV" && row.sourceSheet === "PV Prices"), "PV review data must contain PV Prices rows only");
+assert.deepEqual(pvSource.source.sectionHeaders.map((section) => [section.headerRow, section.headers[0]]), [[2, "Trina Panels"], [20, "JA Panels"], [36, "Talesun Panels"]], "PV section headers and source positions must remain exact");
+assert.ok(pvSource.pv.every((row) => row.exactSource?.headers.length === 30 && row.exactSource?.values.length === 30), "Every PV row must retain all B:AE source positions, including the blank Q spacer");
+assert.equal(comboSource.combos.length, 444, "GP Price Build must contain all 444 controlled Combo rows");
+assert.match(page, /rows=\{\[\.\.\.batteryRows, \.\.\.pvRows, \.\.\.comboRows, \.\.\.cabinetRows\]\}/, "GP Price Build must load Battery, PV, Combo and Cabinet source rows");
+assert.ok(page.indexOf('"Total Cost", "Extra Cost (PV Inverter Allowance)"') >= 0, "Combo Total Cost must sit immediately beside PV Inverter Allowance");
+assert.match(page, /pvDirectExcludingInverter \+ batteryDirectCost \+ pvInverterAllowance/, "Combo Direct Cost must retain the separate PV inverter allowance");
+assert.match(component, /Combo Pricing · \{label\}/, "GP Price Build must group Combo pricing by battery brand");
+assert.match(component, /<SyncedTableScroll compactRows><table className=\{styles\.gpTable\}/, "Battery GP Price Build must keep both horizontal scrollbars accessible");
+assert.match(component, /<SyncedTableScroll compactRows><table className=\{styles\.pvExactTable\}/, "PV GP Price Build must keep both horizontal scrollbars accessible");
+assert.match(component, /<SyncedTableScroll compactRows><table className=\{styles\.comboExactTable\}/, "Combo GP Price Build must keep both horizontal scrollbars accessible");
+assert.match(component, /Cabinet Solution Pricing · \{label\}/, "GP Price Build must group Cabinet pricing by brand");
+assert.match(component, /source rows 3–26/, "Cabinet pricing must identify the current imported source rows");
+assert.match(component, /PENDING MANAGEMENT PRICING APPROVAL/, "Imported Cabinet prices must remain visibly pending management approval");
+assert.match(component, /priceEditableFields: EditableField\[\] = \["fullPrice", "repPrice", "minimumPrice"\]/, "GP Price Build edits must be limited to the three controlled selling prices");
+assert.match(component, /function BatteryPriceSections[\s\S]*?brandRows\.map[\s\S]*?openPriceEditor\(row\)/, "Battery rows must expose Edit Price inside brand sections");
+assert.match(component, /pvSections\.map[\s\S]*?openPriceEditor\(row\)/, "PV rows must expose Edit Price");
+assert.match(component, /comboSections\.map[\s\S]*?openPriceEditor\(row\)/, "Combo rows must expose Edit Price");
+assert.match(component, /cabinetSections\.map[\s\S]*?openPriceEditor\(row\)/, "Cabinet rows must expose Edit Price");
+assert.match(component, /batteryOnlySearch \? "Battery Model" : "Brand \/ Model"/, "Battery search must expose the complete model selector consistently");
+assert.match(component, /All \$\{availableBrandOptions\.length\} models/, "Battery model selector must make the all-model selection explicit");
+for (const label of ["LIVE PRICE IMPACT", "Direct Cost", "Net Cost", "Retained Rebate", "Current Price", "Proposed Price", "Current Margin", "Proposed Margin", "Current GP %", "Proposed GP %"]) {
+  assert.ok(component.includes(label), `Protected price editor is missing live comparison field: ${label}`);
 }
+assert.match(component, /Battery Prices · \{brand\}/, "Battery results must be split into a separate section for each selected brand or model");
+assert.match(component, /<th>Edit Price<\/th><th>Last Update<\/th>/, "Every GP Price Build product family must show its last update after the protected edit action");
+assert.ok((component.match(/<th>Edit Price<\/th><th>Last Update<\/th>/g) ?? []).length >= 4, "Battery, PV, Combo and Cabinet tables must all show Last Update");
+assert.match(component, /function formatRowUpdate[\s\S]*?dateTime\.format/, "Confirmed row updates must display Australian date and time");
+assert.match(component, /Time not recorded/, "Imported source dates without a time must not invent one");
+assert.match(component, /Full GP, Rep GP and Minimum GP prices can all be adjusted here/, "Every product price editor must expose all three GP tiers");
+assert.match(css, /\.gpPriceBuild[^{]*\{[^}]*font-size:9px/, "GP Price Build must use the approved 9px content font");
+assert.match(component, /className=\{styles\.gpProtectionWorkspace\}/, "The complete GP Protection workspace must use the readable type baseline");
+assert.match(css, /\.gpProtectionWorkspace[\s\S]*?font-size:9px !important/, "All compact GP Protection copy must have a 9px minimum size");
+assert.equal(cabinetSource.source.approvalStatus, "Pending Management Approval", "Cabinet source must not be marked approved during import");
+assert.deepEqual(cabinetSource.source.columnHeaders, ["Battery", "Nominal Usage", "No of Battery ", "Size", "Unit Lift Weight (kg)", "Usable Capacity (kWh)", "Inverter SIze", "Total Cost", "Full GP Price", "Rep GP Price", "Minmum GP Price", "GP Full %", "GP Rep %", "GP Minimum %", "GP Full Value", "GP Low Value", "GP Minimum Value", "Commission Cost", "Battery Cost", "Inverter Cost", "Material Cost", "Other Direct Cost", "Electrician Cost", "Direct Cost", "Federal Battery STCs", "PRCs", "STC Value Retained", "PRC Value", "Total Rebate Retained"], "Cabinet source headers and order must match B:AD exactly");
+assert.equal(cabinetSource.rows.length, 24, "Cabinet pricing must contain the current 24 source rows only");
+assert.deepEqual(cabinetSource.rows.map((row) => row.sourceRow), Array.from({ length: 24 }, (_, index) => index + 3), "Cabinet source row positions must remain 3 through 26");
+assert.ok(cabinetSource.rows.every((row) => row.values.length === 29 && row.formattedValues.length === 29), "Every Cabinet row must retain all 29 B:AD source positions");
+const goodWe92 = cabinetSource.rows.filter((row) => row.values[0] === "GoodWe" && row.values[1] === 92.1 && row.values[2] === 1);
+for (const inverter of ["30 - 3P", "50 - 3P", "80 - 3P", "100 - 3P"]) assert.ok(goodWe92.some((row) => row.values[6] === inverter), `GoodWe 92.1 kWh Cabinet is missing ${inverter}`);
+const kstar197 = cabinetSource.rows.filter((row) => row.values[0] === "KSTAR" && row.values[1] === 197.12);
+assert.deepEqual(kstar197.map((row) => row.values[6]), ["50 - 3P"], "KSTAR 197.12 kWh must retain only the current source inverter option");
+assert.ok(cabinetSource.rows.every((row) => ![261, 204.8].includes(row.values[1])), "Removed BESS5/over-200 nominal source rows must not return during import");
+assert.match(page, /cabinet-storage-battery-only\.2026-10-24\.json/, "Cabinet app rows must load the current imported source snapshot");
+assert.match(page, /sourceSheet: "Cabinet Storage Battery Only"/, "Cabinet app rows must use the cleaned Cabinet Storage Battery Only sheet as their source");
+assert.match(component, /className=\{styles\.cabinetExactTable\}/, "Cabinet GP Price Build must keep both horizontal scrollbars accessible");
 assert.match(component, /type="checkbox"/i, "Brand comparison must support multiple selected brands");
-assert.match(component, /parsed\.fullPrice >= parsed\.repPrice && parsed\.repPrice >= parsed\.minimumPrice/, "Protected edit must enforce the GP price hierarchy");
+assert.match(component, /fullPrice >= repPrice && repPrice >= minimumPrice/, "Protected edit must enforce the GP price hierarchy");
 assert.match(component, /localStorage\.setItem\(ACTIVITY_KEY/, "Confirmed changes must write the append-only activity register");
 assert.match(component, /localStorage\.setItem\(CONTRACTOR_RATE_KEY/, "Confirmed contractor changes must write protected rates");
 assert.match(component, /localStorage\.setItem\(CONTRACTOR_ACTIVITY_KEY/, "Confirmed contractor changes must write the contractor activity register");
@@ -35,7 +90,8 @@ assert.match(component, /Number\(row\.annualSalary \?\? 0\) \/ 52 \/ 5/, "Salary
 assert.match(component, /row\.gstApplies \? 1\.1 : 1/, "GST must apply only to technicians explicitly marked + GST");
 assert.match(component, /Array\.from\(\{ length: 10 \}/, "Technician and team schedules must cover one through ten days");
 assert.match(component, /localStorage\.setItem\(TECHNICIAN_TEAM_KEY/, "Confirmed team changes must persist the team presets");
-assert.match(component, /override\?\.commsRate \?\? 4/, "Comms must default to four percent");
+assert.match(component, /base\.commsCost \/ base\.fullPrice/, "Comms must use the approved source-row rate");
+assert.match(component, /if \(!override\) return \{ \.\.\.base/, "Unedited GP rows must preserve the uploaded source values exactly");
 assert.match(component, /price \* commsRate \/ 100/, "Each Comms amount must derive from its out-of-pocket GP price");
 assert.match(component, /function SyncedTableScroll/, "Wide GP tables must have a synchronized top horizontal scrollbar");
 assert.match(component, /compactRows/, "Comms must use the twenty-row vertical scrolling viewport");
