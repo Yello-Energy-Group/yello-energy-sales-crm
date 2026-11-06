@@ -1,0 +1,17 @@
+"use client";
+import { useMemo, useState } from "react";
+import { CalculatorShell } from "@/components/calculator-shell";
+import styles from "../calculators/calculators.module.css";
+const money=new Intl.NumberFormat("en-AU",{style:"currency",currency:"AUD",maximumFractionDigits:0});
+const reasons=["Price Match","Referral Chain","Friends","Repeat Client","Other"];
+export default function PriceMatchPage(){
+ const [approved,setApproved]=useState(""),[requested,setRequested]=useState(""),[reason,setReason]=useState("Price Match"),[other,setOther]=useState(""),[competitor,setCompetitor]=useState(""),[evidence,setEvidence]=useState(false),[checked,setChecked]=useState(false);
+ const delta=useMemo(()=>(Number(approved)||0)-(Number(requested)||0),[approved,requested]); const valid=Number(approved)>0&&Number(requested)>0&&Boolean(reason)&&(!(reason==="Other")||other.trim()); const lower=valid&&delta>0;
+ return <CalculatorShell active="price-match" view="rep" title="Price Match" eyebrow="PROTECTED REQUEST" description="Reps can compare a customer request with the approved selling price. Lower prices never reveal GP or Direct Cost and must go to management approval.">
+ <section className={styles.panel}><header className={styles.panelHead}><div><span className={styles.eyebrow}>PRICE REQUEST</span><h2>Check before you promise</h2><p>Use the approved total from Pricing, including selected products and extras.</p></div></header>
+ <div className={styles.grid}><label><span>Approved deal price</span><input type="number" min="0" value={approved} onChange={e=>setApproved(e.target.value)}/></label><label><span>Customer requested price</span><input type="number" min="0" value={requested} onChange={e=>setRequested(e.target.value)}/></label><label><span>Reason</span><select value={reason} onChange={e=>setReason(e.target.value)}>{reasons.map(x=><option key={x}>{x}</option>)}</select></label><label><span>Competitor / reference</span><input value={competitor} onChange={e=>setCompetitor(e.target.value)} placeholder="Optional company or quote reference"/></label>{reason==="Other"&&<label><span>Other reason</span><input value={other} onChange={e=>setOther(e.target.value)}/></label>}</div>
+ <div className={styles.checks}><label><input type="checkbox" checked={evidence} onChange={e=>setEvidence(e.target.checked)}/> Competitor evidence / client request attached</label><label><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/> Products, extras and quantities checked</label></div>
+ {valid&&<div className={styles.result}><div><span>Approved price</span><strong>{money.format(Number(approved))}</strong></div><div><span>Requested price</span><strong>{money.format(Number(requested))}</strong></div><div><span>Difference</span><strong>{money.format(Math.abs(delta))}</strong></div><div><span>Outcome</span><strong>{lower?"APPROVAL":"PROCEED"}</strong></div></div>}
+ {!valid?<div className={styles.notice}>Enter both prices and the complete reason to see the outcome.</div>:lower?<div className={`${styles.notice} ${styles.error}`}>Management approval required. The rep must not promise this price. Submit the reason and evidence to GP Protection.</div>:<div className={`${styles.notice} ${styles.success}`}>{evidence&&checked?"Request is at or above the approved price and checks are complete.":"Price is acceptable, but complete both evidence checks before proceeding."}</div>}
+ </section></CalculatorShell>;
+}

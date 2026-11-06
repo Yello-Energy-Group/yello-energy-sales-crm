@@ -5,4 +5,5 @@ out/
 !.env.example
 *.log
 *.tsbuildinfo
+public/private-reports/
 .DS_Store

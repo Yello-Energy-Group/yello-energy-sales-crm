@@ -12,31 +12,55 @@ const pages = [
   "../app/rep-tools/page.tsx",
   "../app/inventory/page.tsx",
   "../app/contractors/page.tsx",
+  "../app/gp-protection/page.tsx",
+  "../app/stc-calculator/page.tsx",
+  "../app/prc-calculator/page.tsx",
+  "../app/quick-price/page.tsx",
+  "../app/price-match/page.tsx",
+  "../app/rep-database/page.tsx",
+  "../app/finance-calculator/page.tsx",
+  "../app/deals/page.tsx",
+  "../app/management-dashboard/page.tsx",
+  "../app/rep-dashboard/page.tsx",
+  "../app/my-access/page.tsx",
+  "../app/access-control/page.tsx",
 ];
 
 for (const [label, href] of [
-  ["Management View", "/lead-management"],
-  ["Rep View", "/rep-leads"],
-  ["Create Lead", "/lead-creation"],
+  ["Management View", "/management-dashboard"],
+  ["Rep View", "/rep-dashboard"],
+  ["Lead Form", "/lead-creation"],
   ["Client Profile", "/client-profile"],
-  ["Activity Log", "/client-activity"],
-  ["Pricing", "/"],
-  ["Approvals", "/approvals"],
-  ["Rep Tools", "/rep-tools"],
-  ["Inventory Costs", "/inventory"],
-  ["Contractors & Electricians", "/contractors"],
+  ["Client Activity Log", "/client-activity"],
+  ["Price Sheet", "/"],
+  ["Approval Centre", "/approvals"],
+  ["Training & Assessments", "/rep-tools"],
+  ["Inventory", "/inventory"],
+  ["Contractors & Technicians", "/contractors"],
+  ["GP Protection", "/gp-protection"],
+  ["Quote Custom — Easy", "/quick-price"],
+  ["Price Match Calculator", "/price-match"],
+  ["STC Calculator", "/stc-calculator"],
+  ["Product Database", "/rep-database"],
+  ["YEG Deal Management", "/deals?view=management"],
+  ["My Deal Management", "/deals"],
+  ["Users & Access", "/access-control"],
+  ["My Access", "/my-access?role=Sales%20Rep"],
 ]) {
   assert.ok(nav.includes(`label: "${label}"`) || nav.includes(`>${label}<`), `${label} is missing from the shared sidebar`);
   assert.ok(nav.includes(`href: "${href}"`) || nav.includes(`href="${href}"`), `${href} is missing from the shared sidebar`);
 }
 
 assert.match(nav, /const managementItems/);
+for (const section of ["CLIENT PROFILE", "LEAD MANAGEMENT", "DEAL MANAGEMENT", "PRICING & GP", "CALCULATORS", "APPROVALS", "SALES SUBMISSION", "COMMUNICATION", "DOCUMENTS & TRAINING", "REPORTS", "COMMS MANAGEMENT"]) {
+  assert.ok(nav.includes(section), `${section} is missing from the Aaina sidebar hierarchy`);
+}
 assert.match(nav, /const repItems/);
 assert.ok(!nav.slice(nav.indexOf("const repItems"), nav.indexOf("export function")).includes("/client-activity"), "The rep workspace must not expose the management Activity Log");
 
 for (const page of pages) {
   const source = await readFile(new URL(page, import.meta.url), "utf8");
-  assert.match(source, /CrmSidebarNav/, `${page} does not use the shared sidebar`);
+  assert.match(source, /CrmSidebarNav|CalculatorShell|GpProtectionCalculator|RepDatabase|FinanceCalculator|DealsWorkspace/, `${page} does not use the shared sidebar`);
 }
 
 console.log("Sidebar navigation validation passed.");

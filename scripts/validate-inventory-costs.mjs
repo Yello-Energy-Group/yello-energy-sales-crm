@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { calculateDirectCost, calculateDirectCostBreakdown, calculateInventoryLineCost, calculateNearestResidentialPvMaterialCost, calculateReservedStock, calculateStockInHand, createSaleCostSnapshot, reviewInventoryPriceChange, toCents } from "../lib/inventory-costs.mjs";
+import { calculateDirectLabourCostCents, calculateElectricianDays, calculateTechnicianDayRateCents, ELECTRICIAN_DAY_RATE_CENTS } from "../lib/direct-labour-costs.mjs";
 
 assert.equal(toCents("83.10"), 8310);
 assert.equal(calculateInventoryLineCost(8310, 20), 166200);
@@ -35,6 +36,14 @@ const review = reviewInventoryPriceChange({ currentCostCents: 8310, proposedCost
 assert.deepEqual(review, { currentCostCents: 8310, proposedCostCents: 8500, differenceCents: 190, note: "Supplier update" });
 assert.throws(() => reviewInventoryPriceChange({ currentCostCents: 8310, proposedCostCents: 8500, note: "" }), /source or reason/i);
 
+assert.equal(ELECTRICIAN_DAY_RATE_CENTS, 70000);
+assert.equal(calculateElectricianDays(70000), 1);
+assert.equal(calculateElectricianDays(140000), 2);
+assert.equal(calculateElectricianDays(350000), 5);
+assert.throws(() => calculateElectricianDays(80000), /reconcile/);
+assert.equal(calculateTechnicianDayRateCents(3, 360000), 120000);
+assert.equal(calculateDirectLabourCostCents({ electricianCostCents: 140000, technicianCostCents: 360000 }), 500000);
+
 const estimate = createSaleCostSnapshot({ saleId: "YEG-001245", directCostCents: 353800, stage: "Estimated", recordedAt: "2026-10-19T22:00:00+11:00" });
 assert.equal(estimate.stage, "Estimated");
 assert.equal(Object.isFrozen(estimate), true);
@@ -46,6 +55,8 @@ assert.match(inventoryPage, /Extras &amp; Add-ons/);
 assert.match(inventoryPage, /upgraded panels, upgraded inverters, EV chargers, gateways and smart meters/);
 assert.match(inventoryPage, /extra cable runs, panel removal, smoke alarms/);
 assert.match(inventoryPage, /An Add-on only reserves stock when it maps to a controlled physical inventory item/);
-assert.match(contractorsPage, /Missing contractor inputs must block accurate GP/);
+assert.match(contractorsPage, /Missing or unreconciled labour inputs block accurate GP/);
+assert.match(contractorsPage, /Electrician Days/);
+assert.match(contractorsPage, /Anil, Vinus and Kush/);
 
 console.log("Inventory cost register, protected price change and sale cost snapshots validated.");

@@ -163,6 +163,7 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | Rule | Status |
 | --- | --- |
 | Deals is the rep command centre for visibility, next actions, follow-ups, pricing access, proposal speed, client engagement and estimated Comms. | Approved |
+| Proposal Templates begins with Default Proposal, Residential New Build, SME Commercial — Detailed and Retail Commercial — Detailed. Each category offers four approved presentation views. Core pages remain locked and reps may select approved assessment-image pages per Deal. | Approved |
 | Management receives pipeline, rep coverage, overdue follow-up, proposal-not-sent and engagement visibility without duplicating the full reporting module. | Approved |
 | Gmail, SMS, WhatsApp, Facebook, website and Zendesk are connection points only until authenticated integrations, permissions and immutable Activity Log writes are implemented. | Approved |
 | Proposal open and view-duration events must come from trusted server-side tracking. Demonstration values are not production evidence. | Approved |

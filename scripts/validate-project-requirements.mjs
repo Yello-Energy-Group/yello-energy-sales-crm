@@ -3,7 +3,7 @@ import { siteFileKind } from "../lib/pricing/site-file-rules.ts";
 import { siteTypes, systemTypes, validatePrerequisites } from "../lib/pricing/prerequisite-rules.ts";
 
 assert.deepEqual(siteTypes, ["Residential", "Commercial"]);
-assert.deepEqual(systemTypes, ["PV", "Battery", "C&I", "EV"]);
+assert.deepEqual(systemTypes, ["PV", "Battery", "PV + Battery", "C&I", "EV"]);
 
 const base = {
   dealId: "preview-residential",

@@ -1,14 +1,14 @@
-export type PriceCategory = "Residential PV" | "Commercial PV";
+export type PriceCategory = "Residential PV" | "Commercial PV" | "Battery Only" | "Residential PV + Battery" | "Commercial PV + Battery";
 export type Availability = "Check stock";
 
 export type SiteType = "Residential" | "Commercial";
-export type SystemType = "PV" | "Battery" | "C&I" | "EV";
+export type SystemType = "PV" | "Battery" | "PV + Battery" | "C&I" | "EV";
 export type RoofType = "Tile" | "Tile - Terracotta" | "Tile - Spanish" | "Metal" | "Metal - Klip Lock" | "Metal Flat" | "Metal - Tilt" | "Metal Unsure" | "Concrete";
 export type BatteryBrand = "Pylontech" | "FOXESS" | "GoodWe" | "Sigen";
 export type PricingPrerequisites = { dealId: string; siteType: SiteType; systemType: SystemType; dwellingType: string; phaseType: string; roofType: RoofType; height: string; checksDone: boolean; batteryBrand?: BatteryBrand };
 export type LowerPriceReason = "Price Match" | "Referral Chain" | "Friends" | "Repeat Client" | "Other";
 
-export type PricePackage = { id: string; category: PriceCategory; brand: string; panelWattage: number; panelCount: number; systemSizeKw: number; inverter: string; inverterBrand: string; approvedPrice: number; availability: Availability };
+export type PricePackage = { id: string; category: PriceCategory; productFamily: "PV" | "Battery" | "PV + Battery"; brand: string; panelWattage?: number; panelCount?: number; systemSizeKw: number; inverter: string; inverterBrand: string; batteryBrand?: string; batterySizeKwh?: number; batteryCount?: number; approvedPrice: number; availability: Availability };
 export type RepPricelistResponse = { sourceVersion: string; asOf: string; packages: PricePackage[] };
 
 export type RepPanelOption = { id: string; brand: string; wattage: number };

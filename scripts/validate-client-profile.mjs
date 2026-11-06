@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { calculateContractExtraSummary, calculateDealDiscount } from "../lib/extra-calculations.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "app", "client-profile", "page.tsx"), "utf8");
+assert.ok(source.includes('label="Preferred Name"') && source.includes('label="Legal Name"'), "Client Profile must keep Preferred Name and verified Legal Name as separate fields.");
 
 const requiredSections = [
   "Client Information",

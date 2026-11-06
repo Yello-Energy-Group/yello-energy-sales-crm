@@ -6,8 +6,8 @@
     "spreadsheetName": "ChatGPT True Expense Work",
     "sheetId": 296397606,
     "sheetName": "PV Prices",
-    "importedOn": "2026-10-15",
-    "sourceVersion": "pv-prices-2026-10-15-v1",
+    "importedOn": "2026-10-20",
+    "sourceVersion": "pv-prices-2026-10-20-electrician-days-v2",
     "status": "management-reviewed-working-source"
   },
   "packages": [
@@ -204,12 +204,12 @@
         "fullGpPriceCents": 1950000,
         "repGpPriceCents": 1680000,
         "minimumGpPriceCents": 1340000,
-        "fullGpPercent": 61,
-        "repGpPercent": 54,
-        "minimumGpPercent": 43,
-        "fullGpValueCents": 1182000,
-        "repGpValueCents": 912000,
-        "minimumGpValueCents": 572000
+        "fullGpPercent": 62,
+        "repGpPercent": 55,
+        "minimumGpPercent": 44,
+        "fullGpValueCents": 1202000,
+        "repGpValueCents": 932000,
+        "minimumGpValueCents": 592000
       },
       "costs": {
         "panelCostCents": 425000,
@@ -217,18 +217,18 @@
         "rackingCostCents": 92900,
         "otherMaterialCostCents": 40000,
         "stockCostCents": 702900,
-        "electricianCostCents": 160000,
+        "electricianCostCents": 140000,
         "technicianDays": 3,
         "technicianCostCents": 360000,
         "commissionCents": 97500,
         "siteCostCents": 170000,
-        "directCostCents": 1490400
+        "directCostCents": 1470400
       },
       "rebate": {
         "stcPoints": 172,
         "stcValueCents": 722400
       },
-      "netCostCents": 768000,
+      "netCostCents": 748000,
       "sourceRow": 7
     },
     {
@@ -248,12 +248,12 @@
         "fullGpPriceCents": 2330000,
         "repGpPriceCents": 2030000,
         "minimumGpPriceCents": 1590000,
-        "fullGpPercent": 65,
-        "repGpPercent": 60,
-        "minimumGpPercent": 49,
-        "fullGpValueCents": 1523400,
-        "repGpValueCents": 1223400,
-        "minimumGpValueCents": 783400
+        "fullGpPercent": 66,
+        "repGpPercent": 61,
+        "minimumGpPercent": 51,
+        "fullGpValueCents": 1543400,
+        "repGpValueCents": 1243400,
+        "minimumGpValueCents": 803400
       },
       "costs": {
         "panelCostCents": 510000,
@@ -261,18 +261,18 @@
         "rackingCostCents": 109600,
         "otherMaterialCostCents": 50000,
         "stockCostCents": 869500,
-        "electricianCostCents": 160000,
+        "electricianCostCents": 140000,
         "technicianDays": 3,
         "technicianCostCents": 360000,
         "commissionCents": 116500,
         "siteCostCents": 170000,
-        "directCostCents": 1676000
+        "directCostCents": 1656000
       },
       "rebate": {
         "stcPoints": 207,
         "stcValueCents": 869400
       },
-      "netCostCents": 806600,
+      "netCostCents": 786600,
       "sourceRow": 8
     },
     {
@@ -292,12 +292,12 @@
         "fullGpPriceCents": 3040000,
         "repGpPriceCents": 2470000,
         "minimumGpPriceCents": 2050000,
-        "fullGpPercent": 59,
-        "repGpPercent": 50,
-        "minimumGpPercent": 40,
-        "fullGpValueCents": 1804300,
-        "repGpValueCents": 1234300,
-        "minimumGpValueCents": 814300
+        "fullGpPercent": 60,
+        "repGpPercent": 51,
+        "minimumGpPercent": 41,
+        "fullGpValueCents": 1824300,
+        "repGpValueCents": 1254300,
+        "minimumGpValueCents": 834300
       },
       "costs": {
         "panelCostCents": 680000,
@@ -305,18 +305,18 @@
         "rackingCostCents": 143000,
         "otherMaterialCostCents": 80000,
         "stockCostCents": 1182900,
-        "electricianCostCents": 160000,
+        "electricianCostCents": 140000,
         "technicianDays": 4,
         "technicianCostCents": 480000,
         "commissionCents": 152000,
         "siteCostCents": 420000,
-        "directCostCents": 2394900
+        "directCostCents": 2374900
       },
       "rebate": {
         "stcPoints": 276,
         "stcValueCents": 1159200
       },
-      "netCostCents": 1235700,
+      "netCostCents": 1215700,
       "sourceRow": 9
     },
     {
@@ -337,11 +337,11 @@
         "repGpPriceCents": 3310000,
         "minimumGpPriceCents": 2900000,
         "fullGpPercent": 59,
-        "repGpPercent": 52,
-        "minimumGpPercent": 45,
-        "fullGpValueCents": 2255500,
-        "repGpValueCents": 1715500,
-        "minimumGpValueCents": 1305500
+        "repGpPercent": 53,
+        "minimumGpPercent": 46,
+        "fullGpValueCents": 2285500,
+        "repGpValueCents": 1745500,
+        "minimumGpValueCents": 1335500
       },
       "costs": {
         "panelCostCents": 850000,
@@ -349,18 +349,18 @@
         "rackingCostCents": 181100,
         "otherMaterialCostCents": 100000,
         "stockCostCents": 1411000,
-        "electricianCostCents": 240000,
+        "electricianCostCents": 210000,
         "technicianDays": 4,
         "technicianCostCents": 480000,
         "commissionCents": 192500,
         "siteCostCents": 720000,
-        "directCostCents": 3043500
+        "directCostCents": 3013500
       },
       "rebate": {
         "stcPoints": 345,
         "stcValueCents": 1449000
       },
-      "netCostCents": 1594500,
+      "netCostCents": 1564500,
       "sourceRow": 10
     },
     {
@@ -381,11 +381,11 @@
         "repGpPriceCents": 3800000,
         "minimumGpPriceCents": 3350000,
         "fullGpPercent": 62,
-        "repGpPercent": 56,
-        "minimumGpPercent": 50,
-        "fullGpValueCents": 2705400,
-        "repGpValueCents": 2125400,
-        "minimumGpValueCents": 1675400
+        "repGpPercent": 57,
+        "minimumGpPercent": 51,
+        "fullGpValueCents": 2735400,
+        "repGpValueCents": 2155400,
+        "minimumGpValueCents": 1705400
       },
       "costs": {
         "panelCostCents": 1020000,
@@ -393,18 +393,18 @@
         "rackingCostCents": 214500,
         "otherMaterialCostCents": 120000,
         "stockCostCents": 1634400,
-        "electricianCostCents": 240000,
+        "electricianCostCents": 210000,
         "technicianDays": 5,
         "technicianCostCents": 600000,
         "commissionCents": 219000,
         "siteCostCents": 720000,
-        "directCostCents": 3413400
+        "directCostCents": 3383400
       },
       "rebate": {
         "stcPoints": 414,
         "stcValueCents": 1738800
       },
-      "netCostCents": 1674600,
+      "netCostCents": 1644600,
       "sourceRow": 11
     },
     {
@@ -426,10 +426,10 @@
         "minimumGpPriceCents": 4030000,
         "fullGpPercent": 65,
         "repGpPercent": 60,
-        "minimumGpPercent": 54,
-        "fullGpValueCents": 3412600,
-        "repGpValueCents": 2762600,
-        "minimumGpValueCents": 2172600
+        "minimumGpPercent": 55,
+        "fullGpValueCents": 3442600,
+        "repGpValueCents": 2792600,
+        "minimumGpValueCents": 2202600
       },
       "costs": {
         "panelCostCents": 1190000,
@@ -437,18 +437,18 @@
         "rackingCostCents": 252600,
         "otherMaterialCostCents": 140000,
         "stockCostCents": 2062500,
-        "electricianCostCents": 240000,
+        "electricianCostCents": 210000,
         "technicianDays": 5,
         "technicianCostCents": 600000,
         "commissionCents": 263500,
         "siteCostCents": 720000,
-        "directCostCents": 3886000
+        "directCostCents": 3856000
       },
       "rebate": {
         "stcPoints": 483,
         "stcValueCents": 2028600
       },
-      "netCostCents": 1857400,
+      "netCostCents": 1827400,
       "sourceRow": 12
     },
     {
@@ -470,10 +470,10 @@
         "minimumGpPriceCents": 4580000,
         "fullGpPercent": 68,
         "repGpPercent": 62,
-        "minimumGpPercent": 57,
-        "fullGpValueCents": 4175000,
-        "repGpValueCents": 3205000,
-        "minimumGpValueCents": 2605000
+        "minimumGpPercent": 58,
+        "fullGpValueCents": 4205000,
+        "repGpValueCents": 3235000,
+        "minimumGpValueCents": 2635000
       },
       "costs": {
         "panelCostCents": 1360000,
@@ -481,18 +481,18 @@
         "rackingCostCents": 286000,
         "otherMaterialCostCents": 180000,
         "stockCostCents": 2305900,
-        "electricianCostCents": 240000,
+        "electricianCostCents": 210000,
         "technicianDays": 6,
         "technicianCostCents": 720000,
         "commissionCents": 307500,
         "siteCostCents": 720000,
-        "directCostCents": 4293400
+        "directCostCents": 4263400
       },
       "rebate": {
         "stcPoints": 552,
         "stcValueCents": 2318400
       },
-      "netCostCents": 1975000,
+      "netCostCents": 1945000,
       "sourceRow": 13
     },
     {
@@ -512,12 +512,12 @@
         "fullGpPriceCents": 6730000,
         "repGpPriceCents": 5710000,
         "minimumGpPriceCents": 4960000,
-        "fullGpPercent": 71,
-        "repGpPercent": 66,
-        "minimumGpPercent": 61,
-        "fullGpValueCents": 4811100,
-        "repGpValueCents": 3791100,
-        "minimumGpValueCents": 3041100
+        "fullGpPercent": 72,
+        "repGpPercent": 67,
+        "minimumGpPercent": 62,
+        "fullGpValueCents": 4851100,
+        "repGpValueCents": 3831100,
+        "minimumGpValueCents": 3081100
       },
       "costs": {
         "panelCostCents": 1530000,
@@ -525,18 +525,18 @@
         "rackingCostCents": 324100,
         "otherMaterialCostCents": 20000,
         "stockCostCents": 2310600,
-        "electricianCostCents": 320000,
+        "electricianCostCents": 280000,
         "technicianDays": 7,
         "technicianCostCents": 840000,
         "commissionCents": 336500,
         "siteCostCents": 720000,
-        "directCostCents": 4527100
+        "directCostCents": 4487100
       },
       "rebate": {
         "stcPoints": 621,
         "stcValueCents": 2608200
       },
-      "netCostCents": 1918900,
+      "netCostCents": 1878900,
       "sourceRow": 14
     },
     {
@@ -556,12 +556,12 @@
         "fullGpPriceCents": 7560000,
         "repGpPriceCents": 6450000,
         "minimumGpPriceCents": 5620000,
-        "fullGpPercent": 71,
-        "repGpPercent": 66,
-        "minimumGpPercent": 61,
-        "fullGpValueCents": 5340200,
-        "repGpValueCents": 4230200,
-        "minimumGpValueCents": 3400200
+        "fullGpPercent": 70,
+        "repGpPercent": 65,
+        "minimumGpPercent": 60,
+        "fullGpValueCents": 5310200,
+        "repGpValueCents": 4200200,
+        "minimumGpValueCents": 3370200
       },
       "costs": {
         "panelCostCents": 1700000,
@@ -569,18 +569,18 @@
         "rackingCostCents": 357500,
         "otherMaterialCostCents": 250000,
         "stockCostCents": 2744000,
-        "electricianCostCents": 320000,
+        "electricianCostCents": 350000,
         "technicianDays": 8,
         "technicianCostCents": 960000,
         "commissionCents": 378000,
         "siteCostCents": 720000,
-        "directCostCents": 5122000
+        "directCostCents": 5152000
       },
       "rebate": {
         "stcPoints": 691,
         "stcValueCents": 2902200
       },
-      "netCostCents": 2219800,
+      "netCostCents": 2249800,
       "sourceRow": 15
     },
     {
@@ -602,10 +602,10 @@
         "minimumGpPriceCents": 6170000,
         "fullGpPercent": 72,
         "repGpPercent": 67,
-        "minimumGpPercent": 62,
-        "fullGpValueCents": 6097400,
-        "repGpValueCents": 4777400,
-        "minimumGpValueCents": 3817400
+        "minimumGpPercent": 61,
+        "fullGpValueCents": 6067400,
+        "repGpValueCents": 4747400,
+        "minimumGpValueCents": 3787400
       },
       "costs": {
         "panelCostCents": 1870000,
@@ -613,18 +613,18 @@
         "rackingCostCents": 395600,
         "otherMaterialCostCents": 300000,
         "stockCostCents": 3002100,
-        "electricianCostCents": 320000,
+        "electricianCostCents": 350000,
         "technicianDays": 9,
         "technicianCostCents": 1080000,
         "commissionCents": 422500,
         "siteCostCents": 720000,
-        "directCostCents": 5544600
+        "directCostCents": 5574600
       },
       "rebate": {
         "stcPoints": 760,
         "stcValueCents": 3192000
       },
-      "netCostCents": 2352600,
+      "netCostCents": 2382600,
       "sourceRow": 16
     },
     {
@@ -644,12 +644,12 @@
         "fullGpPriceCents": 9810000,
         "repGpPriceCents": 8410000,
         "minimumGpPriceCents": 7360000,
-        "fullGpPercent": 75,
+        "fullGpPercent": 74,
         "repGpPercent": 70,
         "minimumGpPercent": 66,
-        "fullGpValueCents": 7316700,
-        "repGpValueCents": 5916700,
-        "minimumGpValueCents": 4866700
+        "fullGpValueCents": 7286700,
+        "repGpValueCents": 5886700,
+        "minimumGpValueCents": 4836700
       },
       "costs": {
         "panelCostCents": 2210000,
@@ -657,18 +657,18 @@
         "rackingCostCents": 467100,
         "otherMaterialCostCents": 400000,
         "stockCostCents": 3534400,
-        "electricianCostCents": 320000,
+        "electricianCostCents": 350000,
         "technicianDays": 10,
         "technicianCostCents": 1200000,
         "commissionCents": 490500,
         "siteCostCents": 720000,
-        "directCostCents": 6264900
+        "directCostCents": 6294900
       },
       "rebate": {
         "stcPoints": 898,
         "stcValueCents": 3771600
       },
-      "netCostCents": 2493300,
+      "netCostCents": 2523300,
       "sourceRow": 17
     },
     {
@@ -1128,12 +1128,12 @@
         "fullGpPriceCents": 1570000,
         "repGpPriceCents": 1190000,
         "minimumGpPriceCents": 1000000,
-        "fullGpPercent": 62,
-        "repGpPercent": 50,
-        "minimumGpPercent": 40,
-        "fullGpValueCents": 972191,
-        "repGpValueCents": 592191,
-        "minimumGpValueCents": 402191
+        "fullGpPercent": 57,
+        "repGpPercent": 44,
+        "minimumGpPercent": 33,
+        "fullGpValueCents": 902191,
+        "repGpValueCents": 522191,
+        "minimumGpValueCents": 332191
       },
       "costs": {
         "panelCostCents": 501009,
@@ -1141,18 +1141,18 @@
         "rackingCostCents": 129900,
         "otherMaterialCostCents": 40000,
         "stockCostCents": 815909,
-        "electricianCostCents": 70000,
+        "electricianCostCents": 140000,
         "technicianDays": 3,
         "technicianCostCents": 360000,
         "commissionCents": 78500,
         "siteCostCents": 0,
-        "directCostCents": 1324409
+        "directCostCents": 1394409
       },
       "rebate": {
         "stcPoints": 173,
         "stcValueCents": 726600
       },
-      "netCostCents": 597809,
+      "netCostCents": 667809,
       "sourceRow": 31
     },
     {
@@ -1172,12 +1172,12 @@
         "fullGpPriceCents": 1960000,
         "repGpPriceCents": 1450000,
         "minimumGpPriceCents": 1280000,
-        "fullGpPercent": 67,
-        "repGpPercent": 55,
-        "minimumGpPercent": 49,
-        "fullGpValueCents": 1307908,
-        "repGpValueCents": 797908,
-        "minimumGpValueCents": 627908
+        "fullGpPercent": 63,
+        "repGpPercent": 50,
+        "minimumGpPercent": 44,
+        "fullGpValueCents": 1237908,
+        "repGpValueCents": 727908,
+        "minimumGpValueCents": 557908
       },
       "costs": {
         "panelCostCents": 604992,
@@ -1185,18 +1185,18 @@
         "rackingCostCents": 151200,
         "otherMaterialCostCents": 50000,
         "stockCostCents": 1006092,
-        "electricianCostCents": 70000,
+        "electricianCostCents": 140000,
         "technicianDays": 3,
         "technicianCostCents": 360000,
         "commissionCents": 98000,
         "siteCostCents": 0,
-        "directCostCents": 1534092
+        "directCostCents": 1604092
       },
       "rebate": {
         "stcPoints": 210,
         "stcValueCents": 882000
       },
-      "netCostCents": 652092,
+      "netCostCents": 722092,
       "sourceRow": 32
     },
     {
@@ -1216,12 +1216,12 @@
         "fullGpPriceCents": 2350000,
         "repGpPriceCents": 1750000,
         "minimumGpPriceCents": 1480000,
-        "fullGpPercent": 71,
-        "repGpPercent": 61,
-        "minimumGpPercent": 54,
-        "fullGpValueCents": 1662625,
-        "repGpValueCents": 1062625,
-        "minimumGpValueCents": 792625
+        "fullGpPercent": 68,
+        "repGpPercent": 57,
+        "minimumGpPercent": 49,
+        "fullGpValueCents": 1592625,
+        "repGpValueCents": 992625,
+        "minimumGpValueCents": 722625
       },
       "costs": {
         "panelCostCents": 708975,
@@ -1229,18 +1229,18 @@
         "rackingCostCents": 184200,
         "otherMaterialCostCents": 80000,
         "stockCostCents": 1173075,
-        "electricianCostCents": 70000,
+        "electricianCostCents": 140000,
         "technicianDays": 3,
         "technicianCostCents": 360000,
         "commissionCents": 117500,
         "siteCostCents": 0,
-        "directCostCents": 1720575
+        "directCostCents": 1790575
       },
       "rebate": {
         "stcPoints": 246,
         "stcValueCents": 1033200
       },
-      "netCostCents": 687375,
+      "netCostCents": 757375,
       "sourceRow": 33
     },
     {
@@ -1700,12 +1700,12 @@
         "fullGpPriceCents": 1510000,
         "repGpPriceCents": 1140000,
         "minimumGpPriceCents": 970000,
-        "fullGpPercent": 62,
-        "repGpPercent": 50,
-        "minimumGpPercent": 41,
-        "fullGpValueCents": 937000,
-        "repGpValueCents": 567000,
-        "minimumGpValueCents": 397000
+        "fullGpPercent": 57,
+        "repGpPercent": 44,
+        "minimumGpPercent": 34,
+        "fullGpValueCents": 867000,
+        "repGpValueCents": 497000,
+        "minimumGpValueCents": 327000
       },
       "costs": {
         "panelCostCents": 441000,
@@ -1713,18 +1713,18 @@
         "rackingCostCents": 132300,
         "otherMaterialCostCents": 80000,
         "stockCostCents": 798300,
-        "electricianCostCents": 70000,
+        "electricianCostCents": 140000,
         "technicianDays": 3,
         "technicianCostCents": 360000,
         "commissionCents": 75500,
         "siteCostCents": 0,
-        "directCostCents": 1303800
+        "directCostCents": 1373800
       },
       "rebate": {
         "stcPoints": 174,
         "stcValueCents": 730800
       },
-      "netCostCents": 573000,
+      "netCostCents": 643000,
       "sourceRow": 47
     },
     {
@@ -1744,12 +1744,12 @@
         "fullGpPriceCents": 1910000,
         "repGpPriceCents": 1420000,
         "minimumGpPriceCents": 1250000,
-        "fullGpPercent": 67,
-        "repGpPercent": 55,
-        "minimumGpPercent": 49,
-        "fullGpValueCents": 1275275,
-        "repGpValueCents": 785275,
-        "minimumGpValueCents": 615275
+        "fullGpPercent": 63,
+        "repGpPercent": 50,
+        "minimumGpPercent": 44,
+        "fullGpValueCents": 1205275,
+        "repGpValueCents": 715275,
+        "minimumGpValueCents": 545275
       },
       "costs": {
         "panelCostCents": 527625,
@@ -1757,18 +1757,18 @@
         "rackingCostCents": 165300,
         "otherMaterialCostCents": 90000,
         "stockCostCents": 982825,
-        "electricianCostCents": 70000,
+        "electricianCostCents": 140000,
         "technicianDays": 3,
         "technicianCostCents": 360000,
         "commissionCents": 95500,
         "siteCostCents": 0,
-        "directCostCents": 1508325
+        "directCostCents": 1578325
       },
       "rebate": {
         "stcPoints": 208,
         "stcValueCents": 873600
       },
-      "netCostCents": 634725,
+      "netCostCents": 704725,
       "sourceRow": 48
     },
     {
@@ -1788,12 +1788,12 @@
         "fullGpPriceCents": 2160000,
         "repGpPriceCents": 1610000,
         "minimumGpPriceCents": 1360000,
-        "fullGpPercent": 71,
-        "repGpPercent": 61,
-        "minimumGpPercent": 54,
-        "fullGpValueCents": 1537650,
-        "repGpValueCents": 987650,
-        "minimumGpValueCents": 737650
+        "fullGpPercent": 68,
+        "repGpPercent": 57,
+        "minimumGpPercent": 49,
+        "fullGpValueCents": 1467650,
+        "repGpValueCents": 917650,
+        "minimumGpValueCents": 667650
       },
       "costs": {
         "panelCostCents": 614250,
@@ -1801,18 +1801,18 @@
         "rackingCostCents": 186600,
         "otherMaterialCostCents": 100000,
         "stockCostCents": 1100750,
-        "electricianCostCents": 70000,
+        "electricianCostCents": 140000,
         "technicianDays": 3,
         "technicianCostCents": 360000,
         "commissionCents": 108000,
         "siteCostCents": 0,
-        "directCostCents": 1638750
+        "directCostCents": 1708750
       },
       "rebate": {
         "stcPoints": 242,
         "stcValueCents": 1016400
       },
-      "netCostCents": 622350,
+      "netCostCents": 692350,
       "sourceRow": 49
     }
   ]

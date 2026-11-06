@@ -1,0 +1,1268 @@
+/*
+ * Approved CRM skins
+ * Rep workspace: Midnight Sapphire
+ * Management workspace: Graphite Energy
+ * The theme changes presentation only. Workflow and calculation logic stay untouched.
+ */
+
+body:has(.crm-view-rep),
+body:has(.crm-view-management) {
+  --crm-white: #fffdf9;
+  --crm-ink: #173331;
+  --crm-muted: #697976;
+  --crm-line: #d9ddd9;
+  --crm-canvas: #f3f2ed;
+  --crm-soft: #efede6;
+  --crm-sidebar: #0b3938;
+  --crm-sidebar-deep: #082e2d;
+  --crm-sidebar-text: #e8f4f0;
+  --crm-sidebar-muted: #91b8b0;
+  --crm-accent: #e9a15c;
+  --crm-accent-strong: #cf753f;
+  --crm-accent-ink: #26180c;
+  --crm-active: #174e49;
+  --crm-success: #237d68;
+  --crm-shadow: 0 12px 32px rgba(20, 58, 55, .07);
+  margin: 0;
+  color: var(--crm-ink);
+  background: var(--crm-canvas);
+  font-family: Bahnschrift, "Arial Nova", "Segoe UI", Arial, sans-serif;
+}
+
+body:has(.crm-view-management) {
+  --crm-white: #fafcfb;
+  --crm-ink: #1b282e;
+  --crm-muted: #68767d;
+  --crm-line: #d2dcdd;
+  --crm-canvas: #e9eeef;
+  --crm-soft: #edf3f1;
+  --crm-sidebar: #171c22;
+  --crm-sidebar-deep: #101419;
+  --crm-sidebar-text: #e7eaec;
+  --crm-sidebar-muted: #89939b;
+  --crm-accent: #7fd1a7;
+  --crm-accent-strong: #26966a;
+  --crm-accent-ink: #102219;
+  --crm-active: #253139;
+  --crm-success: #17845b;
+  --crm-shadow: 0 10px 24px rgba(23, 28, 34, .06);
+}
+
+/*
+ * Rep palette discipline: one teal family plus neutral surfaces.
+ * Red remains available only for real blockers or destructive warnings.
+ */
+body:has(.crm-view-rep) {
+  --crm-white: #fffefa;
+  --crm-ink: #19302f;
+  --crm-muted: #697875;
+  --crm-line: #d7dedb;
+  --crm-canvas: #f2f3ef;
+  --crm-soft: #edf1ee;
+  --crm-sidebar: #0b3938;
+  --crm-sidebar-deep: #082d2c;
+  --crm-sidebar-text: #eaf4f1;
+  --crm-sidebar-muted: #92b6af;
+  --crm-accent: #8fc8b3;
+  --crm-accent-strong: #347d70;
+  --crm-accent-ink: #102d29;
+  --crm-active: #174e49;
+  --crm-success: #287d69;
+  --crm-shadow: 0 10px 28px rgba(20, 58, 55, .065);
+}
+
+body:has(.crm-view-rep) * {
+  --navy: #0b3938 !important;
+  --blue: #174e49 !important;
+  --gold: #8fc8b3 !important;
+  --green: #287d69 !important;
+  --orange: #5f887f !important;
+  --red: #a13d48 !important;
+  --cp-navy: #0b3938 !important;
+  --cp-navy-2: #174e49 !important;
+  --cp-blue: #174e49 !important;
+  --cp-blue-2: #24685f !important;
+  --cp-gold: #8fc8b3 !important;
+  --cp-orange: #5f887f !important;
+  --cp-green: #287d69 !important;
+  --cp-red: #a13d48 !important;
+  --cp-bg: #f2f3ef !important;
+  --cp-paper: #fffefa !important;
+  --cp-ink: #19302f !important;
+  --cp-muted: #697875 !important;
+  --cp-line: #d7dedb !important;
+  --rt-navy: #0b3938 !important;
+  --rt-blue: #174e49 !important;
+  --rt-gold: #8fc8b3 !important;
+  --rt-green: #287d69 !important;
+  --rt-bg: #f2f3ef !important;
+  --rt-line: #d7dedb !important;
+  --rt-ink: #19302f !important;
+  --rt-muted: #697875 !important;
+}
+
+body:has(.crm-view-rep) :is(button, input, select, textarea),
+body:has(.crm-view-management) :is(button, input, select, textarea) {
+  font-family: Bahnschrift, "Arial Nova", "Segoe UI", Arial, sans-serif;
+}
+
+/* Shell */
+body:has(.crm-view-rep) > :is(main, div),
+body:has(.crm-view-management) > :is(main, div) {
+  background: var(--crm-canvas);
+}
+
+body:has(.crm-view-rep) aside:has(.crm-view-rep),
+body:has(.crm-view-management) aside:has(.crm-view-management) {
+  color: var(--crm-sidebar-text) !important;
+  background:
+    radial-gradient(circle at 20% 0%, color-mix(in srgb, var(--crm-accent) 12%, transparent), transparent 28%),
+    linear-gradient(180deg, var(--crm-sidebar-deep), var(--crm-sidebar)) !important;
+  border-right: 0 !important;
+  box-shadow: 10px 0 28px rgba(5, 18, 19, .08);
+}
+
+body:has(.crm-view-management) > :is(main, div) {
+  background-color: var(--crm-canvas);
+  background-image:
+    linear-gradient(rgba(23, 28, 34, .022) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(23, 28, 34, .022) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+body:has(.crm-view-rep) aside:has(.crm-view-rep) [class*="logo"],
+body:has(.crm-view-management) aside:has(.crm-view-management) [class*="logo"] {
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: #fff !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .16) !important;
+}
+
+/* Sidebar navigation */
+.crm-view-rep,
+.crm-view-management {
+  margin-top: 24px !important;
+  display: grid !important;
+  gap: 3px !important;
+}
+
+.crm-view-rep .crm-nav-label,
+.crm-view-management .crm-nav-label {
+  padding: 0 8px 5px !important;
+  color: var(--crm-sidebar-muted) !important;
+  font-size: 10px !important;
+  letter-spacing: .17em !important;
+}
+
+.crm-view-rep .crm-nav-pinned,
+.crm-view-management .crm-nav-pinned {
+  min-height: 39px !important;
+  padding: 9px 10px !important;
+  display: grid !important;
+  grid-template-columns: 18px minmax(0,1fr) !important;
+  gap: 8px !important;
+  align-items: center !important;
+  box-sizing: border-box !important;
+  text-decoration: none !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  line-height: 1.2 !important;
+}
+
+.crm-view-rep .crm-nav-pinned > span,
+.crm-view-management .crm-nav-pinned > span {
+  width: 18px !important;
+  display: grid !important;
+  place-items: center !important;
+}
+
+.crm-view-rep a,
+.crm-view-management a {
+  color: var(--crm-sidebar-text) !important;
+  border-left: 3px solid transparent !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+}
+
+.crm-view-rep a:hover,
+.crm-view-management a:hover {
+  background: rgba(255, 255, 255, .06) !important;
+}
+
+.crm-view-rep a.active,
+.crm-view-rep .crm-nav-pinned-active,
+.crm-view-management a.active,
+.crm-view-management .crm-nav-pinned-active {
+  color: #fff !important;
+  border-left-color: var(--crm-accent) !important;
+  background: var(--crm-active) !important;
+  box-shadow: inset 3px 0 var(--crm-accent) !important;
+}
+
+.crm-view-rep .crm-nav-group,
+.crm-view-management .crm-nav-group {
+  color: var(--crm-accent) !important;
+  border-top-color: rgba(255, 255, 255, .11) !important;
+}
+
+/* Workspace chrome */
+body:has(.crm-view-rep) aside:has(.crm-view-rep) + section,
+body:has(.crm-view-management) aside:has(.crm-view-management) + section {
+  min-width: 0;
+  color: var(--crm-ink);
+  background: transparent !important;
+}
+
+body:has(.crm-view-rep) aside:has(.crm-view-rep) + section > header:first-child,
+body:has(.crm-view-management) aside:has(.crm-view-management) + section > header:first-child {
+  color: var(--crm-ink) !important;
+  border-bottom: 1px solid var(--crm-line) !important;
+  background: color-mix(in srgb, var(--crm-white) 96%, transparent) !important;
+  box-shadow: 0 5px 20px rgba(20, 48, 46, .035) !important;
+}
+
+body:has(.crm-view-rep) aside:has(.crm-view-rep) + section > header:first-child span,
+body:has(.crm-view-management) aside:has(.crm-view-management) + section > header:first-child span {
+  color: var(--crm-muted) !important;
+}
+
+body:has(.crm-view-rep) [class*="content"],
+body:has(.crm-view-management) [class*="content"] {
+  color: var(--crm-ink);
+}
+
+/* Typography and page introductions */
+body:has(.crm-view-rep) :is(h1, h2, h3),
+body:has(.crm-view-management) :is(h1, h2, h3) {
+  color: var(--crm-ink);
+  font-family: Bahnschrift, "Arial Nova", "Segoe UI", Arial, sans-serif;
+}
+
+body:has(.crm-view-rep) [class*="hero"] > div:first-child > span,
+body:has(.crm-view-rep) [class*="kicker"],
+body:has(.crm-view-rep) [class*="eyebrow"] {
+  color: var(--crm-accent-strong) !important;
+}
+
+body:has(.crm-view-management) [class*="hero"] > div:first-child > span,
+body:has(.crm-view-management) [class*="kicker"],
+body:has(.crm-view-management) [class*="eyebrow"] {
+  color: #2d916d !important;
+}
+
+/* Page modules retain several deliberate dark decision bands. */
+body:has(.crm-view-rep) :is(
+  [class*="hero"] h1,
+  [class*="summaryPanel"] > header h2,
+  [class*="sectionTitle"] h2,
+  [class*="dealMain"] > header h2,
+  [class*="pipelineBoard"] > header h2,
+  [class*="dealStrip"] h2,
+  [class*="conversationHistory"] > header h3,
+  [class*="generatedPreview"] > header h3,
+  [class*="proposalCanvas"] > header h3
+),
+body:has(.crm-view-management) :is(
+  [class*="hero"] h1,
+  [class*="summaryPanel"] > header h2,
+  [class*="sectionTitle"] h2,
+  [class*="dealMain"] > header h2,
+  [class*="pipelineBoard"] > header h2,
+  [class*="dealStrip"] h2,
+  [class*="conversationHistory"] > header h3,
+  [class*="generatedPreview"] > header h3,
+  [class*="proposalCanvas"] > header h3
+) {
+  color: #fff !important;
+}
+
+/* Replace legacy navy bands with the locked role colour. */
+body:has(.crm-view-rep) :is(
+  section[class*="hero"],
+  [class*="summaryPanel"] > header,
+  [class*="sectionTitle"],
+  [class*="column"] > header,
+  [class*="dealMain"] > header,
+  [class*="pipelineBoard"] > header,
+  [class*="dealStrip"],
+  [class*="conversationHistory"] > header,
+  [class*="saveConversation"],
+  [class*="assessmentGenerate"],
+  [class*="siteDisclaimer"],
+  [class*="generatedPreview"] > header,
+  [class*="proposalCanvas"] > header
+) {
+  background: linear-gradient(112deg, #0b3938, #174e49 72%, #276c61) !important;
+  border-color: var(--crm-accent) !important;
+}
+
+body:has(.crm-view-management) :is(
+  section[class*="hero"],
+  [class*="summaryPanel"] > header,
+  [class*="sectionTitle"],
+  [class*="column"] > header,
+  [class*="dealMain"] > header,
+  [class*="pipelineBoard"] > header,
+  [class*="dealStrip"],
+  [class*="conversationHistory"] > header,
+  [class*="saveConversation"],
+  [class*="assessmentGenerate"],
+  [class*="siteDisclaimer"],
+  [class*="generatedPreview"] > header,
+  [class*="proposalCanvas"] > header
+) {
+  background: linear-gradient(112deg, #171c22, #253139 74%, #33464a) !important;
+  border-color: var(--crm-accent) !important;
+}
+
+body:has(.crm-view-rep) [class*="tableHead"] { background: #174e49 !important; }
+body:has(.crm-view-management) [class*="tableHead"] { background: #253139 !important; }
+
+body:has(.crm-view-rep) :is([class*="quick"] button, [class*="openButton"], [class*="dealSide"] button),
+body:has(.crm-view-management) :is([class*="quick"] button, [class*="openButton"], [class*="dealSide"] button) {
+  background: var(--crm-active) !important;
+}
+
+/* Surfaces */
+body:has(.crm-view-rep) :is([class*="Card"], [class*="card"], [class*="Panel"], [class*="panel"], [class*="register"], [class*="Register"], [class*="summaryPanel"], [class*="dealWorkspace"]),
+body:has(.crm-view-management) :is([class*="Card"], [class*="card"], [class*="Panel"], [class*="panel"], [class*="register"], [class*="Register"], [class*="summaryPanel"], [class*="dealWorkspace"]) {
+  border-color: var(--crm-line) !important;
+  background-color: var(--crm-white) !important;
+  box-shadow: var(--crm-shadow) !important;
+}
+
+body:has(.crm-view-rep) :is([class*="Card"], [class*="card"], [class*="Panel"], [class*="panel"], [class*="register"], [class*="Register"]),
+body:has(.crm-view-management) :is([class*="Card"], [class*="card"], [class*="Panel"], [class*="panel"], [class*="register"], [class*="Register"]) {
+  border-radius: 6px !important;
+}
+
+body:has(.crm-view-management) :is([class*="Card"], [class*="card"], [class*="Panel"], [class*="panel"], [class*="register"], [class*="Register"]) {
+  border-radius: 8px !important;
+}
+
+/* Tabs */
+body:has(.crm-view-rep) :is([class*="Tabs"], [class*="tabs"]),
+body:has(.crm-view-management) :is([class*="Tabs"], [class*="tabs"]) {
+  border-color: var(--crm-line) !important;
+  background: color-mix(in srgb, var(--crm-soft) 92%, transparent) !important;
+}
+
+body:has(.crm-view-rep) :is([class*="activeTab"], [class*="active"]),
+body:has(.crm-view-management) :is([class*="activeTab"], [class*="active"]) {
+  border-color: var(--crm-accent) !important;
+}
+
+body:has(.crm-view-rep) [class*="activeTab"],
+body:has(.crm-view-management) [class*="activeTab"] {
+  color: var(--crm-accent-ink) !important;
+  background: var(--crm-accent) !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="activeTab"],
+  [class*="selectedType"],
+  [class*="inputTabActive"],
+  [class*="optionSelected"],
+  .cp-flow button.active,
+  .cp-profile-attachments > button.active,
+  .cp-audit-sources > button.active,
+  .cp-client-time-slots button.selected
+) {
+  color: var(--crm-ink) !important;
+  background: #e7f1ec !important;
+  border-color: var(--crm-accent) !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="confirmCheck"],
+  [class*="conditionalConversation"],
+  .cp-system-note,
+  .cp-final-disclaimer,
+  .rt-note
+) {
+  border-color: var(--crm-accent) !important;
+  background: #edf4f0 !important;
+}
+
+body:has(.crm-view-rep) [class*="switch"] button {
+  color: #245b51 !important;
+  border-color: #bad1c8 !important;
+  background: #e4efea !important;
+}
+
+body:has(.crm-view-rep) [class*="switch"] [class*="active"] {
+  color: var(--crm-accent-ink) !important;
+  border-color: var(--crm-accent) !important;
+  background: var(--crm-accent) !important;
+}
+
+body:has(.crm-view-rep) [class*="dealTabs"] i {
+  color: #fff !important;
+  background: #5f8f82 !important;
+}
+
+body:has(.crm-view-rep) [class*="dealTabs"] [class*="activeTab"] i {
+  color: var(--crm-accent-ink) !important;
+  background: var(--crm-accent) !important;
+}
+
+/* Interior rep controls use green shades only. */
+body:has(.crm-view-rep) :is(
+  [class*="dealTabs"] button,
+  [class*="flow"] button,
+  [class*="auditTabs"] button,
+  [class*="sourceTabs"] button,
+  [class*="activityProfileTabs"] button,
+  [class*="conversationPrompts"] button,
+  [class*="proposalPageList"] button
+) {
+  color: #315f57 !important;
+  border-color: #cfddd7 !important;
+  background: #f5f8f6 !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="dealTabs"] [class*="activeTab"],
+  [class*="flow"] button.active,
+  [class*="auditTabs"] button.active,
+  [class*="sourceTabs"] button.active,
+  [class*="activityProfileTabs"] button.active,
+  [class*="proposalPageList"] [class*="activeProposalPage"]
+) {
+  color: #143b35 !important;
+  border-color: #6fac98 !important;
+  background: #dcece5 !important;
+  box-shadow: inset 0 -4px #6fac98 !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="quick"] button,
+  [class*="openButton"],
+  [class*="dealSide"] button,
+  [class*="stageActions"] button,
+  [class*="reportPreviewLink"],
+  [class*="generateSection"] button,
+  [class*="assessmentGenerate"] button,
+  .cp-client-actions button:last-child
+) {
+  color: #fff !important;
+  border-color: #24685f !important;
+  background: #24685f !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="workspaceGrid"] article,
+  [class*="ruleNotes"] article,
+  [class*="assumptionCards"] article,
+  [class*="clientIntent"] article,
+  .cp-readonly,
+  .cp-know-client article
+) {
+  border-color: #cadbd4 !important;
+  background: #edf4f0 !important;
+}
+
+body:has(.crm-view-rep) [class*="heroStats"] article {
+  color: #fff !important;
+  border-color: rgba(255, 255, 255, .18) !important;
+  background: rgba(255, 255, 255, .07) !important;
+}
+
+body:has(.crm-view-rep) [class*="heroStats"] :is(b, small) {
+  color: #fff !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="stageBadge"],
+  [class*="workspaceGrid"] span,
+  [class*="ruleNotes"] b,
+  [class*="clientIntent"] span,
+  [class*="proposalOptions"] span,
+  .cp-section-intro span,
+  .cp-visit-heading span,
+  .cp-activity-entry > header span,
+  .cp-rep-activity-history > header span
+) {
+  color: #347d70 !important;
+}
+
+/* Forms */
+body:has(.crm-view-rep) :is(input, select, textarea),
+body:has(.crm-view-management) :is(input, select, textarea) {
+  color: var(--crm-ink) !important;
+  border-color: color-mix(in srgb, var(--crm-line) 82%, var(--crm-muted)) !important;
+  background: color-mix(in srgb, var(--crm-white) 84%, var(--crm-soft)) !important;
+}
+
+body:has(.crm-view-rep) :is(input, select, textarea):focus,
+body:has(.crm-view-management) :is(input, select, textarea):focus {
+  border-color: var(--crm-accent-strong) !important;
+  background: var(--crm-white) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--crm-accent) 22%, transparent) !important;
+  outline: 0;
+}
+
+/* Primary actions */
+body:has(.crm-view-rep) :is([class*="primary"], [class*="submitFilter"], [class*="addDealNote"], [class*="saveConversation"] button, [class*="prepare"] button),
+body:has(.crm-view-management) :is([class*="primary"], [class*="submitFilter"], [class*="addDealNote"], [class*="saveConversation"] button, [class*="prepare"] button) {
+  color: var(--crm-accent-ink) !important;
+  border-color: var(--crm-accent) !important;
+  background: var(--crm-accent) !important;
+  box-shadow: 0 9px 22px color-mix(in srgb, var(--crm-accent) 24%, transparent) !important;
+}
+
+body:has(.crm-view-management) :is([class*="primary"], [class*="submitFilter"], [class*="addDealNote"], [class*="saveConversation"] button, [class*="prepare"] button) {
+  color: #102219 !important;
+}
+
+/* Registers and tables */
+body:has(.crm-view-rep) :is(thead, [class*="tableHead"]),
+body:has(.crm-view-management) :is(thead, [class*="tableHead"]) {
+  color: var(--crm-ink) !important;
+  background: var(--crm-soft) !important;
+}
+
+body:has(.crm-view-rep) :is(th, td),
+body:has(.crm-view-management) :is(th, td) {
+  border-color: var(--crm-line) !important;
+}
+
+body:has(.crm-view-rep) tbody tr:hover,
+body:has(.crm-view-management) tbody tr:hover {
+  background: color-mix(in srgb, var(--crm-accent) 10%, var(--crm-white)) !important;
+}
+
+/* Keep semantic warning, approval and error colours intact. */
+body:has(.crm-view-rep) :is([class*="success"], [class*="approved"]),
+body:has(.crm-view-management) :is([class*="success"], [class*="approved"]) {
+  --crm-state: #237d68;
+}
+
+@media (max-width: 760px) {
+  body:has(.crm-view-rep) aside:has(.crm-view-rep),
+  body:has(.crm-view-management) aside:has(.crm-view-management) {
+    box-shadow: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Rep CRM · Graphite Pearl
+   Premium neutral presentation. Colour is reserved for genuine state meaning.
+   -------------------------------------------------------------------------- */
+body:has(.crm-view-rep) {
+  --crm-white: #fffefa;
+  --crm-ink: #202a30;
+  --crm-muted: #6e787d;
+  --crm-line: #d9dddc;
+  --crm-canvas: #f2f1ed;
+  --crm-soft: #eceeec;
+  --crm-sidebar: #1a2026;
+  --crm-sidebar-deep: #11161b;
+  --crm-sidebar-text: #edf0f1;
+  --crm-sidebar-muted: #8f999f;
+  --crm-accent: #b9c2c2;
+  --crm-accent-strong: #5e6c72;
+  --crm-accent-ink: #1c252a;
+  --crm-active: #29333a;
+  --crm-success: #2f7b65;
+  --crm-shadow: 0 16px 40px rgba(26, 32, 38, .075);
+}
+
+body:has(.crm-view-rep) * {
+  --navy: #1a2026 !important;
+  --blue: #344149 !important;
+  --gold: #b9c2c2 !important;
+  --green: #2f7b65 !important;
+  --orange: #69767b !important;
+  --red: #9d3e49 !important;
+  --cp-navy: #1a2026 !important;
+  --cp-navy-2: #344149 !important;
+  --cp-blue: #344149 !important;
+  --cp-blue-2: #526168 !important;
+  --cp-gold: #b9c2c2 !important;
+  --cp-orange: #69767b !important;
+  --cp-green: #2f7b65 !important;
+  --cp-red: #9d3e49 !important;
+  --cp-bg: #f2f1ed !important;
+  --cp-paper: #fffefa !important;
+  --cp-ink: #202a30 !important;
+  --cp-muted: #6e787d !important;
+  --cp-line: #d9dddc !important;
+  --rt-navy: #1a2026 !important;
+  --rt-blue: #344149 !important;
+  --rt-gold: #b9c2c2 !important;
+  --rt-green: #2f7b65 !important;
+  --rt-bg: #f2f1ed !important;
+  --rt-line: #d9dddc !important;
+  --rt-ink: #202a30 !important;
+  --rt-muted: #6e787d !important;
+}
+
+body:has(.crm-view-rep) aside:has(.crm-view-rep) {
+  background:
+    radial-gradient(circle at 10% 0%, rgba(185, 194, 194, .12), transparent 28%),
+    linear-gradient(180deg, #11161b, #1a2026) !important;
+  box-shadow: 10px 0 34px rgba(17, 22, 27, .12) !important;
+}
+
+.crm-view-rep a.active,
+.crm-view-rep .crm-nav-pinned-active {
+  color: #fff !important;
+  border-left-color: #b9c2c2 !important;
+  background: #29333a !important;
+  box-shadow: inset 3px 0 #b9c2c2 !important;
+}
+
+.crm-view-rep .crm-nav-group { color: #b9c2c2 !important; }
+
+body:has(.crm-view-rep) :is(
+  section[class*="hero"],
+  [class*="summaryPanel"] > header,
+  [class*="sectionTitle"],
+  [class*="column"] > header,
+  [class*="dealMain"] > header,
+  [class*="pipelineBoard"] > header,
+  [class*="dealStrip"],
+  [class*="conversationHistory"] > header,
+  [class*="saveConversation"],
+  [class*="assessmentGenerate"],
+  [class*="siteDisclaimer"],
+  [class*="generatedPreview"] > header,
+  [class*="proposalCanvas"] > header
+) {
+  background: linear-gradient(112deg, #1a2026, #29333a 72%, #3d4a50) !important;
+  border-color: #b9c2c2 !important;
+}
+
+body:has(.crm-view-rep) [class*="tableHead"] {
+  color: #fff !important;
+  background: #344149 !important;
+}
+
+body:has(.crm-view-rep) [class*="tableHead"] * { color: #fff !important; }
+
+body:has(.crm-view-rep) :is(
+  [class*="dealTabs"] button,
+  [class*="flow"] button,
+  [class*="auditTabs"] button,
+  [class*="sourceTabs"] button,
+  [class*="activityProfileTabs"] button,
+  [class*="conversationPrompts"] button,
+  [class*="proposalPageList"] button
+) {
+  color: #59666c !important;
+  border-color: #d9dddc !important;
+  background: #fffefa !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="dealTabs"] [class*="activeTab"],
+  [class*="flow"] button.active,
+  [class*="auditTabs"] button.active,
+  [class*="sourceTabs"] button.active,
+  [class*="activityProfileTabs"] button.active,
+  [class*="proposalPageList"] [class*="activeProposalPage"]
+) {
+  color: #202a30 !important;
+  border-color: #7b898d !important;
+  background: #eceeec !important;
+  box-shadow: inset 0 -4px #7b898d !important;
+}
+
+body:has(.crm-view-rep) [class*="dealTabs"] i {
+  color: #fff !important;
+  background: #69767b !important;
+}
+
+body:has(.crm-view-rep) [class*="dealTabs"] [class*="activeTab"] i {
+  color: #fff !important;
+  background: #29333a !important;
+}
+
+body:has(.crm-view-rep) [class*="switch"] button {
+  color: #5e696e !important;
+  border-color: #d0d6d5 !important;
+  background: #e9ecea !important;
+}
+
+body:has(.crm-view-rep) [class*="switch"] [class*="active"] {
+  color: #fff !important;
+  border-color: #29333a !important;
+  background: #29333a !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="quick"] button,
+  [class*="openButton"],
+  [class*="dealSide"] button,
+  [class*="stageActions"] button,
+  [class*="reportPreviewLink"],
+  [class*="generateSection"] button,
+  [class*="assessmentGenerate"] button,
+  .cp-client-actions button:last-child
+) {
+  color: #fff !important;
+  border-color: #344149 !important;
+  background: #344149 !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="Card"], [class*="card"], [class*="Panel"], [class*="panel"],
+  [class*="register"], [class*="Register"], [class*="summaryPanel"],
+  [class*="searchRow"], [class*="dealWorkspace"], .cp-card, .rt-grid article
+) {
+  overflow: hidden;
+  border-color: #d9dddc !important;
+  border-radius: 12px !important;
+  background-color: #fffefa !important;
+  box-shadow: 0 14px 34px rgba(26, 32, 38, .065) !important;
+}
+
+body:has(.crm-view-rep) section[class*="hero"] {
+  border-radius: 14px !important;
+  box-shadow: 0 18px 40px rgba(26, 32, 38, .13) !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="workspaceGrid"] article,
+  [class*="ruleNotes"] article,
+  [class*="assumptionCards"] article,
+  [class*="clientIntent"] article,
+  .cp-readonly,
+  .cp-know-client article
+) {
+  border-color: #d9dddc !important;
+  background: #f1f2f0 !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="stageBadge"], [class*="workspaceGrid"] span,
+  [class*="ruleNotes"] b, [class*="clientIntent"] span,
+  [class*="proposalOptions"] span, .cp-section-intro span,
+  .cp-visit-heading span, .cp-activity-entry > header span,
+  .cp-rep-activity-history > header span
+) { color: #657278 !important; }
+
+body:has(.crm-view-rep) :is(
+  [class*="activeTab"], [class*="selectedType"], [class*="inputTabActive"],
+  [class*="optionSelected"], .cp-flow button.active,
+  .cp-profile-attachments > button.active, .cp-audit-sources > button.active,
+  .cp-client-time-slots button.selected
+) {
+  color: #202a30 !important;
+  border-color: #8b979a !important;
+  background: #eceeec !important;
+}
+
+/* --------------------------------------------------------------------------
+   Rep CRM · Midnight Sapphire — final owner review option
+   A crisp, high-trust sales workspace: ink structure, porcelain surfaces and
+   one restrained sapphire accent. Semantic red/green remain state-only.
+   -------------------------------------------------------------------------- */
+body:has(.crm-view-rep) {
+  --crm-white: #ffffff;
+  --crm-ink: #142033;
+  --crm-muted: #66758a;
+  --crm-line: #dbe3ed;
+  --crm-canvas: #f3f6fa;
+  --crm-soft: #edf2f8;
+  --crm-sidebar: #0d1929;
+  --crm-sidebar-deep: #08111e;
+  --crm-sidebar-text: #f2f6fb;
+  --crm-sidebar-muted: #8ea0b7;
+  --crm-accent: #2f6fa8;
+  --crm-accent-strong: #1f5f99;
+  --crm-accent-ink: #ffffff;
+  --crm-active: #172a40;
+  --crm-success: #23785f;
+  --crm-shadow: 0 14px 34px rgba(18, 39, 64, .075);
+  background: #f3f6fa !important;
+}
+
+body:has(.crm-view-rep) * {
+  --navy: #0d1929 !important;
+  --blue: #2f6fa8 !important;
+  --gold: #89a9c8 !important;
+  --green: #23785f !important;
+  --orange: #607b97 !important;
+  --red: #a13f4b !important;
+  --cp-navy: #0d1929 !important;
+  --cp-navy-2: #172a40 !important;
+  --cp-blue: #2f6fa8 !important;
+  --cp-blue-2: #4a82b5 !important;
+  --cp-gold: #89a9c8 !important;
+  --cp-orange: #607b97 !important;
+  --cp-green: #23785f !important;
+  --cp-red: #a13f4b !important;
+  --cp-bg: #f3f6fa !important;
+  --cp-paper: #ffffff !important;
+  --cp-ink: #142033 !important;
+  --cp-muted: #66758a !important;
+  --cp-line: #dbe3ed !important;
+  --rt-navy: #0d1929 !important;
+  --rt-blue: #2f6fa8 !important;
+  --rt-gold: #89a9c8 !important;
+  --rt-green: #23785f !important;
+  --rt-bg: #f3f6fa !important;
+  --rt-line: #dbe3ed !important;
+  --rt-ink: #142033 !important;
+  --rt-muted: #66758a !important;
+}
+
+body:has(.crm-view-rep) aside:has(.crm-view-rep) {
+  background:
+    radial-gradient(circle at 5% 0%, rgba(69, 129, 181, .22), transparent 26%),
+    linear-gradient(180deg, #08111e 0%, #0d1929 58%, #101f32 100%) !important;
+  box-shadow: 12px 0 34px rgba(8, 17, 30, .15) !important;
+}
+
+.crm-view-rep a.active,
+.crm-view-rep .crm-nav-pinned-active {
+  border-left-color: #5f94c2 !important;
+  background: rgba(83, 137, 184, .18) !important;
+  box-shadow: inset 3px 0 #5f94c2 !important;
+}
+
+.crm-view-rep .crm-nav-group { color: #88acd0 !important; }
+
+/* Aaina board hierarchy: compact, aligned and honest about unfinished boards. */
+.crm-view-rep .crm-nav-section,
+.crm-view-management .crm-nav-section {
+  margin: 0 !important;
+}
+
+.crm-view-rep .crm-nav-group,
+.crm-view-management .crm-nav-group {
+  min-height: 37px !important;
+  padding: 9px 8px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  cursor: pointer;
+  font-size: 9px !important;
+  font-style: normal !important;
+  font-weight: 900 !important;
+  letter-spacing: .11em !important;
+  list-style: none !important;
+}
+
+.crm-view-rep .crm-nav-group::-webkit-details-marker,
+.crm-view-management .crm-nav-group::-webkit-details-marker { display: none; }
+
+.crm-view-rep .crm-nav-group b,
+.crm-view-management .crm-nav-group b {
+  transition: transform .18s ease;
+  font-size: 9px !important;
+}
+
+.crm-view-rep .crm-nav-section[open] .crm-nav-group b,
+.crm-view-management .crm-nav-section[open] .crm-nav-group b { transform: rotate(180deg); }
+
+.crm-view-rep .crm-nav-links,
+.crm-view-management .crm-nav-links {
+  padding: 2px 0 5px !important;
+  display: grid !important;
+  gap: 2px !important;
+}
+
+.crm-view-rep .crm-nav-subitem,
+.crm-view-management .crm-nav-subitem,
+.crm-view-rep .crm-nav-static,
+.crm-view-management .crm-nav-static {
+  min-height: 37px !important;
+  padding: 9px 8px 9px 10px !important;
+  display: grid !important;
+  grid-template-columns: 19px minmax(0, 1fr) auto !important;
+  gap: 7px !important;
+  align-items: center !important;
+  box-sizing: border-box !important;
+  border-radius: 4px !important;
+  font-size: 10px !important;
+  line-height: 1.2 !important;
+}
+
+.crm-view-rep .crm-nav-subitem,
+.crm-view-management .crm-nav-subitem { text-decoration: none !important; }
+
+.crm-view-rep .crm-nav-subitem > span,
+.crm-view-management .crm-nav-subitem > span,
+.crm-view-rep .crm-nav-static > i,
+.crm-view-management .crm-nav-static > i {
+  width: 18px !important;
+  display: grid !important;
+  place-items: center !important;
+  font-size: 10px !important;
+  font-style: normal !important;
+}
+
+.crm-view-rep .crm-nav-subitem > em,
+.crm-view-management .crm-nav-subitem > em,
+.crm-view-rep .crm-nav-static > em,
+.crm-view-management .crm-nav-static > em {
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font-style: normal !important;
+  font-weight: 700 !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crm-view-rep .crm-nav-static,
+.crm-view-management .crm-nav-static {
+  color: color-mix(in srgb, var(--crm-sidebar-text) 64%, transparent) !important;
+  border-left: 3px solid transparent;
+}
+
+.crm-view-rep .crm-nav-static > b,
+.crm-view-management .crm-nav-static > b {
+  padding: 3px 4px !important;
+  color: color-mix(in srgb, var(--crm-sidebar-text) 60%, transparent) !important;
+  border: 1px solid rgba(255,255,255,.1) !important;
+  border-radius: 3px !important;
+  font-size: 6px !important;
+  letter-spacing: .06em !important;
+}
+
+.crm-view-rep .crm-nav-inside,
+.crm-view-management .crm-nav-inside {
+  background: rgba(255,255,255,.025) !important;
+}
+
+.crm-view-rep .crm-nav-planned,
+.crm-view-management .crm-nav-planned { opacity: .72; }
+
+/* CRM readability baseline — applies to page content, never the compact sidebar. */
+body:has(.crm-view-rep) aside:has(.crm-view-rep) + section :is(p, li, td, dd),
+body:has(.crm-view-management) aside:has(.crm-view-management) + section :is(p, li, td, dd) {
+  font-size: 12px !important;
+  line-height: 1.5 !important;
+}
+
+body:has(.crm-view-rep) aside:has(.crm-view-rep) + section :is(span, small, dt, th, time),
+body:has(.crm-view-management) aside:has(.crm-view-management) + section :is(span, small, dt, th, time) {
+  font-size: 10px !important;
+  line-height: 1.35 !important;
+}
+
+body:has(.crm-view-rep) aside:has(.crm-view-rep) + section :is(label, input, select, textarea, button, a),
+body:has(.crm-view-management) aside:has(.crm-view-management) + section :is(label, input, select, textarea, button, a) {
+  font-size: 11px !important;
+  line-height: 1.35 !important;
+}
+
+body:has(.crm-view-rep) aside:has(.crm-view-rep) + section :is(input, select, textarea),
+body:has(.crm-view-management) aside:has(.crm-view-management) + section :is(input, select, textarea) {
+  min-height: 42px;
+}
+
+body:has(.crm-view-rep) section[class*="hero"] {
+  color: #fff !important;
+  border: 1px solid rgba(102, 155, 201, .35) !important;
+  border-radius: 16px !important;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(90, 155, 211, .24), transparent 30%),
+    linear-gradient(118deg, #0d1929 0%, #142d49 64%, #1d4c72 100%) !important;
+  box-shadow: 0 18px 42px rgba(13, 35, 58, .18) !important;
+}
+
+body:has(.crm-view-rep) section[class*="hero"] :is(h1, h2, h3, p, span, b, small) {
+  color: #fff !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="summaryPanel"] > header,
+  [class*="sectionTitle"],
+  [class*="column"] > header,
+  [class*="dealMain"] > header,
+  [class*="pipelineBoard"] > header,
+  [class*="dealStrip"],
+  [class*="conversationHistory"] > header,
+  [class*="generatedPreview"] > header,
+  [class*="proposalCanvas"] > header
+) {
+  color: #142033 !important;
+  border-color: #dbe3ed !important;
+  background: #ffffff !important;
+  box-shadow: inset 0 -3px #2f6fa8 !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="summaryPanel"] > header,
+  [class*="sectionTitle"],
+  [class*="column"] > header,
+  [class*="dealMain"] > header,
+  [class*="pipelineBoard"] > header,
+  [class*="dealStrip"],
+  [class*="conversationHistory"] > header,
+  [class*="generatedPreview"] > header,
+  [class*="proposalCanvas"] > header
+) :is(h1, h2, h3, p, span, b, small) {
+  color: #142033 !important;
+}
+
+body:has(.crm-view-rep) :is([class*="saveConversation"], [class*="assessmentGenerate"], [class*="siteDisclaimer"]) {
+  border-color: #bdd0e2 !important;
+  background: #eaf2f9 !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="Card"], [class*="card"], [class*="Panel"], [class*="panel"],
+  [class*="register"], [class*="Register"], [class*="summaryPanel"],
+  [class*="searchRow"], [class*="dealWorkspace"], .cp-card, .rt-grid article
+) {
+  border-color: #dbe3ed !important;
+  border-radius: 14px !important;
+  background: #ffffff !important;
+  box-shadow: 0 12px 30px rgba(18, 39, 64, .065) !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="dealTabs"] button,
+  [class*="flow"] button,
+  [class*="auditTabs"] button,
+  [class*="sourceTabs"] button,
+  [class*="activityProfileTabs"] button,
+  [class*="conversationPrompts"] button,
+  [class*="proposalPageList"] button
+) {
+  color: #53657a !important;
+  border-color: #dbe3ed !important;
+  background: #ffffff !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="dealTabs"] [class*="activeTab"],
+  [class*="flow"] button.active,
+  [class*="auditTabs"] button.active,
+  [class*="sourceTabs"] button.active,
+  [class*="activityProfileTabs"] button.active,
+  [class*="proposalPageList"] [class*="activeProposalPage"],
+  [class*="selectedType"], [class*="inputTabActive"], [class*="optionSelected"],
+  .cp-flow button.active, .cp-profile-attachments > button.active,
+  .cp-audit-sources > button.active, .cp-client-time-slots button.selected
+) {
+  color: #173c5d !important;
+  border-color: #8db3d5 !important;
+  background: #e7f0f8 !important;
+  box-shadow: inset 0 -4px #2f6fa8 !important;
+}
+
+body:has(.crm-view-rep) [class*="dealTabs"] i {
+  color: #fff !important;
+  background: #71869a !important;
+}
+
+body:has(.crm-view-rep) [class*="dealTabs"] [class*="activeTab"] i {
+  color: #fff !important;
+  background: #2f6fa8 !important;
+}
+
+body:has(.crm-view-rep) [class*="switch"] button {
+  color: #5e6d7e !important;
+  border-color: #d5dee8 !important;
+  background: #edf2f7 !important;
+}
+
+body:has(.crm-view-rep) [class*="switch"] [class*="active"] {
+  color: #fff !important;
+  border-color: #17314d !important;
+  background: #17314d !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="quick"] button, [class*="openButton"], [class*="dealSide"] button,
+  [class*="stageActions"] button, [class*="reportPreviewLink"],
+  [class*="generateSection"] button, [class*="assessmentGenerate"] button,
+  .cp-client-actions button:last-child,
+  [class*="primary"], [class*="submitFilter"], [class*="addDealNote"]
+) {
+  color: #fff !important;
+  border-color: #2f6fa8 !important;
+  background: linear-gradient(180deg, #3c7caf, #286598) !important;
+  box-shadow: 0 8px 18px rgba(47, 111, 168, .18) !important;
+}
+
+body:has(.crm-view-rep) [class*="tableHead"],
+body:has(.crm-view-rep) thead {
+  color: #fff !important;
+  background: #17314d !important;
+}
+
+body:has(.crm-view-rep) [class*="tableHead"] *,
+body:has(.crm-view-rep) thead * { color: #fff !important; }
+
+body:has(.crm-view-rep) :is(input, select, textarea):focus {
+  border-color: #2f6fa8 !important;
+  box-shadow: 0 0 0 3px rgba(47, 111, 168, .14) !important;
+}
+
+body:has(.crm-view-rep) tbody tr:hover {
+  background: #eef5fb !important;
+}
+
+/* Midnight Sapphire · legacy rep-page alignment
+   Older workspaces carried literal gold, red and green presentation values.
+   These rules bring their non-semantic controls into the approved rep skin. */
+body:has(.crm-view-rep) :is(
+  [class*="activeOrganizerTab"],
+  [class*="activeMeetingTab"],
+  [class*="selectedTime"]
+) {
+  color: #173c5d !important;
+  border-color: #75a3ca !important;
+  background: #e7f0f8 !important;
+  box-shadow: inset 0 -4px #2f6fa8 !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="searchButton"],
+  [class*="bookingView"] > footer button:not(:disabled)
+) {
+  color: #fff !important;
+  border-color: #2f6fa8 !important;
+  background: linear-gradient(180deg, #3c7caf, #286598) !important;
+  box-shadow: 0 8px 18px rgba(47, 111, 168, .18) !important;
+}
+
+body:has(.crm-view-rep) [class*="documentCount"] {
+  color: #fff !important;
+  background: #487fae !important;
+}
+
+body:has(.crm-view-rep) [class*="bookedCard"] {
+  border-left-color: #5c91be !important;
+  box-shadow: inset 0 3px #5c91be, 0 7px 18px rgba(18, 42, 58, .06) !important;
+}
+
+body:has(.crm-view-rep) [class*="bookedBadge"] {
+  color: #173c5d !important;
+  background: #dceaf6 !important;
+}
+
+body:has(.crm-view-rep) :is(
+  [class*="calendarDayBooked"],
+  [class*="repTable"] tbody tr[class*="bookedRow"] td
+) {
+  border-bottom-color: #c9dbea !important;
+  background: #f0f6fb !important;
+}
+
+body:has(.crm-view-rep) [class*="repTable"] tbody tr[class*="bookedRow"] td:first-child {
+  box-shadow: inset 5px 0 #5c91be !important;
+}
+
+body:has(.crm-view-rep) [class*="calendarGrid"] article,
+body:has(.crm-view-rep) [class*="meetingList"] article {
+  border-color: #c9dbea !important;
+  border-left-color: #5c91be !important;
+  background: #f4f8fc !important;
+  box-shadow: 0 6px 16px rgba(18, 39, 64, .06) !important;
+}
+
+body:has(.crm-view-rep) [class*="bookingView"] > header {
+  border-left-color: #5c91be !important;
+  background: #17314d !important;
+}
+
+body:has(.crm-view-rep) [class*="bookingView"] > header :is(span, b) {
+  color: #fff !important;
+  background: transparent !important;
+}
+
+/* Main rep pricing entry screen */
+body:has(.crm-view-rep) .prerequisite-shell {
+  background:
+    radial-gradient(circle at 10% 10%, rgba(47, 111, 168, .12), transparent 28%),
+    radial-gradient(circle at 92% 84%, rgba(111, 154, 190, .10), transparent 30%),
+    #f3f6fa !important;
+}
+
+body:has(.crm-view-rep) .prerequisite-copy {
+  background:
+    radial-gradient(circle at 82% 70%, rgba(74, 130, 181, .28), transparent 30%),
+    linear-gradient(145deg, #08111e 0%, #0d1929 58%, #17314d 100%) !important;
+}
+
+body:has(.crm-view-rep) .prerequisite-copy h1 mark {
+  color: #dbeaf7 !important;
+  background: transparent !important;
+}
+
+body:has(.crm-view-rep) .weekly-badge {
+  color: #dbeaf7 !important;
+  border-color: rgba(125, 173, 214, .48) !important;
+  background: rgba(74, 130, 181, .13) !important;
+}
+
+body:has(.crm-view-rep) .prerequisite-step > b {
+  color: #fff !important;
+  background: #17314d !important;
+}
+
+body:has(.crm-view-rep) .open-pricelist-button:not(:disabled) {
+  color: #fff !important;
+  background: linear-gradient(180deg, #3c7caf, #286598) !important;
+  box-shadow: 0 10px 24px rgba(47, 111, 168, .20) !important;
+}
+
+/* Rep calculator suite */
+body:has(.crm-view-rep) [class*="tabs"] a[class*="active"],
+body:has(.crm-view-rep) [class*="providerTabs"] [class*="active"],
+body:has(.crm-view-rep) [class*="subtabs"] [class*="active"] {
+  color: #173c5d !important;
+  border-top-color: #2f6fa8 !important;
+  background: #e7f0f8 !important;
+}
+
+body:has(.crm-view-rep) [class*="actions"] button:not([class*="secondary"]),
+body:has(.crm-view-rep) [class*="calculatorSplit"] button {
+  color: #fff !important;
+  border-color: #2f6fa8 !important;
+  background: linear-gradient(180deg, #3c7caf, #286598) !important;
+}
+
+body:has(.crm-view-rep) [class*="resultPlaceholder"],
+body:has(.crm-view-rep) [class*="output"] {
+  border-bottom-color: #5c91be !important;
+  background: #173f66 !important;
+}
+
+body:has(.crm-view-rep) [class*="resultPlaceholder"] > span,
+body:has(.crm-view-rep) [class*="output"] > span {
+  color: #b9d4ea !important;
+}
+
+body:has(.crm-view-rep) [class*="notice"]:not([class*="error"]):not([class*="success"]),
+body:has(.crm-view-rep) [class*="warning"] {
+  color: #294e6d !important;
+  border-left-color: #5c91be !important;
+  background: #eaf2f9 !important;
+}
+
+body:has(.crm-view-rep) [class*="criteriaGrid"] article {
+  border-top-color: #5c91be !important;
+}
+
+/* Rep product database */
+body:has(.crm-view-rep) [class*="topbar"] > a,
+body:has(.crm-view-rep) [class*="filters"] > button {
+  color: #fff !important;
+  border-color: #2f6fa8 !important;
+  background: linear-gradient(180deg, #3c7caf, #286598) !important;
+}
+
+body:has(.crm-view-rep) [class*="tabs"] button[class*="active"] {
+  color: #173c5d !important;
+  border-top-color: #2f6fa8 !important;
+  background: #e7f0f8 !important;
+}
+
+body:has(.crm-view-rep) [class*="cardHead"] b {
+  color: #2f6fa8 !important;
+}
+
+body:has(.crm-view-rep) [class*="alertPanel"] {
+  border-left-color: #5c91be !important;
+}

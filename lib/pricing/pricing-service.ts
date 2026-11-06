@@ -1,6 +1,7 @@
 import "server-only";
 import rawSnapshot from "@/data/pricing/pv-prices.2026-10-15.json";
 import rawOptions from "@/data/pricing/pv-options.2026-10-15.json";
+import rawApprovedBatteryCombo from "@/data/pricing/approved-battery-combo-pricing.2026-10-20.json";
 import type { ControlledOptionsSnapshot, ControlledPanelOption, ControlledPricingSnapshot, ControlledPvPackage } from "./contracts";
 import type { DealQuoteRequest, DealQuoteResponse, PricingPrerequisites, RepPricelistResponse, RepPricingOptionsResponse } from "./public-contracts";
 import { hasApprovedPricelist, isExtraAllowed, isResidentialSite, validatePrerequisites } from "./prerequisite-rules";
@@ -8,6 +9,7 @@ import { validatePricingSnapshot } from "./validate-source";
 
 const snapshot = validatePricingSnapshot(rawSnapshot as ControlledPricingSnapshot);
 const options = validateOptionsSnapshot(rawOptions as ControlledOptionsSnapshot);
+const approvedBatteryCombo = rawApprovedBatteryCombo as { source:{sourceVersion:string;importedOn:string}; batteries:Array<{brand:string;moduleCount:number;batterySizeKwh:number;inverter:string;fullPrice:number;sourceRow:number}>; combos:Array<{site:"Residential"|"Commercial";pvBrand:string;panelCount:number;systemSizeKw:number;pvInverter:string;batteryBrand:string;batterySizeKwh:number;batteryInverter:string;fullPrice:number;sourceRow:number}> };
 
 function validateOptionsSnapshot(value: ControlledOptionsSnapshot) {
   if (value.schemaVersion !== 1 || !value.source?.sourceVersion) throw new Error("Invalid pricing options source");
@@ -43,11 +45,21 @@ function panelAdjustment(option: ControlledPanelOption, sizeKw: number) {
 
 export function getRepPricelist(prerequisites: PricingPrerequisites): RepPricelistResponse {
   validatePrerequisites(prerequisites);
+  if (prerequisites.systemType === "Battery") {
+    const wantedPhase = prerequisites.phaseType === "Three Phase" ? "3P" : prerequisites.phaseType === "Single Phase" ? "1P" : "";
+    const packages = approvedBatteryCombo.batteries.filter(item => !wantedPhase || item.inverter.toUpperCase().includes(wantedPhase)).map(item => ({ id:`battery-${item.sourceRow}`,category:"Battery Only" as const,productFamily:"Battery" as const,brand:item.brand,systemSizeKw:item.batterySizeKwh,inverter:item.inverter,inverterBrand:item.brand,batteryBrand:item.brand,batterySizeKwh:item.batterySizeKwh,batteryCount:item.moduleCount,approvedPrice:item.fullPrice,availability:"Check stock" as const }));
+    return {sourceVersion:approvedBatteryCombo.source.sourceVersion,asOf:approvedBatteryCombo.source.importedOn,packages};
+  }
+  if (prerequisites.systemType === "PV + Battery") {
+    const category = prerequisites.siteType === "Residential" ? "Residential PV + Battery" : "Commercial PV + Battery";
+    const packages = approvedBatteryCombo.combos.filter(item=>item.site===prerequisites.siteType).map(item=>({id:`combo-${item.site.toLowerCase()}-${item.sourceRow}`,category:category as "Residential PV + Battery"|"Commercial PV + Battery",productFamily:"PV + Battery" as const,brand:item.pvBrand,panelCount:item.panelCount,systemSizeKw:item.systemSizeKw,inverter:item.pvInverter,inverterBrand:item.pvInverter,batteryBrand:item.batteryBrand,batterySizeKwh:item.batterySizeKwh,approvedPrice:item.fullPrice,availability:"Check stock" as const}));
+    return {sourceVersion:approvedBatteryCombo.source.sourceVersion,asOf:approvedBatteryCombo.source.importedOn,packages};
+  }
   const category = isResidentialSite(prerequisites.siteType) ? "Residential PV" : "Commercial PV";
   const presetPackages = hasApprovedPricelist(prerequisites)
     ? snapshot.packages.filter((item) => (item.brand === "Talesun" || item.brand === "Trina") && item.category === category)
     : [];
-  return { sourceVersion: snapshot.source.sourceVersion, asOf: snapshot.source.importedOn, packages: presetPackages.map((item) => ({ id: item.id, category: item.category, brand: item.brand, panelWattage: item.panelWattage, panelCount: item.panelCount, systemSizeKw: item.systemSizeKw, inverter: item.inverterSize, inverterBrand: item.inverterBrand, approvedPrice: item.pricing.fullGpPriceCents / 100, availability: "Check stock" as const })) };
+  return { sourceVersion: snapshot.source.sourceVersion, asOf: snapshot.source.importedOn, packages: presetPackages.map((item) => ({ id: item.id, category: item.category, productFamily:"PV" as const, brand: item.brand, panelWattage: item.panelWattage, panelCount: item.panelCount, systemSizeKw: item.systemSizeKw, inverter: item.inverterSize, inverterBrand: item.inverterBrand, approvedPrice: item.pricing.fullGpPriceCents / 100, availability: "Check stock" as const })) };
 }
 
 export function getRepPricingOptions(prerequisites: PricingPrerequisites): RepPricingOptionsResponse {
@@ -64,6 +76,7 @@ export function getRepPricingOptions(prerequisites: PricingPrerequisites): RepPr
 export function calculateDealQuote(request: DealQuoteRequest): DealQuoteResponse {
   const prerequisites = validatePrerequisites(request.prerequisites);
   if (!hasApprovedPricelist(prerequisites)) throw new Error("This pricing source is not approved yet");
+  if (prerequisites.systemType !== "PV") throw new Error("Use the approved package price for this product family. Custom configuration is not enabled yet");
   const base = snapshot.packages.find((item) => item.id === request.basePackageId);
   if (!base) throw new Error("Approved package not found");
   const requiredCategory = isResidentialSite(prerequisites.siteType) ? "Residential PV" : "Commercial PV";
