@@ -4,6 +4,10 @@ Use this file for decisions accepted by the user. Do not turn a suggestion into 
 
 | Date | Decision | Consequence |
 | --- | --- | --- |
+| 2026-11-07 | Client Profile opens on a searchable client register and files records under Preferred Name; Legal Name is reserved for the Sales Contract. | The register shows Client ID, sold System Type, connected Stage, quick contact, Creation Date, Last Activity and Last Notes before opening the detailed record. |
+| 2026-11-07 | Client Product rows come from the exact signed-sale product snapshot rather than System Type alone. | Deals must later provide the precise sold products; unrelated products cannot appear because of a broad System Type label. |
+| 2026-11-07 | Notifications, Client Journey and final Deal/Outcome bindings are deferred, and Client Profile plus Activity Log remain unlocked pending joint approval. | The current GitHub version documents these integration boundaries without pretending the connected boards are complete. |
+| 2026-11-07 | Client Profile Activity Log is a read-only combined history. | Lead Management, Deals, Approvals and Sales Submission will create user notes; confirmed system events append automatically and the log page cannot edit them. |
 | 2026-10-12 | Build software instead of extending the spreadsheet indefinitely. | Validated spreadsheet data becomes migration and test evidence. |
 | 2026-10-12 | Separate rep and management views. | Reps receive approved prices and availability without GP floors, costs or exact stock. |
 | 2026-10-12 | Require approval below the rep-approved price. | The lowest permitted price does not become the normal selling price. |
@@ -87,6 +91,6 @@ Use this file for decisions accepted by the user. Do not turn a suggestion into 
 | 2026-10-24 | Include time in GP Protection Last Update values. | Confirmed edits use the full Australia/Sydney timestamp. Source imports that only carry a date show `Time not recorded` instead of a fabricated midnight value. |
 
 | 2026-11-02 | Use a premium neutral `Graphite Pearl` experience for rep-facing views and operational `Graphite Energy` for management-facing views. | Rep screens use charcoal structure, warm pearl surfaces and restrained platinum accents without competing decorative colours. Management retains its denser Graphite treatment. Established workflow logic remains unchanged; green and red are reserved for genuine business states. |
+| 2026-11-07 | Use one exact signed-product visibility rule in Client Profile and Sale Submission. | Both views show only products actually sold, including Cabinet Storage and EV Charger where present. System Type remains descriptive and cannot create unrelated product rows. |
 
 ## Proposed, not yet approved
-

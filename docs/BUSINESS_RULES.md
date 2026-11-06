@@ -92,6 +92,7 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | A management price change uses a protected two-step review and confirmation. The active cost does not change until confirmation; the timeline records when the item was introduced and every confirmed price change with source/reason, actor and timestamp. | Approved |
 | Sale Submission freezes an `Estimated` Direct Cost snapshot. Comms Approval freezes the later `Accurate` Direct Cost snapshot; the estimate is preserved for variance and audit. | Approved |
 | Sale Submission immediately creates the product reservations and sends the sale to `Sale Material Check`; it does not wait for management or Comms approval. Cancelled/released sales no longer count toward Reserved Stock. | Approved |
+| Client Profile Product and Sale Submission must use the same exact signed-sale product snapshot. Show only the Panels, Battery, Inverters, Racking, Cabinet Storage and EV Charger records actually sold; System Type remains descriptive and never creates unrelated product rows. | Approved |
 | Inventory, Extras & Add-ons, Sale Direct Cost Check and Stock Levels are separate tabs in the Inventory workspace. Add-ons are supplied equipment or product upgrades, including upgraded panels/inverters, EV chargers, gateways and smart meters. Extras are installation/site work, including extra cable runs, panel removal and smoke alarms. | Approved |
 | An Add-on reserves stock only when mapped to a controlled physical Inventory item. Extras never change physical stock. Both remain distinct sale lines and flow into Direct Cost; missing approved costs block GP. | Approved |
 | Direct Cost is the management parent section for Inventory & Add-ons, Labour Cost, Comms and GP Protection. | Approved |
@@ -116,7 +117,19 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | Management displays events newest to oldest and selects the latest event first, while immutable timestamps preserve the complete chronology. | Approved |
 | The journey display order is `Lead Created`, `Nurture`, `Rejected`, `Approved`, `Deal`, `Deal Lost`, `Sale Submitted`. Rejected and Deal Lost are alternative outcomes, not mandatory steps. | Approved |
 | Preserve both current stage and furthest stage reached for reporting and drop-off analysis. | Approved |
-| The rep Activity Log is a focused client workspace, not the complete management audit view. Reps may append client-contact notes using `Call`, `SMS`, `WhatsApp`, `Email` or `Face to Face`; submitted entries cannot be edited or deleted by the rep. | Approved |
+| Client Profile Activity Log is read-only for every role. User notes originate in Lead Management, Deals, Approvals or Sales Submission; confirmed system events are appended automatically. No Activity Log event can be edited or deleted from the log page. | Approved |
+
+## Client Profile
+
+| Rule | Status |
+| --- | --- |
+| The Client Profile landing page is the client register. It searches and lists Preferred Name, Client ID, System Type, Stage, five quick-contact actions, Creation Date, Last Activity and Last Notes; opening a row shows the complete client record. | Approved |
+| Client records are filed and displayed under Preferred Name. Legal Name is verified from a source document and is the name used for the Sales Contract and signed-order review. | Approved |
+| Client Profile stages are `Leads`, `Deal`, `Sale`, `Nurture` and `Lost`. Production stages must come from the connected Lead and Deal records, not a duplicate editable Client Profile field. | Approved |
+| Client search belongs on the Client Profile register. Notifications and the complete Client Journey are deferred until the connected workflows are finalised. | Approved |
+| Product visibility comes from the exact products recorded in the signed sale snapshot. System Type is descriptive and must not, by itself, create unrelated product rows. Deals will supply the signed product snapshot in the connected implementation. | Approved |
+| The current browser register is review persistence only. Production Client Profile records, permissions and history must use Supabase/server-side persistence. | Approved |
+| Client Profile and Client Activity remain under review and are not locked until both are jointly approved. | Approved |
 
 ## Rep Lead Workspace
 

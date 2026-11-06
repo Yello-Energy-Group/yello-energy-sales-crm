@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { calculateAverageUsageRate, calculateFullSiteUsage } from "@/lib/assessment-calculations";
+import { dealOutcomeFromStage, dealOutcomeStorageKey } from "@/lib/deal-outcome";
 import { assessmentProposalPages, getProposalTemplate, proposalTemplates } from "@/lib/proposal-templates";
 import styles from "./deals.module.css";
 
@@ -58,7 +59,20 @@ export default function DealsWorkspace({ initialView }: { initialView:"rep"|"man
   const [proposalReview, setProposalReview] = useState<ProposalReviewData | null>(null);
   const shown = useMemo(() => dealRows.filter((deal) => `${deal.client} ${deal.id} ${deal.rep} ${deal.system} ${deal.address} ${deal.location}`.toLowerCase().includes(query.toLowerCase())), [dealRows, query]);
   const openDeal = (deal: Deal, target: DealPage = "space") => { setSelected(deal); setPage(target); };
-  const changeStage = (dealId:string, stage:DealStage) => setDealRows((current) => current.map((deal) => deal.id === dealId ? { ...deal, stage, managerApproval:stage === "No Response" } : deal));
+  const changeStage = (dealId:string, stage:DealStage) => {
+    const deal = dealRows.find((row) => row.id === dealId);
+    if (deal) {
+      window.localStorage.setItem(dealOutcomeStorageKey(dealId), JSON.stringify({
+        dealId,
+        repName: deal.rep,
+        dealStage: stage,
+        outcome: dealOutcomeFromStage(stage),
+        updatedAt: new Date().toISOString(),
+      }));
+    }
+    setDealRows((current) => current.map((row) => row.id === dealId ? { ...row, stage, managerApproval:stage === "No Response" } : row));
+    setSelected((current) => current.id === dealId ? { ...current, stage, managerApproval:stage === "No Response" } : current);
+  };
 
   return <main className={styles.app}>
     <aside className={styles.sidebar}><div className={styles.logo}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div><CrmSidebarNav active="deals" view={view} /></aside>

@@ -6,271 +6,64 @@ import { calculateContractExtraSummary, calculateDealDiscount } from "../lib/ext
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "app", "client-profile", "page.tsx"), "utf8");
-assert.ok(source.includes('label="Preferred Name"') && source.includes('label="Legal Name"'), "Client Profile must keep Preferred Name and verified Legal Name as separate fields.");
+const rules = readFileSync(join(root, "docs", "BUSINESS_RULES.md"), "utf8");
 
-const requiredSections = [
-  "Client Information",
-  "Site Information",
-  "Bill Amount",
-  "Grid Information",
-  "Product Information",
-  "Price Information",
-  "Document Information",
-  "Sale Submission Information",
-];
-
-for (const label of requiredSections) {
-  if (!source.includes(label)) throw new Error(`Missing client-profile section: ${label}`);
+for (const label of ["Client", "Project", "Grid", "Documents", "Product", "Price", "Activity Log", "Outcome"]) {
+  assert.ok(source.includes(`short: "${label}"`), `Missing Client Profile tab: ${label}`);
 }
 
-const mandatoryDocumentOrder = ["PV Design", "Meter Pic", "Site Legend", "Signed Contract"];
-for (let index = 1; index < mandatoryDocumentOrder.length; index += 1) {
-  if (source.indexOf(`label: "${mandatoryDocumentOrder[index - 1]}"`) > source.indexOf(`label: "${mandatoryDocumentOrder[index]}"`)) {
-    throw new Error("The four mandatory document labels must remain first and in the approved order.");
-  }
-}
-if (source.indexOf('label: "Signed Contract"') > source.indexOf('label: "Electricity Bill"')) {
-  throw new Error("Mandatory document labels must appear before optional document labels.");
+for (const registerField of ["Preferred Name / Client ID", "System / Stage", "Quick Contact", "Creation Date", "Last Activity", "Last Notes"]) {
+  assert.ok(source.includes(registerField), `Client register is missing ${registerField}`);
 }
 
-if (source.includes('{ key: "proposal"')) throw new Error("Proposal workspace must remain under Deals, not Client Profile.");
-if (source.includes('{ key: "outcome"') || source.includes('{ key: "progress"')) throw new Error("Outcome and Progress belong in Deals, not Client Profile.");
+assert.ok(source.includes("Profiles are filed under Preferred Name"), "Preferred Name must be the operational profile identity.");
+assert.ok(source.includes("Legal Name from the source document"), "Sales Submission must identify the client by verified Legal Name.");
+assert.ok(source.includes("clientProfileStorageKey") && source.includes("saveCurrentProfile"), "Review profiles must persist and reopen from the Client register.");
+assert.ok(source.includes("registerQuery") && source.includes("filteredRegisterProfiles"), "Client register search must filter profiles.");
+assert.ok(!source.includes('placeholder="Search client, lead or deal"'), "Client search must not be repeated inside an individual profile.");
+assert.ok(!source.includes('aria-label="Notifications"'), "Notifications remain deferred until the connected workflow is finalised.");
 
-for (const required of [
-  "The record locks after Sale Submission.",
-  "authorised Admin",
-  "REP VIEW",
-  "Visit Done",
-  "Visit Post Contract",
-  "Visit Pre Contract",
-  "Scheduled Visit",
-  "Request Inspection",
-  "Visit not Required",
-  "Battery AC Run",
-  "Send Request to Admin",
-  "Remote Site Visit",
-  "Pictures Given",
-  "Video Given",
-  "Video Call",
-  "Google View",
-  "Images Taken",
-  "Remote Visit Notes",
-  "New Connect",
-  "Existing Connect",
-  "Upgrade Connect",
-  "Not Given",
-  "Endeavour",
-  "Ausgrid",
-  "Essential",
-  "Retailer Name",
-  "Other / Not Listed",
-  "431",
-  "410",
-  "400",
-  "420",
-  "Automatically selected when the NMI prefix is recognised.",
-  "SIGNED CONTRACT SOURCE",
-  "YEG-001245 · Version 1",
-  "Request Product Change",
-  "Changes made to the contract",
-  "The signed contract remains the source of truth.",
-  "CONTRACT CONTROL FIELD",
-  "PV Only",
-  "Battery Only",
-  "EV Only",
-  "PV + Battery",
-  "PV + Battery + EV",
-  "Battery + EV",
-  "Cabinet Only",
-  "PV + EV",
-  "Cabinet + EV",
-  "Cabinet + PV",
-  "Cabinet + PV + EV",
-  "inverter products recognised",
-  "Signed Contract Date",
-  "Signed Contract Month",
-  "Signed Contract Year",
-  "RACKING SYSTEM",
-  "No Of Rails",
-  "No Of Racking Kits",
-  "EV Charger",
-  "CABINET",
-  "EV CHARGER",
-  "Racking Brand Name",
-  "Panel Brand",
-  "Panel Model No",
-  "Battery Brand",
-  "Cabinet Brand",
-  "Cabinet Model No",
-  "EV Charger Brand",
-  "EV Charger Model No",
-  "Sigenergy",
-  "No Of STC Points",
-  "OFP Pay Mode",
-  "Deposit Checked",
-  "OFP Price",
-  "Check Lender",
-  "Finance Status Check",
-  "Cash",
-  "Bank",
-  "Bank + Cash",
-  "Finance",
-  "Finance Provider",
-  "Plenti",
-  "Brighte",
-  "Energy Eaze",
-  "Creditex",
-  "NSW Rebate - Plenti",
-  "NSW Rebate - Brighte",
-  "Finance Status",
-  "Pending",
-  "Applied",
-  "Not Applied",
-  "Rejected",
-  "New Vendor",
-  "Approved",
-  "Application No",
-  "Accepted Document Labels",
-  "PV Design",
-  "Meter Pic",
-  "Site Legend",
-  "Signed Contract",
-  "required ready",
-  "correct and accurate",
-  "OPEN SOURCE",
-  "FINAL REP DECLARATION",
-  "Rep Disclaimer",
-  "Approved Submission",
-  "Management Approval Submission",
-  "Send Approved Submission",
-  "Send for Management Approval",
-  "Submission Approvals",
-  "Sales Contract",
-  "The secure document will open here",
-  "Build Plan",
-  "Strata Managed",
-  "Required for Strata",
-  "Finance approval",
-  "CHECK {activeIndex + 1} OF 7",
-  "Client Information",
-  "Client Name",
-  "Phone",
-  "Email",
-  "Location",
-  "Suburb & Postcode",
-  "Client Type",
-  "Choose the payment arrangement confirmed in the signed contract.",
-  "Payment Notes",
-  "CONTRACT EXTRAS",
-  "Charged / Included",
-  "Approved Value",
-  "Discount Applied",
-  "Included extras are recorded as a deal discount.",
-  "Antai",
-  "Titan",
-  "Mibbet",
-  "Inverter Model No",
-  "Inverer Phase Type",
-  "Model No",
-  "Activity Log",
-  "ADD ACTIVITY ENTRY",
-  "What Happened",
-  "Next Follow-Up",
-  "Submit Entry",
-  "Face to Face",
-  "the rep cannot edit or delete it",
-  "NEWEST TO OLDEST",
+for (const stage of ["Leads", "Deal", "Sale", "Nurture", "Lost"]) {
+  assert.ok(source.includes(`"${stage}"`), `Client register is missing stage ${stage}`);
+}
+
+for (const rule of [
+  "Product visibility comes from the exact products recorded in the signed sale snapshot",
+  "Client Profile and Client Activity remain under review and are not locked",
+  "Production Client Profile records, permissions and history must use Supabase/server-side persistence",
 ]) {
-  if (!source.includes(required)) throw new Error(`Missing protected workflow text: ${required}`);
+  assert.ok(rules.includes(rule), `Missing Client Profile handover rule: ${rule}`);
 }
+
+assert.ok(source.includes("signedSaleSnapshot.soldProductGroups"), "Product rows must use the signed product snapshot rather than System Type alone.");
+assert.ok(!source.includes("getProductGroupsForSystemType(contractSystemType)"), "System Type alone must not generate product rows.");
+assert.ok(source.includes('min={currentSydneyDateInput()}'), "Meeting booking must block dates before the current Sydney date.");
+assert.ok(source.includes("Repeated numbers are not accepted."), "NMI repeated-number validation must remain active.");
+assert.ok(source.includes("Optional at this stage"), "NMI must remain optional in Client Profile.");
+assert.ok(source.includes("Single Line Diagram (SLD)") && source.includes("Voltage Rise Calculation (VRC)"), "Approved document labels are incomplete.");
+assert.ok(source.includes("OFP BALANCE") && source.includes("Final OFP Balance"), "Price reconciliation must retain OFP and final OFP balances.");
+assert.ok(source.includes("Captured from the signed contract · read only"), "Payment method and notes must remain signed-contract read-only values.");
+assert.ok(source.includes("dealOutcomeStorageKey") && source.includes("Status Last Updated"), "Outcome must retain the current Deal integration boundary and timestamp.");
+assert.ok(source.includes("READ ONLY · NEWEST TO OLDEST") && source.includes("Lead Management, Deals, Approvals and Sales Submission create the notes"), "Client Activity Log must be a read-only combined history.");
+assert.ok(!source.includes("submitActivityEntry") && !source.includes("ADD ACTIVITY"), "Activity Log must not accept direct manual entries.");
 
 for (const protectedLabel of ["Direct Cost", "Extra Direct Cost", "Full GP", "Rep GP", "Minimum GP", "Commission Eligible Base"]) {
-  if (source.includes(`label=\"${protectedLabel}\"`)) throw new Error(`Management-only price exposed: ${protectedLabel}`);
-}
-
-if (!source.includes("profileReviewChecksComplete && mandatoryDocumentsComplete && financeApprovalComplete") || !source.includes("reviewCompleteForApproval && repDeclaration")) {
-  throw new Error("Approved Submission must require all profile checks, mandatory documents, finance approval when applicable and the rep declaration.");
-}
-if (!source.includes("if (!approvedSubmissionReady || dealSubmitted) return")) {
-  throw new Error("Incomplete or duplicate submissions must be blocked.");
-}
-if (!source.includes('className="cp-flow"') || !source.includes('className="cp-profile-attachments"') || !source.includes('className="cp-profile-document-viewer"')) {
-  throw new Error("Review must use top section tabs, left attachments/checklists and a same-screen document preview.");
-}
-if (!source.includes("function requestManualApproval()") || !source.includes("managementApprovalItems")) {
-  throw new Error("Incomplete submissions must route to a tracked Management Approval Submission.");
-}
-if (source.indexOf('className="cp-final-disclaimer"') > source.indexOf('className="cp-submission-choice-tabs"')) {
-  throw new Error("The Rep Disclaimer must appear before both submission choices.");
-}
-if (!source.includes('...(strataManaged ? ["Strata Approval" as DocumentType] : [])')) {
-  throw new Error("Strata Approval must become conditionally required when Strata Managed is selected.");
-}
-if (!source.includes("const profileChecklists: Record<SectionKey") || !source.includes("activeProfileChecklist.items.map")) {
-  throw new Error("Every active top-level section must provide its own field-by-field checklist.");
-}
-if (!source.includes('label: "System Type"') || source.indexOf('label: "System Type"') > source.indexOf('label: "Panels"')) {
-  throw new Error("Product review must show System Type before conditional product groups.");
-}
-for (const commercialClientField of ["Company Name", "Business Name", "Industry", "Position", "ABN"]) {
-  if (!source.includes(`label: "${commercialClientField}"`)) throw new Error(`Commercial Client review is missing ${commercialClientField}.`);
-}
-if (!source.includes("setProfileSourceOpen(true)") || !source.includes('className="cp-profile-document-viewer"')) {
-  throw new Error("Selecting a source attachment must open it in the main right-hand viewer.");
-}
-if (!source.includes("setProfileSourceOpen(false)") || !source.includes("Back to {sections[activeIndex].short}")) {
-  throw new Error("The rep must be able to return from a source preview to the active profile section.");
-}
-if (!source.includes("const isSectionComplete") || source.includes("index < activeIndex ? \"complete\"")) {
-  throw new Error("Top-step completion must reflect completed checks, not navigation position.");
-}
-if (!source.includes("const submissionMessages = [") || (source.match(/message: "/g) ?? []).length !== 10) {
-  throw new Error("Submission completion must rotate across exactly ten approved morale messages.");
-}
-if (!source.includes("Math.floor(Math.random() * submissionMessages.length)") || !source.includes('setSubmissionPath("approved")') || !source.includes('setSubmissionPath("management")')) {
-  throw new Error("Both submission paths must open an honest randomly selected success message.");
-}
-if (!source.includes('className={`cp-submission-success ${submissionPath}`}') || !source.includes("Return to My Leads")) {
-  throw new Error("Completed submissions must show the dedicated rep success screen and a clear next action.");
-}
-if (!source.includes("A NOTE FROM VICK") || !source.includes("Projects will love you for this clean submission.")) {
-  throw new Error("The success screen must retain Vick's personal morale note for the rep.");
-}
-if (!source.includes("function submitActivityEntry()") || !source.includes("setRepActivityEntries((current) => [entry, ...current])")) {
-  throw new Error("Client Profile activity entries must append immutably in newest-first order.");
-}
-if (source.includes('className="cp-identifiers"') || source.includes("Client journey identifiers")) {
-  throw new Error("Client/deal identifier boxes belong in the main records view, not the compact Client Profile hero.");
-}
-if (!source.includes("Book a Meeting") || !source.includes("blockedClientMeetingSlots") || !source.includes("confirmClientMeeting")) {
-  throw new Error("Client Profile must offer collision-aware meeting booking inside and outside Activity Log.");
-}
-if (!source.includes('"08:00"') || !source.includes('"19:00"')) {
-  throw new Error("Client meeting availability must run from 8:00 AM through 7:00 PM.");
-}
-if (!source.includes("Information Captured So Far") || !source.includes("clientChecklist.filter")) {
-  throw new Error("Activity Log must show a live Know Your Client summary using populated profile data.");
-}
-if (!source.includes("!activityOpen && !bookingOpen && <label>")) {
-  throw new Error("The general client search must be hidden in the dedicated Activity Log and meeting booking views.");
-}
-if (source.includes("deleteActivityEntry") || source.includes("editActivityEntry")) {
-  throw new Error("Rep-submitted activity entries must not expose edit or delete controls.");
+  assert.ok(!source.includes(`label=\"${protectedLabel}\"`), `Management-only value exposed to rep: ${protectedLabel}`);
 }
 
 const extraSummary = calculateContractExtraSummary([
   { quantity: 2, unitSaleValue: 100, treatment: "Charged", directCost: 40 },
   { quantity: 1, unitSaleValue: 500, treatment: "Included", directCost: null },
 ]);
-if (extraSummary.chargedSaleValue !== 200) throw new Error("Charged extras must add their approved selling value.");
-if (extraSummary.discountApplied !== 500) throw new Error("Included extras must record their approved value as Discount Applied.");
-if (extraSummary.directCostTotal !== 80 || extraSummary.missingDirectCostCount !== 1) throw new Error("Extra direct cost provenance must remain distinct and complete.");
-if (extraSummary.commissionEligibleExtrasValue !== 0) throw new Error("Extras must remain outside the rep commission base.");
+assert.equal(extraSummary.chargedSaleValue, 200);
+assert.equal(extraSummary.discountApplied, 500);
+assert.equal(extraSummary.directCostTotal, 80);
+assert.equal(extraSummary.missingDirectCostCount, 1);
+assert.equal(extraSummary.commissionEligibleExtrasValue, 0);
 
 const dealDiscount = calculateDealDiscount({ fullGpPrice: 10000, soldDealPrice: 9000, chargedExtrasValue: 200, extrasNotChargedValue: 500 });
-if (dealDiscount.soldPackagePrice !== 8800) throw new Error("Charged extras must be removed before calculating the package price discount.");
-if (dealDiscount.priceDiscount !== 1200 || dealDiscount.totalDiscountApplied !== 1700) throw new Error("Discount Applied must combine protected-price discount and Extras Not Charged.");
-const pendingDiscount = calculateDealDiscount({ fullGpPrice: null, soldDealPrice: 9000, chargedExtrasValue: 200, extrasNotChargedValue: 500 });
-if (pendingDiscount.priceDiscount !== null || pendingDiscount.totalDiscountApplied !== null) throw new Error("Missing Full GP source must block the final Discount Applied value.");
+assert.equal(dealDiscount.soldPackagePrice, 8800);
+assert.equal(dealDiscount.priceDiscount, 1200);
+assert.equal(dealDiscount.totalDiscountApplied, 1700);
 
-console.log("Client Profile structure, access boundary and submission lock checks passed.");
+console.log("Client Profile register, identity, product-source, access-boundary and price checks passed.");

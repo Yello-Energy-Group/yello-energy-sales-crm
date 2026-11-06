@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DropdownOutsideClose } from "@/components/dropdown-outside-close";
 import "./globals.css";
 import "./crm-skins.css";
 
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body><DropdownOutsideClose />{children}</body>
     </html>
   );
 }
