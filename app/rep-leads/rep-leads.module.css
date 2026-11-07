@@ -23,6 +23,8 @@
   height: 42px;
   padding: 0 16px;
 }
+.returnToClient { min-height: 42px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #174b68; border-radius: 3px; color: #fff; background: #174b68; font-size: 9px; font-weight: 900; text-decoration: none; white-space: nowrap; }
+.returnToClient:hover { background: #0b3550; }
 
 .toolbar {
   padding: 16px 22px;

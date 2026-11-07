@@ -246,6 +246,7 @@ export default function RepLeadViewPage() {
                   <button type="button" role="tab" aria-selected={organizerView === "meetings"} className={organizerView === "meetings" ? styles.activeOrganizerTab : ""} onClick={() => setOrganizerView("meetings")}>Upcoming Meetings</button>
                   <button type="button" role="tab" aria-selected={organizerView === "book"} className={organizerView === "book" ? styles.activeOrganizerTab : ""} onClick={() => setOrganizerView("book")}>Book a Meeting</button>
                 </div>
+                {organizerView === "calendar" && <Link href="/client-profile" className={styles.returnToClient}>← Back to Client Register</Link>}
                 <Link href="/lead-creation?mode=rep" className={`${base.createButton} ${styles.createOwnLead}`}><span>＋</span>Create Own Lead</Link>
               </div>
             </div>
