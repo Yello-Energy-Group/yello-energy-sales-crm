@@ -246,7 +246,6 @@ export default function RepLeadViewPage() {
                   <button type="button" role="tab" aria-selected={organizerView === "meetings"} className={organizerView === "meetings" ? styles.activeOrganizerTab : ""} onClick={() => setOrganizerView("meetings")}>Upcoming Meetings</button>
                   <button type="button" role="tab" aria-selected={organizerView === "book"} className={organizerView === "book" ? styles.activeOrganizerTab : ""} onClick={() => setOrganizerView("book")}>Book a Meeting</button>
                 </div>
-                {organizerView === "calendar" && <Link href="/client-profile" className={styles.returnToClient}>← Back to Client Register</Link>}
                 <Link href="/lead-creation?mode=rep" className={`${base.createButton} ${styles.createOwnLead}`}><span>＋</span>Create Own Lead</Link>
               </div>
             </div>
@@ -312,6 +311,7 @@ export default function RepLeadViewPage() {
                 {!upcomingMeetings.length && <div className={base.emptyState}><strong>No meetings in this period.</strong><span>Choose a wider meeting timeframe or check the Calendar.</span></div>}
               </div>
             </div> : organizerView === "calendar" ? <div className={styles.calendarView}>
+              <div className={styles.calendarReturnRow}><Link href="/client-profile" className={styles.returnToClient}>← Back to Client Register</Link><span>Return to the client search and profile register.</span></div>
               <div className={styles.calendarHeading}><div><span>Grid Calendar</span><h3>October 2026</h3></div><p><b>Google Calendar sync point</b> · Booked leads appear as Yello blocks here and will sync when the approved connection is enabled.</p></div>
               <div className={styles.calendarWeekdays}>{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => <span key={day}>{day}</span>)}</div>
               <div className={styles.calendarGrid}>
