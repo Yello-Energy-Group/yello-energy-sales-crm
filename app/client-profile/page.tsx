@@ -234,7 +234,6 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
   const [documents, setDocuments] = useState<ClientDocument[]>([
     { name: "Aarav bill.pdf", label: "Electricity Bill" },
     { name: "Aarav meter.jpg", label: "Meter Pic" },
-    { name: "Aarav signed contract.pdf", label: "Signed Contract" },
   ]);
   const [selectedReviewDocumentName, setSelectedReviewDocumentName] = useState("Aarav bill.pdf");
   const [profileSourceOpen, setProfileSourceOpen] = useState(false);

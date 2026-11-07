@@ -132,7 +132,7 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | The current browser register is review persistence only. Production Client Profile records, permissions and history must use Supabase/server-side persistence. | Approved |
 | Reps may use `Save` to retain an incomplete Client Profile without changing tabs, or `Save & Continue` to retain it and progress. Document labels are read-only upload results: a matching label turns green only after a correctly named file is uploaded. Filenames use `Preferred Name - Document Type - Number`, for example `Aaron - Design`, `Aaron - Meter 1` and `Aaron - Meter 2`. | Approved |
 | Client Activity Log is the final Client Profile tab. Outcome remains connected to Deals later and protected Product/Price/Outcome tabs remain locked until their approved trigger is met. | Approved |
-| Client Profile and Client Activity remain under review and are not locked until both are jointly approved. | Approved |
+| Client Profile and Client Activity are approved and locked as the first-release foundation. Product, Price and Outcome remain visibly locked until a genuine signed contract is uploaded; no seeded or placeholder contract may unlock them. Later Deal, notification and Client Journey integrations may connect to this foundation without changing its approved identity, document, save or Activity Log rules. | Approved |
 
 ## Rep Lead Workspace
 
