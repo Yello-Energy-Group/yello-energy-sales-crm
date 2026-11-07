@@ -13,7 +13,7 @@ for (const label of ["Client", "Project", "Grid", "Documents", "Product", "Price
   assert.ok(source.includes(`short: "${label}"`), `Missing Client Profile tab: ${label}`);
 }
 
-for (const registerField of ["Preferred Name / Quick Contact", "Client ID", "System / Stage", "Creation Date", "Last Activity", "Last Notes"]) {
+for (const registerField of ["Client Name / Lead ID / Contact", "System", "Status", "Creation Date", "Last Notes", "Lead Activity", "View Details"]) {
   assert.ok(source.includes(registerField), `Client register is missing ${registerField}`);
 }
 

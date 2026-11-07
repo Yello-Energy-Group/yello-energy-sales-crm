@@ -59,6 +59,8 @@ type ContractExtra = {
 type ClientStage = "Leads" | "Deal" | "Sale" | "Nurture" | "Lost";
 type ClientProfileSummary = {
   clientId: string;
+  leadId?: string;
+  isSample?: boolean;
   preferredName: string;
   legalName: string;
   phone: string;
@@ -69,6 +71,7 @@ type ClientProfileSummary = {
   systemType: ContractSystemType;
   stage: ClientStage;
   creationDate: string;
+  wonAt?: string;
   lastActivity: string | null;
   lastNote: string;
 };
@@ -91,6 +94,26 @@ const sections: { key: SectionKey; label: string; short: string }[] = [
 ];
 
 const clientProfileStorageKey = "yeg-client-profile-register-review-v1";
+const sampleNames = ["Ava Morgan", "Noah Bennett", "Mia Patel", "Ethan Clarke", "Sofia Nguyen", "Liam Taylor", "Isla Wilson", "Oliver Chen", "Amelia Singh", "Lucas Brown", "Grace Martin", "Henry Davis", "Chloe Evans", "Jack Harris", "Ella Robinson", "Leo Thompson", "Ruby Walker", "Aria Cooper", "Oscar Lee", "Zoe Campbell"];
+const sampleProfiles: ClientProfileSummary[] = sampleNames.map((name, index) => ({
+  clientId: `SAMPLE-${String(index + 1).padStart(3, "0")}`,
+  leadId: `SAMPLE-LEAD-${String(index + 1).padStart(3, "0")}`,
+  isSample: true,
+  preferredName: name,
+  legalName: name,
+  phone: "",
+  email: "",
+  address: "",
+  suburb: "",
+  postcode: "",
+  systemType: (index % 3 === 0 ? "PV + Battery" : index % 3 === 1 ? "PV Only" : "Battery Only") as ContractSystemType,
+  stage: (index % 5 === 0 ? "Deal" : index % 5 === 1 ? "Nurture" : "Leads") as ClientStage,
+  creationDate: new Date(Date.UTC(2026, 9, index + 1)).toISOString(),
+  lastActivity: null,
+  lastNote: index === 0
+    ? "Spoke with Ava about her rising electricity bills. She wants to compare a solar and battery option, review the roof layout with her partner, and receive a call next Tuesday before we prepare the proposal."
+    : "Sample client for register review",
+}));
 const signedSaleSnapshot = {
   systemType: "PV + Battery" as ContractSystemType,
   soldProductGroups: {
@@ -203,6 +226,9 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
   const salesSubmissionMode = mode === "sales-submission";
   const [registerOpen, setRegisterOpen] = useState(!salesSubmissionMode);
   const [registerQuery, setRegisterQuery] = useState("");
+  const [registerStage, setRegisterStage] = useState<ClientStage | "All">("All");
+  const [registerYear, setRegisterYear] = useState("All");
+  const [registerPage, setRegisterPage] = useState(1);
   const [savedProfiles, setSavedProfiles] = useState<ClientProfileSummary[]>([]);
   const [clientRecordId, setClientRecordId] = useState("CID-001245");
   const [profileCreatedAt, setProfileCreatedAt] = useState("2026-10-18T09:00:00+11:00");
@@ -311,7 +337,8 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
     const saved = window.localStorage.getItem(clientProfileStorageKey);
     if (!saved) return;
     try {
-      setSavedProfiles(JSON.parse(saved) as ClientProfileSummary[]);
+      const profiles = JSON.parse(saved) as ClientProfileSummary[];
+      setSavedProfiles(profiles.filter((profile) => !profile.clientId.startsWith("SAMPLE-")));
     } catch {
       setSavedProfiles([]);
     }
@@ -419,6 +446,7 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
   const latestClientActivity = repActivityEntries[0]?.createdAt ?? leadBookedAt ?? null;
   const currentProfileSummary: ClientProfileSummary = {
     clientId: clientRecordId,
+    leadId: selectedLeadId,
     preferredName: clientName,
     legalName: legalClientName,
     phone: clientPhone,
@@ -432,18 +460,22 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
     lastActivity: latestClientActivity,
     lastNote: repActivityEntries[0]?.detail ?? "No client note recorded",
   };
-  const registerProfiles = savedProfiles.length ? savedProfiles : [currentProfileSummary];
+  const registerProfiles = [...(savedProfiles.length ? savedProfiles : [currentProfileSummary]), ...sampleProfiles.filter((sample) => !savedProfiles.some((saved) => saved.clientId === sample.clientId))];
   const normalizedRegisterQuery = registerQuery.trim().toLowerCase();
-  const filteredRegisterProfiles = registerProfiles.filter((profile) => !normalizedRegisterQuery || [
+  const filteredRegisterProfiles = registerProfiles.filter((profile) => (registerStage === "All" || profile.stage === registerStage) && (registerYear === "All" || (profile.stage === "Sale" && profile.wonAt?.slice(0, 4) === registerYear)) && (!normalizedRegisterQuery || [
     profile.preferredName,
     profile.clientId,
+    profile.leadId,
     profile.systemType,
     profile.stage,
     profile.phone,
     profile.email,
     profile.address,
     profile.suburb,
-  ].some((value) => value.toLowerCase().includes(normalizedRegisterQuery)));
+  ].some((value) => value?.toLowerCase().includes(normalizedRegisterQuery))));
+  const registerPageCount = Math.max(1, Math.ceil(filteredRegisterProfiles.length / 20));
+  const currentRegisterPage = Math.min(registerPage, registerPageCount);
+  const visibleRegisterProfiles = filteredRegisterProfiles.slice((currentRegisterPage - 1) * 20, currentRegisterPage * 20);
   const uploadedDocumentTypes = new Set(documents.map((document) => document.label));
   const requiredDocumentTypes: DocumentType[] = [...mandatoryDocumentTypes, ...(strataManaged ? ["Strata Approval" as DocumentType] : [])];
   const mandatoryDocumentCount = requiredDocumentTypes.filter((type) => uploadedDocumentTypes.has(type)).length;
@@ -683,6 +715,10 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
   }
 
   function saveCurrentProfile() {
+    if (clientRecordId.startsWith("SAMPLE-")) {
+      setProfileSaveMessage("Sample client for layout review; no record was saved.");
+      return;
+    }
     const next = [currentProfileSummary, ...savedProfiles.filter((profile) => profile.clientId !== currentProfileSummary.clientId)];
     setSavedProfiles(next);
     window.localStorage.setItem(clientProfileStorageKey, JSON.stringify(next));
@@ -691,6 +727,7 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
 
   function openSavedProfile(profile: ClientProfileSummary) {
     setClientRecordId(profile.clientId);
+    if (profile.leadId) setSelectedLeadId(profile.leadId);
     setClientName(profile.preferredName);
     setLegalClientName(profile.legalName);
     setClientPhone(profile.phone);
@@ -700,6 +737,12 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
     setClientPostcode(profile.postcode);
     setProjectSystemType(profile.systemType);
     setProfileCreatedAt(profile.creationDate);
+    if (profile.isSample) {
+      setDocuments([]);
+      setRepActivityEntries([]);
+      setLeadBookedAt(undefined);
+      setLeadStatus(profile.stage === "Nurture" ? "Nurture" : profile.stage === "Deal" ? "Approved" : "New Lead");
+    }
     setRegisterOpen(false);
     setActiveSection("client");
   }
@@ -963,26 +1006,29 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
           <section className="cp-register-hero"><div><span>CLIENT REGISTER</span><h1>Every Client. One Clear Record.</h1><p>Client Profiles are created only from a successfully generated Lead. Profiles are filed under Preferred Name; Legal Name remains protected for the Sales Contract.</p></div><div className="cp-register-hero-actions"><Link className="lead-create" href="/lead-creation?mode=rep">+ Create New Lead</Link><Link className="calendar" href="/rep-leads?view=calendar">▦ Calendar View</Link></div></section>
           <section className="cp-register-panel">
             <header><div><span>MY CLIENTS</span><h2>Open the client before taking the next action.</h2></div><b>{filteredRegisterProfiles.length} PROFILE{filteredRegisterProfiles.length === 1 ? "" : "S"}</b></header>
-            <div className="cp-register-search"><label><span>SEARCH CLIENTS</span><div><b aria-hidden="true">⌕</b><input value={registerQuery} onChange={(event) => setRegisterQuery(event.target.value)} placeholder="Search by Client Name, Phone No, Address or Suburb" /></div></label><small>Name · Phone No · Address · Suburb</small></div>
+            <nav className="cp-register-years" aria-label="Won clients by year"><span className="cp-register-filter-title">YEAR</span>{["All", "2026", "2027", "2028", "2029", "2030"].map((year) => <button key={year} type="button" aria-current={registerYear === year ? "page" : undefined} className={registerYear === year ? "active" : ""} onClick={() => { setRegisterYear(year); setRegisterPage(1); }}>{year === "All" ? "All Years" : year}</button>)}</nav>
+            <nav className="cp-register-statuses" aria-label="Filter clients by status"><span className="cp-register-filter-title">STATUS</span><div>{([['All', 'All Status'], ['Leads', 'Active Leads'], ['Deal', 'Active Deals'], ['Sale', 'Won Deals'], ['Nurture', 'Nurture'], ['Lost', 'Lost']] as const).map(([stage, label]) => <button key={stage} type="button" aria-pressed={registerStage === stage} className={registerStage === stage ? "active" : ""} onClick={() => { setRegisterStage(stage); setRegisterPage(1); }}>{label}</button>)}</div></nav>
+            <div className="cp-register-search"><label><span>SEARCH CLIENTS</span><div><b aria-hidden="true">⌕</b><input value={registerQuery} onChange={(event) => { setRegisterQuery(event.target.value); setRegisterPage(1); }} placeholder="Search by Client Name, Phone No, Address or Suburb" /></div></label></div>
             <div className="cp-register-table" role="table" aria-label="Client profiles">
-              <div className="cp-register-head" role="row"><span>Preferred Name / Quick Contact</span><span>Client ID</span><span>System / Stage</span><span>Creation Date</span><span>Last Activity</span><span>Last Notes</span><span>Open</span></div>
-              {filteredRegisterProfiles.map((profile) => <article key={profile.clientId} role="row">
-                <div className="cp-register-client"><strong>{profile.preferredName || "New Client"}</strong><div className="cp-client-icons" aria-label={`Contact ${profile.preferredName || "client"}`}>
-                  <a href={`tel:${profile.phone}`} aria-label="Call client" title="Call">☎</a>
-                  <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${profile.address} ${profile.suburb} ${profile.postcode}`)}`} aria-label="Open address" title="Address">⌖</a>
-                  <a href={`mailto:${profile.email}`} aria-label="Email client" title="Email">✉</a>
-                  <a href={`https://wa.me/${profile.phone.replace(/\D/g, "")}`} aria-label="WhatsApp client" title="WhatsApp">◉</a>
-                  <a href={`sms:${profile.phone}`} aria-label="SMS client" title="SMS">▣</a>
+              <div className="cp-register-head" role="row"><span>Client Name / Lead ID / Contact</span><span>System</span><span>Status</span><span>Creation Date</span><span>Last Notes</span><span>Lead Activity</span><span>View Details</span></div>
+              {visibleRegisterProfiles.map((profile) => <article key={profile.clientId} role="row">
+                <div className="cp-register-client"><strong>{profile.preferredName || "New Client"}</strong><small>{profile.leadId || "Lead ID pending"}{profile.isSample ? " · SAMPLE" : ""}</small><div className="cp-client-icons" aria-label={`Contact ${profile.preferredName || "client"}`}>
+                  {profile.phone ? <a href={`tel:${profile.phone}`} aria-label="Call client" title="Call">☎</a> : <span title="Phone not recorded">☎</span>}
+                  {profile.phone ? <a href={`sms:${profile.phone}`} aria-label="SMS client" title="SMS">▣</a> : <span title="Phone not recorded">▣</span>}
+                  {profile.email ? <a href={`mailto:${profile.email}`} aria-label="Email client" title="Email">✉</a> : <span title="Email not recorded">✉</span>}
+                  {profile.phone ? <a href={`https://wa.me/${profile.phone.replace(/\D/g, "")}`} aria-label="WhatsApp client" title="WhatsApp">◉</a> : <span title="Phone not recorded">◉</span>}
+                  {profile.address ? <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${profile.address} ${profile.suburb} ${profile.postcode}`)}`} aria-label="Open address" title="Address">⌖</a> : <span title="Address not recorded">⌖</span>}
                 </div></div>
-                <div className="cp-register-id"><strong>{profile.clientId}</strong><small>Permanent client record</small></div>
-                <div><strong>{profile.systemType}</strong><em className={`cp-stage ${profile.stage.toLowerCase()}`}>{profile.stage}</em></div>
+                <div><strong>{profile.systemType}</strong></div>
+                <div><em className={`cp-stage ${profile.stage.toLowerCase()}`}>{profile.stage === "Sale" ? "Won" : profile.stage}</em></div>
                 <time>{formatAustralianDateTime(profile.creationDate)}</time>
+                <p title={profile.lastNote}><span>{profile.lastNote}</span></p>
                 <time>{formatAustralianDateTime(profile.lastActivity)}</time>
-                <p>{profile.lastNote}</p>
-                <button type="button" onClick={() => openSavedProfile(profile)}>Open Profile →</button>
+                <button type="button" onClick={() => openSavedProfile(profile)}>View Client Details →</button>
               </article>)}
               {!filteredRegisterProfiles.length && <div className="cp-register-empty">No client profile matches this search.</div>}
             </div>
+            <footer className="cp-register-pagination"><span>Showing {filteredRegisterProfiles.length ? (currentRegisterPage - 1) * 20 + 1 : 0}–{Math.min(currentRegisterPage * 20, filteredRegisterProfiles.length)} of {filteredRegisterProfiles.length} clients</span><div><button type="button" aria-label="Previous clients" disabled={currentRegisterPage <= 1} onClick={() => setRegisterPage(currentRegisterPage - 1)}>← Previous</button><strong>Page {currentRegisterPage} of {registerPageCount}</strong><button type="button" aria-label="Next clients" disabled={currentRegisterPage >= registerPageCount} onClick={() => setRegisterPage(currentRegisterPage + 1)}>Next →</button></div></footer>
           </section>
         </div>
       </section>

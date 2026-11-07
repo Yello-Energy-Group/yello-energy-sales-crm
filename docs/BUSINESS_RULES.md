@@ -204,3 +204,5 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | Every GP Protection pricing register shows the record's Last Update date. Confirmed protected edits replace that row date while preserving the change in Activity Logs. | Approved |
 | Last Update displays Australian date and time when a confirmed timestamp exists. Imported source dates without a recorded time explicitly show `Time not recorded`; the system never invents a source time. | Approved |
 
+- Client Register shows one compact row per client: preferred name, Lead ID, five available contact actions, system, status, creation date, last note, lead activity and View Details. Reps may filter by status. The list scrolls vertically with 20 rows per page.
+- The 2026–2030 year tabs are for sold clients. A client appears in a year only when the Deal workflow records a confirmed Won outcome and its timestamp; use that won date, never the lead or profile creation date. Where the won timestamp is unavailable, keep the record in All Years and flag the missing linkage for the Deal integration rather than guessing a year.
