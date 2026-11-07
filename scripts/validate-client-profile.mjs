@@ -12,7 +12,7 @@ for (const label of ["Client", "Project", "Grid", "Documents", "Product", "Price
   assert.ok(source.includes(`short: "${label}"`), `Missing Client Profile tab: ${label}`);
 }
 
-for (const registerField of ["Preferred Name / Client ID", "System / Stage", "Quick Contact", "Creation Date", "Last Activity", "Last Notes"]) {
+for (const registerField of ["Preferred Name / Quick Contact", "Client ID", "System / Stage", "Creation Date", "Last Activity", "Last Notes"]) {
   assert.ok(source.includes(registerField), `Client register is missing ${registerField}`);
 }
 
@@ -20,6 +20,7 @@ assert.ok(source.includes("Profiles are filed under Preferred Name"), "Preferred
 assert.ok(source.includes("Legal Name from the source document"), "Sales Submission must identify the client by verified Legal Name.");
 assert.ok(source.includes("clientProfileStorageKey") && source.includes("saveCurrentProfile"), "Review profiles must persist and reopen from the Client register.");
 assert.ok(source.includes("registerQuery") && source.includes("filteredRegisterProfiles"), "Client register search must filter profiles.");
+assert.ok(source.includes("Search by Client Name, Phone No, Address or Suburb"), "Client register must explain its approved search fields.");
 assert.ok(!source.includes('placeholder="Search client, lead or deal"'), "Client search must not be repeated inside an individual profile.");
 assert.ok(!source.includes('aria-label="Notifications"'), "Notifications remain deferred until the connected workflow is finalised.");
 
@@ -41,6 +42,10 @@ assert.ok(source.includes('min={currentSydneyDateInput()}'), "Meeting booking mu
 assert.ok(source.includes("Repeated numbers are not accepted."), "NMI repeated-number validation must remain active.");
 assert.ok(source.includes("Optional at this stage"), "NMI must remain optional in Client Profile.");
 assert.ok(source.includes("Single Line Diagram (SLD)") && source.includes("Voltage Rise Calculation (VRC)"), "Approved document labels are incomplete.");
+assert.ok(source.includes("These are upload results, not selections") && source.includes("A label turns green after its matching file is uploaded"), "Document labels must be read-only upload results.");
+assert.ok(source.includes("Preferred Name - Document Type - Number") && source.includes(" - Meter 2"), "Document naming instructions are missing.");
+assert.ok(source.includes('className="save"') && source.includes("Save &amp; Continue"), "Progressive Save and Save & Continue must both be available.");
+assert.ok(source.indexOf('short: "Activity Log"') > source.indexOf('short: "Outcome"'), "Activity Log must be the final Client Profile tab.");
 assert.ok(source.includes("OFP BALANCE") && source.includes("Final OFP Balance"), "Price reconciliation must retain OFP and final OFP balances.");
 assert.ok(source.includes("Captured from the signed contract · read only"), "Payment method and notes must remain signed-contract read-only values.");
 assert.ok(source.includes("dealOutcomeStorageKey") && source.includes("Status Last Updated"), "Outcome must retain the current Deal integration boundary and timestamp.");

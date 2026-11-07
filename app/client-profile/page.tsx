@@ -86,8 +86,8 @@ const sections: { key: SectionKey; label: string; short: string }[] = [
   { key: "documents", label: "Document Information", short: "Documents" },
   { key: "product", label: "Product Information", short: "Product" },
   { key: "price", label: "Price Information", short: "Price" },
-  { key: "activity", label: "Client Activity Log", short: "Activity Log" },
   { key: "submission", label: "Deal Outcome", short: "Outcome" },
+  { key: "activity", label: "Client Activity Log", short: "Activity Log" },
 ];
 
 const clientProfileStorageKey = "yeg-client-profile-register-review-v1";
@@ -231,7 +231,6 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
   const [selectedLeadId, setSelectedLeadId] = useState("PL-001000");
   const [leadStatus, setLeadStatus] = useState<LeadStatus>("New Lead");
   const [leadBookedAt, setLeadBookedAt] = useState<string | undefined>();
-  const [selectedDocumentTypes, setSelectedDocumentTypes] = useState<DocumentType[]>(["Meter Pic"]);
   const [documents, setDocuments] = useState<ClientDocument[]>([
     { name: "Aarav bill.pdf", label: "Electricity Bill" },
     { name: "Aarav meter.jpg", label: "Meter Pic" },
@@ -240,6 +239,7 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
   const [selectedReviewDocumentName, setSelectedReviewDocumentName] = useState("Aarav bill.pdf");
   const [profileSourceOpen, setProfileSourceOpen] = useState(false);
   const [fileError, setFileError] = useState("");
+  const [profileSaveMessage, setProfileSaveMessage] = useState("");
   const contractSystemType: ContractSystemType = signedSaleSnapshot.systemType;
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Bank");
   const [financeProvider, setFinanceProvider] = useState<FinanceProvider>("Plenti");
@@ -611,11 +611,6 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
     });
   }
 
-  function toggleDocumentType(type: DocumentType) {
-    setSelectedDocumentTypes((current) => current.includes(type) ? current.filter((item) => item !== type) : [...current, type]);
-    setFileError("");
-  }
-
   function openProfileSection(section: SectionKey) {
     if (!contractSigned && ["product", "price", "submission"].includes(section)) return;
     setActiveSection(section);
@@ -663,19 +658,14 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
 
   function acceptFiles(event: ChangeEvent<HTMLInputElement>) {
     const selected = Array.from(event.target.files ?? []);
-    if (!selectedDocumentTypes.length) {
-      setFileError("Select at least one document label before uploading files.");
-      event.target.value = "";
-      return;
-    }
     const labelled = selected.map((file) => {
       const name = file.name.toLowerCase();
-      const matchedRule = documentTypeRules.find((rule) => selectedDocumentTypes.includes(rule.label) && rule.keywords.some((keyword) => name.includes(keyword)));
+      const matchedRule = documentTypeRules.find((rule) => rule.keywords.some((keyword) => name.includes(keyword)));
       return { file, matchedRule, validClient: Boolean(firstName && name.includes(firstName)) };
     });
     const rejected = labelled.filter((item) => !item.validClient || !item.matchedRule);
     if (rejected.length) {
-      setFileError(`Each file must include ${firstName || "the client first name"} and match one of the selected document labels.`);
+      setFileError(`Rename every file with ${clientName || "the client Preferred Name"} and its document type, then upload again.`);
       event.target.value = "";
       return;
     }
@@ -697,6 +687,7 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
     const next = [currentProfileSummary, ...savedProfiles.filter((profile) => profile.clientId !== currentProfileSummary.clientId)];
     setSavedProfiles(next);
     window.localStorage.setItem(clientProfileStorageKey, JSON.stringify(next));
+    setProfileSaveMessage(`Saved ${new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" }).format(new Date())}`);
   }
 
   function openSavedProfile(profile: ClientProfileSummary) {
@@ -874,7 +865,7 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
       case "documents":
         return (
           <><div className="cp-section-intro"><div><span>Step 04</span><h2>Documents</h2><p>Client, site and signed-contract files.</p></div><em>Rep editable</em></div>
-           <div className="cp-upload-grid"><div className="cp-upload"><input id="profile-file" type="file" multiple onChange={acceptFiles}/><label htmlFor="profile-file"><b>Upload Selected Files</b><span>First tick every document label being uploaded, then choose the matching files.</span><small>Example: {firstName || "client"} design.pdf or {firstName || "client"} meter.jpg</small></label>{fileError && <p role="alert">{fileError}</p>}</div><div className="cp-document-types"><header><div><span>Accepted Document Labels</span><small>Tick every file type you are uploading. Required-document checks happen in Sale Submission.</small></div><b>{documents.length} files attached</b></header><div className="cp-document-columns">{documentTypeColumns.map((column, columnIndex) => <div className="cp-document-column" key={columnIndex === 0 ? "frequent" : "other"}>{column.map((type) => <label key={type.label} className={uploadedDocumentTypes.has(type.label) ? "uploaded" : ""}><input type="checkbox" checked={selectedDocumentTypes.includes(type.label)} onChange={() => toggleDocumentType(type.label)} /><span>{type.label}</span>{uploadedDocumentTypes.has(type.label) && <em>Uploaded</em>}</label>)}</div>)}</div></div></div>
+           <div className="cp-upload-grid"><div className="cp-upload"><input id="profile-file" type="file" multiple onChange={acceptFiles}/><label htmlFor="profile-file"><b>Upload Selected Files</b><span>Rename each file before uploading: Preferred Name - Document Type - Number.</span><small>Examples: {firstName || "Aaron"} - Design · {firstName || "Aaron"} - Meter 1 · {firstName || "Aaron"} - Meter 2</small></label>{fileError && <p role="alert">{fileError}</p>}</div><div className="cp-document-types"><header><div><span>Accepted Document Labels</span><small>These are upload results, not selections. A label turns green after its matching file is uploaded.</small></div><b>{documents.length} files attached</b></header><div className="cp-document-columns">{documentTypeColumns.map((column, columnIndex) => <div className="cp-document-column" key={columnIndex === 0 ? "frequent" : "other"}>{column.map((type) => { const uploaded = uploadedDocumentTypes.has(type.label); return <div key={type.label} className={`cp-document-status ${uploaded ? "uploaded" : ""}`}><span aria-hidden="true">{uploaded ? "✓" : "○"}</span><strong>{type.label}</strong><em>{uploaded ? "Uploaded" : "Awaiting upload"}</em></div>; })}</div>)}</div></div></div>
           <section className="cp-site-instructions"><header><div><span>INSTALLATION HANDOVER</span><h3>Site Instructions / Rep Advice</h3><p>Record access, placement, client requests and anything the installation team must know.</p></div><b>{siteInstructions.trim() ? "Instructions recorded" : "Awaiting instructions"}</b></header><textarea value={siteInstructions} onChange={(event) => setSiteInstructions(event.target.value)} placeholder="Example: preferred battery location, access times, pets, gates, parking, roof concerns or commitments made to the client." /><small>This note stays with the client Documents record and carries into Sale Submission.</small></section>
           <div className="cp-file-list">{documents.map((file, index) => <article key={`${file.name}-${index}`}><b>{file.name.split(".").pop()?.toUpperCase()}</b><div><strong>{file.name}</strong><span>{file.label} · Linked to CID-001245</span></div><em>Ready</em></article>)}</div></>
         );
@@ -985,23 +976,24 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
         <div className="cp-user"><b>JR</b><div><strong>Jack</strong><span>Sales Representative</span></div></div>
       </aside>
       <section className="cp-workspace">
-        <header className="cp-topbar"><div><span>CLIENT PROFILE</span><strong>Find the client, then open the complete record.</strong></div><label><span>⌕</span><input value={registerQuery} onChange={(event) => setRegisterQuery(event.target.value)} placeholder="Search preferred name, Client ID, system or stage" /></label></header>
+        <header className="cp-topbar"><div><span>CLIENT PROFILE</span><strong>Find the client, then open the complete record.</strong></div></header>
         <div className="cp-content cp-register-content">
           <section className="cp-register-hero"><div><span>CLIENT REGISTER</span><h1>Every Client. One Clear Record.</h1><p>Profiles are filed under Preferred Name. Legal Name remains protected for the Sales Contract.</p></div><button type="button" onClick={beginClientProfile}>+ Create Client Profile</button></section>
           <section className="cp-register-panel">
             <header><div><span>MY CLIENTS</span><h2>Open the client before taking the next action.</h2></div><b>{filteredRegisterProfiles.length} PROFILE{filteredRegisterProfiles.length === 1 ? "" : "S"}</b></header>
+            <div className="cp-register-search"><label><span>SEARCH CLIENTS</span><div><b aria-hidden="true">⌕</b><input value={registerQuery} onChange={(event) => setRegisterQuery(event.target.value)} placeholder="Search by Client Name, Phone No, Address or Suburb" /></div></label><small>Name · Phone No · Address · Suburb</small></div>
             <div className="cp-register-table" role="table" aria-label="Client profiles">
-              <div className="cp-register-head" role="row"><span>Preferred Name / Client ID</span><span>System / Stage</span><span>Quick Contact</span><span>Creation Date</span><span>Last Activity</span><span>Last Notes</span><span>Open</span></div>
+              <div className="cp-register-head" role="row"><span>Preferred Name / Quick Contact</span><span>Client ID</span><span>System / Stage</span><span>Creation Date</span><span>Last Activity</span><span>Last Notes</span><span>Open</span></div>
               {filteredRegisterProfiles.map((profile) => <article key={profile.clientId} role="row">
-                <div><strong>{profile.preferredName || "New Client"}</strong><small>{profile.clientId}</small></div>
-                <div><strong>{profile.systemType}</strong><em className={`cp-stage ${profile.stage.toLowerCase()}`}>{profile.stage}</em></div>
-                <div className="cp-client-icons" aria-label={`Contact ${profile.preferredName || "client"}`}>
+                <div className="cp-register-client"><strong>{profile.preferredName || "New Client"}</strong><div className="cp-client-icons" aria-label={`Contact ${profile.preferredName || "client"}`}>
                   <a href={`tel:${profile.phone}`} aria-label="Call client" title="Call">☎</a>
                   <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${profile.address} ${profile.suburb} ${profile.postcode}`)}`} aria-label="Open address" title="Address">⌖</a>
                   <a href={`mailto:${profile.email}`} aria-label="Email client" title="Email">✉</a>
                   <a href={`https://wa.me/${profile.phone.replace(/\D/g, "")}`} aria-label="WhatsApp client" title="WhatsApp">◉</a>
                   <a href={`sms:${profile.phone}`} aria-label="SMS client" title="SMS">▣</a>
-                </div>
+                </div></div>
+                <div className="cp-register-id"><strong>{profile.clientId}</strong><small>Permanent client record</small></div>
+                <div><strong>{profile.systemType}</strong><em className={`cp-stage ${profile.stage.toLowerCase()}`}>{profile.stage}</em></div>
                 <time>{formatAustralianDateTime(profile.creationDate)}</time>
                 <time>{formatAustralianDateTime(profile.lastActivity)}</time>
                 <p>{profile.lastNote}</p>
@@ -1043,7 +1035,7 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
           {!bookingOpen && <div className="cp-layout">
             {!salesSubmissionMode && <nav className="cp-flow" aria-label="Client profile sections">{sections.map((section, index) => { const complete = isSectionComplete(section.key); const locked = !contractSigned && ["product", "price", "submission"].includes(section.key); const selected = section.key === activeSection; return <button key={section.key} disabled={locked} aria-current={selected ? "step" : undefined} aria-label={locked ? `${section.short} locked until the signed contract is uploaded` : selected ? `${section.short} selected` : section.short} className={locked ? "locked" : selected ? "active" : complete ? "complete" : ""} onClick={() => { if (locked) return; openProfileSection(section.key); }}><b>{locked ? "🔒" : selected || complete ? "✓" : index + 1}</b><span>{section.short}</span></button>; })}</nav>}
             <div className={`cp-profile-body ${activeSection === "submission" ? "submission-view" : activeSection === "documents" ? "documents-view" : "profile-view"}`}>
-              <section className="cp-card" key={activeSection}>{sectionBody()}{!salesSubmissionMode && !["activity", "submission"].includes(activeSection) && <footer className="cp-actions"><button className="secondary" disabled={activeIndex === 0} onClick={() => goTo(activeIndex - 1)}>← Previous</button><span>{activeSection === "grid" && !nmiValidationComplete ? nmiError : activeSection === "documents" && !contractSigned ? "Upload the signed contract to unlock Product and Price." : `Saved under Preferred Name · ${clientName || "New Client"}`}</span><button className="primary" disabled={activeIndex === sections.length - 1 || (activeSection === "grid" && !nmiValidationComplete) || (activeSection === "documents" && !contractSigned)} onClick={() => { saveCurrentProfile(); goTo(activeIndex + 1); }}>Save &amp; Continue →</button></footer>}</section>
+              <section className="cp-card" key={activeSection}>{sectionBody()}{!salesSubmissionMode && !["activity", "submission"].includes(activeSection) && <footer className="cp-actions"><button className="secondary" disabled={activeIndex === 0} onClick={() => goTo(activeIndex - 1)}>← Previous</button><span>{profileSaveMessage || (activeSection === "grid" && !nmiValidationComplete ? nmiError : activeSection === "documents" && !contractSigned ? "Upload the signed contract to unlock Product and Price." : `Saved under Preferred Name · ${clientName || "New Client"}`)}</span><button className="save" type="button" onClick={saveCurrentProfile}>Save</button><button className="primary" disabled={activeIndex === sections.length - 1 || (activeSection === "grid" && !nmiValidationComplete) || (activeSection === "documents" && !contractSigned)} onClick={() => { saveCurrentProfile(); goTo(activeIndex + 1); }}>Save &amp; Continue →</button></footer>}</section>
             </div>
           </div>}
         </div>

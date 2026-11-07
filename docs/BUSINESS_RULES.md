@@ -124,11 +124,14 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | Rule | Status |
 | --- | --- |
 | The Client Profile landing page is the client register. It searches and lists Preferred Name, Client ID, System Type, Stage, five quick-contact actions, Creation Date, Last Activity and Last Notes; opening a row shows the complete client record. | Approved |
+| Client Register search matches Client Name, Phone Number, Address and Suburb. Quick-contact actions sit with Preferred Name, while Client ID has a dedicated column so its full value remains visible as records progress. | Approved |
 | Client records are filed and displayed under Preferred Name. Legal Name is verified from a source document and is the name used for the Sales Contract and signed-order review. | Approved |
 | Client Profile stages are `Leads`, `Deal`, `Sale`, `Nurture` and `Lost`. Production stages must come from the connected Lead and Deal records, not a duplicate editable Client Profile field. | Approved |
 | Client search belongs on the Client Profile register. Notifications and the complete Client Journey are deferred until the connected workflows are finalised. | Approved |
 | Product visibility comes from the exact products recorded in the signed sale snapshot. System Type is descriptive and must not, by itself, create unrelated product rows. Deals will supply the signed product snapshot in the connected implementation. | Approved |
 | The current browser register is review persistence only. Production Client Profile records, permissions and history must use Supabase/server-side persistence. | Approved |
+| Reps may use `Save` to retain an incomplete Client Profile without changing tabs, or `Save & Continue` to retain it and progress. Document labels are read-only upload results: a matching label turns green only after a correctly named file is uploaded. Filenames use `Preferred Name - Document Type - Number`, for example `Aaron - Design`, `Aaron - Meter 1` and `Aaron - Meter 2`. | Approved |
+| Client Activity Log is the final Client Profile tab. Outcome remains connected to Deals later and protected Product/Price/Outcome tabs remain locked until their approved trigger is met. | Approved |
 | Client Profile and Client Activity remain under review and are not locked until both are jointly approved. | Approved |
 
 ## Rep Lead Workspace
