@@ -21,6 +21,9 @@ assert.ok(source.includes("Profiles are filed under Preferred Name"), "Preferred
 assert.ok(source.includes("Legal Name from the source document"), "Sales Submission must identify the client by verified Legal Name.");
 assert.ok(source.includes("clientProfileStorageKey") && source.includes("saveCurrentProfile"), "Review profiles must persist and reopen from the Client register.");
 assert.ok(source.includes("registerQuery") && source.includes("filteredRegisterProfiles"), "Client register search must filter profiles.");
+assert.ok(!source.includes("Create Client Profile") && !source.includes("beginClientProfile"), "Client Register must not allow direct Client Profile creation.");
+assert.ok(source.includes('href="/lead-creation?mode=rep"') && source.includes("+ Create New Lead"), "Client Register must link to the restricted rep Lead Form.");
+assert.ok(source.includes('href="/rep-leads?view=calendar"') && source.includes("Calendar View"), "Client Register must link directly to the rep Calendar view.");
 assert.ok(source.includes("Search by Client Name, Phone No, Address or Suburb"), "Client register must explain its approved search fields.");
 assert.ok(!source.includes('placeholder="Search client, lead or deal"'), "Client search must not be repeated inside an individual profile.");
 assert.ok(!source.includes('aria-label="Notifications"'), "Notifications remain deferred until the connected workflow is finalised.");

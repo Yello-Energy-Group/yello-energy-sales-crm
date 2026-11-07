@@ -84,6 +84,8 @@ export default function RepLeadViewPage() {
   const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
 
   useEffect(() => {
+    const requestedView = new URLSearchParams(window.location.search).get("view");
+    if (["list", "kanban", "calendar", "meetings", "book"].includes(requestedView ?? "")) setOrganizerView(requestedView as OrganizerView);
     const stored = loadRepWorkspace();
     setLeadRecords((current) => current.map((lead) => stored[lead.id] ? { ...lead, ...stored[lead.id] } : lead));
     setWorkspaceLoaded(true);

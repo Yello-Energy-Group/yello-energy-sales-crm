@@ -14,6 +14,7 @@ assert.ok(page.includes("Created From") && page.includes("Created To"), "Rep Lea
 assert.ok(page.includes("Search Leads") && page.includes("applySearch") && page.includes("appliedDateFrom"), "Search, status and timeframe filters must apply through an explicit Search Leads action");
 assert.ok(page.includes("Kanban View") && page.includes("Lead approval Kanban"), "Rep Lead View must provide the approval organizer as a Kanban tab");
 assert.ok(page.includes("▦ Calendar") && page.includes("Grid Calendar") && page.includes("Google Calendar sync point"), "Booked leads must be available through the Google-ready grid calendar view");
+assert.ok(page.includes('get("view")') && page.includes('setOrganizerView(requestedView as OrganizerView)'), "Rep Calendar deep link must open the requested organizer view");
 for (const stage of ["New Lead", "Attempt 1", "Attempt 2", "Attempt 3", "Attempt 4", "Attempted 5+", "Contacted", "Call Back 1", "Call Back 2", "Call Back 3", "Call Back 4+", "Nurture", "Approved", "Rejected"]) {
   assert.ok(page.includes(`"${stage}"`), `Missing rep Kanban stage: ${stage}`);
 }

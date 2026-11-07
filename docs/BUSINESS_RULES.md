@@ -124,6 +124,7 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | Rule | Status |
 | --- | --- |
 | The Client Profile landing page is the client register. It searches and lists Preferred Name, Client ID, System Type, Stage, five quick-contact actions, Creation Date, Last Activity and Last Notes; opening a row shows the complete client record. | Approved |
+| Lead creation is the only permitted entry point for a new Client Profile. A Client Profile is created automatically only after the Lead is successfully generated and must appear in the rep's My Lead Management. The Client Register cannot create a profile directly; it links reps to `Create New Lead` and their `Calendar View`. | Approved |
 | Client Register search matches Client Name, Phone Number, Address and Suburb. Quick-contact actions sit with Preferred Name, while Client ID has a dedicated column so its full value remains visible as records progress. | Approved |
 | Client records are filed and displayed under Preferred Name. Legal Name is verified from a source document and is the name used for the Sales Contract and signed-order review. | Approved |
 | Client Profile stages are `Leads`, `Deal`, `Sale`, `Nurture` and `Lost`. Production stages must come from the connected Lead and Deal records, not a duplicate editable Client Profile field. | Approved |

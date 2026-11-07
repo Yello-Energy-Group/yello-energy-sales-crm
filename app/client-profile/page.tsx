@@ -704,23 +704,6 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
     setActiveSection("client");
   }
 
-  function beginClientProfile() {
-    setClientRecordId("Pending ID");
-    setClientName("");
-    setLegalClientName("");
-    setClientPhone("");
-    setClientEmail("");
-    setClientLocation("");
-    setClientSuburb("");
-    setClientPostcode("");
-    setBillAmount("");
-    setDocuments([]);
-    setProjectSystemType("PV Only");
-    setProfileCreatedAt(new Date().toISOString());
-    setRegisterOpen(false);
-    setActiveSection("client");
-  }
-
   function sectionBody() {
     switch (activeSection) {
       case "client":
@@ -977,7 +960,7 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
       <section className="cp-workspace">
         <header className="cp-topbar"><div><span>CLIENT PROFILE</span><strong>Find the client, then open the complete record.</strong></div></header>
         <div className="cp-content cp-register-content">
-          <section className="cp-register-hero"><div><span>CLIENT REGISTER</span><h1>Every Client. One Clear Record.</h1><p>Profiles are filed under Preferred Name. Legal Name remains protected for the Sales Contract.</p></div><button type="button" onClick={beginClientProfile}>+ Create Client Profile</button></section>
+          <section className="cp-register-hero"><div><span>CLIENT REGISTER</span><h1>Every Client. One Clear Record.</h1><p>Client Profiles are created only from a successfully generated Lead. Profiles are filed under Preferred Name; Legal Name remains protected for the Sales Contract.</p></div><div className="cp-register-hero-actions"><Link className="primary" href="/lead-creation?mode=rep">+ Create New Lead</Link><Link href="/rep-leads?view=calendar">▦ Calendar View</Link></div></section>
           <section className="cp-register-panel">
             <header><div><span>MY CLIENTS</span><h2>Open the client before taking the next action.</h2></div><b>{filteredRegisterProfiles.length} PROFILE{filteredRegisterProfiles.length === 1 ? "" : "S"}</b></header>
             <div className="cp-register-search"><label><span>SEARCH CLIENTS</span><div><b aria-hidden="true">⌕</b><input value={registerQuery} onChange={(event) => setRegisterQuery(event.target.value)} placeholder="Search by Client Name, Phone No, Address or Suburb" /></div></label><small>Name · Phone No · Address · Suburb</small></div>
