@@ -3,7 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { appendLeadWorkEntry, loadCreatedRepLeads, loadMissedContactReviews, loadRepWorkspace, MissedContactReview, StoredLeadWorkspace, saveMissedContactReviews } from "@/lib/leads/rep-workspace-storage";
 import {
   getLeadActionFlag,
   leadStatusSummary,
@@ -408,7 +409,22 @@ function csvCell(value: string | number | undefined) {
 }
 
 export default function LeadManagementPage() {
+  const [missedReviews, setMissedReviews] = useState<MissedContactReview[]>([]);
+  const [createdRepLeads, setCreatedRepLeads] = useState<LeadSummary[]>([]);
+  const [repLeadWorkspace, setRepLeadWorkspace] = useState<Record<string, StoredLeadWorkspace>>({});
   const [registerView, setRegisterView] = useState<LeadSiteType | "Total Leads">("Residential");
+
+  useEffect(() => { setMissedReviews(loadMissedContactReviews()); setCreatedRepLeads(loadCreatedRepLeads()); setRepLeadWorkspace(loadRepWorkspace()); }, []);
+
+  const markReviewComplete = (id: string) => {
+    const target = loadMissedContactReviews().find((item) => item.id === id && item.reason.trim() && item.status !== "Reviewed");
+    if (!target) return;
+    const reviewedAt = new Date().toISOString();
+    const updated = loadMissedContactReviews().map((item) => item.id === id && item.reason.trim() ? { ...item, status: "Reviewed" as const, reviewedAt, reviewedBy: "Management" } : item);
+    saveMissedContactReviews(updated);
+    setMissedReviews(updated);
+    appendLeadWorkEntry({ id: crypto.randomUUID(), leadId: target.leadId, createdAt: reviewedAt, kind: "Missed Deadline", detail: "Management reviewed the missed contact reason." });
+  };
   const [query, setQuery] = useState("");
   const [repName, setRepName] = useState("All");
   const [draftDateFrom, setDraftDateFrom] = useState("");
@@ -603,7 +619,7 @@ export default function LeadManagementPage() {
             <article className={styles.nurtureMetric}><span>Nurture Leads</span><strong>{summary.nurture}</strong><small>Future opportunity</small></article>
             <article className={styles.assignedMetric}><span>Assigned Leads</span><strong>{summary.assigned}</strong><small>Includes working and no contact</small></article>
             <article className={styles.approvedMetric}><span>Approved Leads</span><strong>{summary.approved}</strong><small>Qualified to progress</small></article>
-            <article className={styles.needsActionMetric}><span>Need Attention</span><strong>{needsActionCount}</strong><small>Overdue or missing contact time</small></article>
+            <article className={styles.needsActionMetric}><span>Need Attention</span><strong>{needsActionCount}</strong><small>Overdue or missing contact time</small><a href="#missed-contact-reviews">{missedReviews.filter((item) => item.status !== "Reviewed").length} missed times to review ↓</a></article>
           </section>
 
           <section className={styles.repQuickReport} aria-label="Rep quick report">
@@ -756,6 +772,14 @@ export default function LeadManagementPage() {
                 </tbody>
               </table>
             </div>}
+          </section>
+
+          <section id="missed-contact-reviews" className={styles.missedReviewPanel} aria-label="Missed contact reviews">
+            <header><div><span>MANAGEMENT REVIEW</span><h2>Missed Contact Times</h2><p>Missed deadlines remain recorded even after a lead moves stage. Review the rep&apos;s reason before closing an item.</p></div><strong>{missedReviews.filter((item) => item.status !== "Reviewed").length} pending</strong></header>
+            {missedReviews.length ? <div className={styles.missedReviewList}>{[...missedReviews].sort((a, b) => Date.parse(b.detectedAt) - Date.parse(a.detectedAt)).map((item) => {
+              const lead = [...previewLeads, ...createdRepLeads].find((row) => row.id === item.leadId);
+              return <article key={item.id}><div><b>{item.clientName || repLeadWorkspace[item.leadId]?.clientName || lead?.clientName || item.leadId}</b><small>{item.leadOwner || repLeadWorkspace[item.leadId]?.leadOwner || lead?.leadOwner || "Rep"} · Due {dateTimeFormatter.format(new Date(item.dueAt))}</small></div><p>{item.reason || "Rep reason still required"}</p><span>{item.status}</span><button type="button" disabled={!item.reason.trim() || item.status === "Reviewed"} onClick={() => markReviewComplete(item.id)}>{item.status === "Reviewed" ? "Reviewed" : "Mark Reviewed"}</button></article>;
+            })}</div> : <p className={styles.noMissedReviews}>No missed contact times recorded in this review workspace.</p>}
           </section>
 
           <section className={styles.scopeNote}>

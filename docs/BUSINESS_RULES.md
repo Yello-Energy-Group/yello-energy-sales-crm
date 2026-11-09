@@ -137,6 +137,10 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 
 ## Rep Lead Workspace
 
+**Review status:** Locked for the rep lead register and focused lead workspace on 10 November 2026. The integration work listed below remains open.
+
+**Approved rep lead handover (10 November 2026):** The rep register and focused lead workspace use five top-level statuses: `New Lead`, `Working On It`, `Qualified`, `Nurture` and `Rejected`. A rep sees only their allocated or self-created leads. The register shows client/contact, boxed status and source, full Australian creation date, Latest Update and View Lead; its long list scrolls independently. Saved notes, status changes, meetings and missed deadlines feed newest-first lead history. Each missed deadline generates only one event and one management review item. When a miss is the latest update, the register shows only `Missed contact time` in red with no adjacent timestamp; the timestamp remains in history and management review. Created and Latest Update use the same regular type treatment. Only an explicitly Qualified lead enters Deals. Browser storage is a review prototype; shared persistence, server-side permissions, permanent IDs and connected notifications/calendar remain deployment work.
+
 | Rule | Status |
 | --- | --- |
 | A rep sees only leads allocated to that rep plus leads the rep creates through the approved self-generated/referral flow. | Approved |

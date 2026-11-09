@@ -9,7 +9,7 @@ import { calculateContractExtraSummary } from "@/lib/extra-calculations.mjs";
 import { dealOutcomeStorageKey, type StoredDealOutcome } from "@/lib/deal-outcome";
 import { contractSystemTypes, type ContractSystemType } from "@/lib/product-system-groups.mjs";
 import { calculateRackingKitCount, calculateRailCount } from "@/lib/racking-calculations.mjs";
-import { loadRepWorkspace, updateStoredLead } from "@/lib/leads/rep-workspace-storage";
+import { loadLeadWorkEntries, loadRepWorkspace, updateStoredLead } from "@/lib/leads/rep-workspace-storage";
 import type { LeadStatus } from "@/lib/leads/lead-management";
 import "./client-profile.css";
 
@@ -36,7 +36,7 @@ type FinanceStatus = "Pending" | "Applied" | "Not Applied" | "Rejected" | "New V
 type ExtraTreatment = "Charged" | "Included";
 type SubmissionPath = "approved" | "management";
 type ProductChangeApprovalStatus = "Pending Management Review" | "Approved" | "Declined";
-type RepActivitySource = "Call" | "SMS" | "WhatsApp" | "Email" | "Face to Face" | "Calendar";
+type RepActivitySource = "Call" | "SMS" | "WhatsApp" | "Email" | "Face to Face" | "Calendar" | "Lead Management" | "System";
 type RepActivityEntry = {
   id: string;
   createdAt: string;
@@ -280,6 +280,7 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
   const [submissionPath, setSubmissionPath] = useState<SubmissionPath | null>(null);
   const [submissionMessageIndex, setSubmissionMessageIndex] = useState<number | null>(null);
   const [repActivityEntries, setRepActivityEntries] = useState<RepActivityEntry[]>([]);
+  const [returnToLeadId, setReturnToLeadId] = useState<string | null>(null);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [meetingDate, setMeetingDate] = useState(currentSydneyDateInput);
   const [meetingTime, setMeetingTime] = useState("");
@@ -296,14 +297,33 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const leadId = params.get("leadId") ?? "PL-001000";
+    if (params.get("from") === "rep-leads") setReturnToLeadId(leadId);
+    const leadWorkHistory: RepActivityEntry[] = loadLeadWorkEntries().filter((entry) => entry.leadId === leadId).map((entry) => ({
+      id: entry.id,
+      createdAt: entry.createdAt,
+      person: entry.kind === "Note" ? "Jack" : "System",
+      source: entry.kind === "Meeting" ? "Calendar" : entry.kind === "Status" ? "System" : "Lead Management",
+      detail: entry.detail,
+    }));
+    setRepActivityEntries(leadWorkHistory.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)));
     const workspace = loadRepWorkspace();
     const selectedLead = workspace[leadId];
+    let matchedProfile: ClientProfileSummary | undefined;
+    try {
+      const storedProfiles = JSON.parse(window.localStorage.getItem(clientProfileStorageKey) ?? "[]") as ClientProfileSummary[];
+      matchedProfile = storedProfiles.find((profile) => profile.leadId === leadId && !profile.clientId.startsWith("SAMPLE-"));
+    } catch { /* Invalid prototype records are ignored. */ }
     setSelectedLeadId(leadId);
     setWorkspaceMeetings(workspace);
-    if (selectedLead) {
-      setClientName(selectedLead.clientName);
-      setClientPhone(selectedLead.contact);
-      setClientEmail(selectedLead.email ?? "");
+    if (params.has("leadId") && selectedLead) {
+      setClientRecordId(matchedProfile?.clientId ?? `CID-${leadId.match(/\d+$/)?.[0] ?? leadId}`);
+      setClientName(matchedProfile?.preferredName ?? selectedLead.clientName);
+      setLegalClientName(matchedProfile?.legalName ?? "");
+      setClientPhone(matchedProfile?.phone ?? selectedLead.contact);
+      setClientEmail(matchedProfile?.email ?? selectedLead.email ?? "");
+      setClientLocation(matchedProfile?.address ?? selectedLead.location ?? "");
+      setClientSuburb(matchedProfile?.suburb ?? "");
+      setClientPostcode(matchedProfile?.postcode ?? "");
       setLeadStatus(selectedLead.leadStatus);
       setLeadBookedAt(selectedLead.bookDateTime);
     }
@@ -1048,6 +1068,7 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
           </section>
 
           {!salesSubmissionMode && <nav className="cp-client-actions" aria-label="Client actions">
+            {returnToLeadId && <Link href={`/rep-leads?leadId=${encodeURIComponent(returnToLeadId)}`}>← Back to Lead Management</Link>}
             <button type="button" className="secondary" onClick={() => { saveCurrentProfile(); setRegisterOpen(true); }}>← All Clients</button>
             <button type="button" className={bookingOpen ? "active" : ""} onClick={() => setBookingOpen((current) => !current)}>Book a Meeting <b>▦</b></button>
             {bookingOpen && <button type="button" onClick={() => setBookingOpen(false)}>Back to Client Profile →</button>}

@@ -2,11 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { calculateAverageUsageRate, calculateFullSiteUsage } from "@/lib/assessment-calculations";
 import { dealOutcomeFromStage, dealOutcomeStorageKey } from "@/lib/deal-outcome";
 import { assessmentProposalPages, getProposalTemplate, proposalTemplates } from "@/lib/proposal-templates";
+import { loadQualifiedLeads } from "@/lib/leads/rep-workspace-storage";
 import styles from "./deals.module.css";
 
 type DealStage = "New Deal" | "Project Assessment" | "Prepare Proposal" | "Proposal Sent" | "Follow Up" | "Negotiation" | "Timeframe" | "No Response" | "Sale Won" | "Sale Lost";
@@ -56,6 +57,30 @@ export default function DealsWorkspace({ initialView }: { initialView:"rep"|"man
   const [query, setQuery] = useState("");
   const [dealRows, setDealRows] = useState<Deal[]>(initialDeals);
   const [selected, setSelected] = useState<Deal>(initialDeals[0]);
+  useEffect(() => {
+    const qualifiedDeals: Deal[] = loadQualifiedLeads().map((lead) => ({
+      id: `DEAL-${lead.id.match(/\d+$/)?.[0] ?? lead.id}`,
+      client: lead.clientName,
+      rep: lead.leadOwner,
+      system: "To be selected",
+      value: 0,
+      stage: "New Deal",
+      progress: 10,
+      next: "Start project assessment",
+      due: lead.contactDueAt ? new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric" }).format(new Date(lead.contactDueAt)) : "Follow-up to arrange",
+      proposal: "Not started",
+      signal: "Qualified lead",
+      comms: 0,
+      priority: "steady",
+      email: lead.email ?? "",
+      phone: lead.contact,
+      address: lead.location || "Address pending",
+      location: lead.location || "Location pending",
+      lastConversation: lead.leadNotes || "Qualification recorded",
+      assessmentType: lead.siteType === "Commercial" ? "SME - Commercial" : "Residential",
+    }));
+    setDealRows((current) => [...current.filter((deal) => !qualifiedDeals.some((qualified) => qualified.id === deal.id)), ...qualifiedDeals]);
+  }, []);
   const [proposalReview, setProposalReview] = useState<ProposalReviewData | null>(null);
   const shown = useMemo(() => dealRows.filter((deal) => `${deal.client} ${deal.id} ${deal.rep} ${deal.system} ${deal.address} ${deal.location}`.toLowerCase().includes(query.toLowerCase())), [dealRows, query]);
   const openDeal = (deal: Deal, target: DealPage = "space") => { setSelected(deal); setPage(target); };

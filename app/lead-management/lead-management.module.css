@@ -260,3 +260,21 @@
   .allocationTotals { grid-template-columns: 1fr 1fr; }
 }
 
+.missedReviewPanel { margin:18px 0; border:1px solid #cbd9e1; border-radius:7px; background:#fff; }
+.needsActionMetric>a { color:#fff; font-size:10px; font-weight:900; text-decoration:underline; }
+.missedReviewPanel>header { display:flex; justify-content:space-between; align-items:center; gap:20px; padding:17px 20px; border-bottom:1px solid #dce5ea; }
+.missedReviewPanel>header span { color:#8d4b39; font-size:10px; font-weight:900; letter-spacing:.09em; }
+.missedReviewPanel>header h2 { margin:3px 0; color:#12364f; font-size:21px; }
+.missedReviewPanel>header p { margin:0; color:#617786; font-size:11px; }
+.missedReviewPanel>header>strong { padding:8px 11px; border-radius:5px; color:#883d2d; background:#fff0e9; white-space:nowrap; }
+.missedReviewList { max-height:290px; overflow:auto; }
+.missedReviewList article { display:grid; grid-template-columns:minmax(160px,1fr) minmax(200px,2fr) 175px 125px; align-items:center; gap:14px; padding:12px 20px; border-bottom:1px solid #e4ebef; font-size:11px; }
+.missedReviewList article>div { display:grid; gap:3px; }
+.missedReviewList article b { color:#163b54; }
+.missedReviewList article small { color:#6c8190; }
+.missedReviewList article p { margin:0; color:#445f70; }
+.missedReviewList article>span { color:#9a4a35; font-weight:900; }
+.missedReviewList article button { min-height:34px; border:0; border-radius:4px; color:#fff; background:#205f7e; font:900 10px Bahnschrift,"Segoe UI",sans-serif; cursor:pointer; }
+.missedReviewList article button:disabled { color:#70818a; background:#e2e8eb; cursor:default; }
+.noMissedReviews { margin:0; padding:18px 20px; color:#617786; font-size:11px; }
+@media (max-width:900px) { .missedReviewList article { grid-template-columns:1fr 1fr; } }

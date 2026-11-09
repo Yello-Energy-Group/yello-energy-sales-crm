@@ -1,5 +1,11 @@
 export type LeadSiteType = "Residential" | "Commercial";
 
+export function getLeadLatestUpdate(lastSavedAt: string, missedDetectedAt?: string) {
+  return missedDetectedAt && Date.parse(missedDetectedAt) >= Date.parse(lastSavedAt)
+    ? { at: missedDetectedAt, missed: true }
+    : { at: lastSavedAt, missed: false };
+}
+
 export type LeadStatus =
   | "New Lead"
   | "Attempt 1"
@@ -14,6 +20,7 @@ export type LeadStatus =
   | "Call Back 4+"
   | "Assigned"
   | "Working On It"
+  | "Qualified"
   | "No Contact"
   | "Approved"
   | "Nurture"
@@ -27,6 +34,7 @@ export type LeadSummary = {
   leadType: string;
   leadSource: string;
   clientName: string;
+  location?: string;
   companyName?: string;
   siteType: LeadSiteType;
   leadCreationDate: string;
@@ -35,10 +43,13 @@ export type LeadSummary = {
   month: string;
   year: number;
   lastActivity: string;
+  lastUpdatedAt?: string;
   nextAction: string;
   statusChangedAt?: string;
   lastContactAt?: string;
   contactDueAt?: string;
+  contactScheduleSetAt?: string;
+  callAttempt?: number;
   contact: string;
   email?: string;
   billAmount?: number;
@@ -88,8 +99,17 @@ export type LeadActionFlag = {
   reason: "Contact deadline required" | "Contact overdue" | "Contact scheduled" | "Activity completed" | "Lead resolved";
 };
 
+export function hasMissedContactDeadline(lead: LeadSummary, now: Date): boolean {
+  if (!lead.contactDueAt) return false;
+  const dueAt = new Date(lead.contactDueAt).getTime();
+  if (!Number.isFinite(dueAt) || dueAt >= now.getTime()) return false;
+  const scheduledAt = new Date(lead.contactScheduleSetAt || lead.leadCreationDate).getTime();
+  const contactedAt = lead.lastContactAt ? new Date(lead.lastContactAt).getTime() : NaN;
+  return !(Number.isFinite(contactedAt) && contactedAt >= scheduledAt && contactedAt <= dueAt);
+}
+
 export function getLeadActionFlag(lead: LeadSummary, now: Date): LeadActionFlag {
-  if (["Approved", "Rejected", "Nurture"].includes(lead.leadStatus)) {
+  if (["Approved", "Qualified", "Rejected", "Nurture"].includes(lead.leadStatus)) {
     return { needsAction: false, reason: "Lead resolved" };
   }
 

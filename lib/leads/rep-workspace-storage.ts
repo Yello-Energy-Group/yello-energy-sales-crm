@@ -2,7 +2,91 @@ import type { LeadStatus, LeadSummary } from "./lead-management";
 
 export const REP_WORKSPACE_STORAGE_KEY = "yello-rep-lead-workspace-v1";
 
-export type StoredLeadWorkspace = Pick<LeadSummary, "id" | "clientName" | "contact" | "email" | "leadStatus" | "bookDateTime">;
+export type StoredLeadWorkspace = Pick<LeadSummary, "id" | "clientName" | "contact" | "email" | "leadStatus" | "bookDateTime"> & Partial<Pick<LeadSummary, "leadOwner" | "leadNotes" | "nextAction" | "lastUpdatedAt" | "location" | "contactDueAt" | "contactScheduleSetAt" | "lastContactAt" | "callAttempt">>;
+
+export type LeadWorkEntry = { id: string; leadId: string; createdAt: string; kind: "Created" | "Note" | "Status" | "Meeting" | "Call" | "Missed Deadline"; detail: string; eventKey?: string };
+export const LEAD_WORK_ENTRIES_KEY = "yello-rep-lead-work-entries-v1";
+export const QUALIFIED_LEADS_KEY = "yello-qualified-leads-v1";
+export const CREATED_REP_LEADS_KEY = "yello-created-rep-leads-v1";
+export const MISSED_CONTACT_REVIEWS_KEY = "yello-missed-contact-reviews-v1";
+
+export type MissedContactReview = { id: string; leadId: string; dueAt: string; detectedAt: string; reason: string; status: "Reason needed" | "Pending management review" | "Reviewed"; leadOwner?: string; clientName?: string; reviewedAt?: string; reviewedBy?: string };
+
+export function uniqueMissedContactReviews(reviews: MissedContactReview[]) {
+  const seen = new Set<string>();
+  return reviews.filter((item) => { const key = `${item.leadId}:${item.dueAt}`; if (seen.has(key)) return false; seen.add(key); return true; });
+}
+
+export function uniqueLeadWorkEntries(entries: LeadWorkEntry[]) {
+  const seen = new Set<string>();
+  return entries.filter((entry) => {
+    if (entry.kind !== "Missed Deadline" || !entry.detail.startsWith("Contact due ")) return true;
+    const key = `${entry.leadId}:${entry.detail}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export function loadMissedContactReviews(): MissedContactReview[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(MISSED_CONTACT_REVIEWS_KEY) ?? "[]");
+    return Array.isArray(value) ? uniqueMissedContactReviews(value.filter((item): item is MissedContactReview => Boolean(item && typeof item === "object" && typeof item.leadId === "string" && typeof item.dueAt === "string" && typeof item.status === "string"))) : [];
+  } catch { return []; }
+}
+
+export function saveMissedContactReviews(reviews: MissedContactReview[]) {
+  if (typeof window !== "undefined") window.localStorage.setItem(MISSED_CONTACT_REVIEWS_KEY, JSON.stringify(reviews));
+}
+
+export function loadCreatedRepLeads(): LeadSummary[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(CREATED_REP_LEADS_KEY) ?? "[]");
+    return Array.isArray(value) ? value.filter((lead): lead is LeadSummary => Boolean(lead && typeof lead === "object" && typeof lead.id === "string" && typeof lead.clientName === "string" && lead.leadOwner === "Jack")) : [];
+  } catch { return []; }
+}
+
+export function appendCreatedRepLead(lead: LeadSummary) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(CREATED_REP_LEADS_KEY, JSON.stringify([...loadCreatedRepLeads(), lead]));
+}
+
+export function loadLeadWorkEntries(): LeadWorkEntry[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(LEAD_WORK_ENTRIES_KEY) ?? "[]");
+    return Array.isArray(value) ? value.filter((entry): entry is LeadWorkEntry => Boolean(entry && typeof entry === "object" && typeof entry.leadId === "string" && typeof entry.createdAt === "string")) : [];
+  } catch { return []; }
+}
+
+export function appendLeadWorkEntry(entry: LeadWorkEntry) {
+  const existing = loadLeadWorkEntries();
+  if (existing.some((item) => entry.eventKey ? item.eventKey === entry.eventKey || (item.leadId === entry.leadId && item.kind === entry.kind && item.detail === entry.detail) : item.id === entry.id)) return false;
+  window.localStorage.setItem(LEAD_WORK_ENTRIES_KEY, JSON.stringify([entry, ...existing]));
+  return true;
+}
+
+export function saveQualifiedLead(lead: LeadSummary) {
+  if (typeof window === "undefined") return;
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(QUALIFIED_LEADS_KEY) ?? "{}");
+    const records = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, LeadSummary> : {};
+    records[lead.id] = lead;
+    window.localStorage.setItem(QUALIFIED_LEADS_KEY, JSON.stringify(records));
+  } catch {
+    window.localStorage.setItem(QUALIFIED_LEADS_KEY, JSON.stringify({ [lead.id]: lead }));
+  }
+}
+
+export function loadQualifiedLeads(): LeadSummary[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(QUALIFIED_LEADS_KEY) ?? "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? Object.values(value as Record<string, LeadSummary>).filter((lead) => lead?.leadStatus === "Qualified") : [];
+  } catch { return []; }
+}
 
 export function loadRepWorkspace(): Record<string, StoredLeadWorkspace> {
   if (typeof window === "undefined") return {};
@@ -18,10 +102,19 @@ export function saveRepWorkspace(leads: LeadSummary[]) {
   const stored = Object.fromEntries(leads.map((lead) => [lead.id, {
     id: lead.id,
     clientName: lead.clientName,
+    leadOwner: lead.leadOwner,
     contact: lead.contact,
     email: lead.email,
     leadStatus: lead.leadStatus,
     bookDateTime: lead.bookDateTime,
+    leadNotes: lead.leadNotes,
+    nextAction: lead.nextAction,
+    lastUpdatedAt: lead.lastUpdatedAt,
+    location: lead.location,
+    contactDueAt: lead.contactDueAt,
+    contactScheduleSetAt: lead.contactScheduleSetAt,
+    lastContactAt: lead.lastContactAt,
+    callAttempt: lead.callAttempt,
   }] satisfies [string, StoredLeadWorkspace]));
   window.localStorage.setItem(REP_WORKSPACE_STORAGE_KEY, JSON.stringify(stored));
 }

@@ -4,6 +4,7 @@ Use this file for decisions accepted by the user. Do not turn a suggestion into 
 
 | Date | Decision | Consequence |
 | --- | --- | --- |
+| 2026-11-10 | Approve the rep Lead Management register and lead workspace for handover. | Preserve the five statuses, compact searchable register, role-scoped lead work, notes, follow-ups, missed-contact review and explicit Qualified-to-Deals handoff. The red Latest Update label reads only `Missed contact time`; its exact timestamp remains in history and management review. Production persistence, IDs and permissions remain integration work. |
 | 2026-11-07 | Client Profile opens on a searchable client register and files records under Preferred Name; Legal Name is reserved for the Sales Contract. | The register shows Preferred Name and Lead ID together, quick contacts, System Type, Status, Creation Date, Last Notes and Lead Activity before opening the detailed record. |
 | 2026-11-07 | Client Product rows come from the exact signed-sale product snapshot rather than System Type alone. | Deals must later provide the precise sold products; unrelated products cannot appear because of a broad System Type label. |
 | 2026-11-07 | Notifications, Client Journey and final Deal/Outcome bindings are deferred. | The approved Client Profile foundation documents these integration boundaries without pretending the connected boards are complete. |

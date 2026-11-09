@@ -24,6 +24,8 @@ export type CrmNavPage =
   | "gp-protection"
   | "audit-reports"
   | "approvals"
+  | "rep-notes"
+  | "rep-notifications"
   | "rep-tools"
   | "rep-database"
   | "access-control"
@@ -205,6 +207,7 @@ const repItems: NavGroup[] = [
     label: "7 · APPROVALS",
     items: [
       { id: "r-approvals", key: "approvals", href: "/approvals", icon: "✓", label: "My Approval Requests" },
+      { id: "r-rep-notes", key: "rep-notes", href: "/rep-notes", icon: "▤", label: "Rep Notes" },
     ],
   },
   {
@@ -219,7 +222,7 @@ const repItems: NavGroup[] = [
     items: [
       { id: "r-calendar", key: "rep-leads", href: "/rep-leads", icon: "▦", label: "Calendar" },
       { id: "r-comms", icon: "↗", label: "Client Communication Tools", status: "planned" },
-      { id: "r-notifications", icon: "●", label: "My Notifications", status: "planned" },
+      { id: "r-notifications", key: "rep-notifications", href: "/rep-notifications", icon: "●", label: "My Notifications" },
     ],
   },
   {
