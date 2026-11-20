@@ -26,3 +26,17 @@ python3 scripts/pilot/hosted-acceptance.py --owner-authorized \
 Each rehearsal records a fresh run UUID before writing. The owner SQL checkpoint captures both rows atomically. Status and owner operations tagged with that run advance only the changed row's tracked revision. Correction replay uses the same immutable step and returns the original conflict ID. Restoration checks both expected revisions and the saved status edit event before applying a compensating revision to each row. Audit history remains available to the owner.
 
 If the runner is interrupted or a restoration fails, use the disclosed run UUID to inspect the checkpoint and its audit history with the owner. A response lost after a write may leave a newer revision requiring review. Keep the checkpoint until the owner confirms the changes that belong to the rehearsal. The privileged `yello_lead_pilot.restore_rehearsal(run_uuid, first_expected_revision, second_expected_revision)` uses the two observed rehearsal revisions and rejects later or unrelated changes atomically. Keep the wider import on hold until all technical and hosted acceptance gates pass and the minimum mapping batch has been independently reviewed.
+
+## Local 60-prospect demo
+
+Use branch `demo/sales-crm-60-prospects`, Node 24 and pnpm 10.18.3. Copy `prospects.sqlite` and `publishable.txt` from the existing Windows demo ZIP to `~/.yello-sales-demo/` once. On native Windows this folder is under your user profile. With Ubuntu/WSL it is under your Linux home directory. Set `YELLO_DEMO_DIRECTORY` to use another private directory outside the checkout.
+
+On Windows, run **Update and Start Sales CRM.cmd**. In Ubuntu run these commands from the demo checkout:
+
+```sh
+git pull --ff-only
+pnpm install --frozen-lockfile
+pnpm demo
+```
+
+Open `http://127.0.0.1:4173/lead-management` on the same computer. The server binds to loopback. Sign in to the test project as a pilot manager to see the two editable Supabase leads and 58 local read-only prospects. The rep route remains scoped to its hosted assignments. Source data and authentication credentials stay outside Git.

@@ -1,3 +1,4 @@
+import { isLocalDemoId } from "@/lib/leads/pilot/local-demo";
 import { cookies } from "next/headers";
 import { PilotFailure, pilotConfig, pilotCookie, pilotLeads, pilotReps, pilotRole, validToken, type ManagementLead, type PilotRep, type RepLead } from "@/lib/leads/pilot/server";
 import { isPilotItem, isTerminalStatus, isUuid, pilotPath, pilotStatuses, unavailablePilotItem, type PilotRole } from "@/lib/leads/pilot/values";
@@ -55,7 +56,8 @@ function Bill({ amount }: { amount: string | null }) {
   return amount === null ? "Not recorded" : `$${amount}`;
 }
 
-function SalesDate({ date }: { date: string }) {
+function SalesDate({ date }: { date: string | null }) {
+  if (!date) return <>Not recorded</>;
   const [year, month, day] = date.split("-");
   return <time dateTime={date}>{day}/{month}/{year}</time>;
 }
@@ -63,6 +65,7 @@ function SalesDate({ date }: { date: string }) {
 function List({ leads, role, run }: { leads: RepLead[]; role: PilotRole; run?: string }) {
   return <section className={styles.panel} aria-labelledby="lead-register-heading">
     <h2 id="lead-register-heading">Lead Register</h2>
+    {leads.some(lead => lead.localDemo) && <p>{leads.length} prospects</p>}
     {leads.length === 0 ? <p>No leads available.</p> : <div className={styles.tableFrame}>
       <table>
         <thead><tr><th scope="col">Migration Reference</th><th scope="col">Lead Status</th><th scope="col">Sales Date</th><th scope="col">Bill Amount</th><th scope="col">Documents Given</th>{role === "management" && <th scope="col">Lead Owner</th>}</tr></thead>
@@ -91,7 +94,8 @@ function Detail({ lead, role, run, choices }: { lead: RepLead; role: PilotRole; 
       <div><dt>Documents Given</dt><dd>{lead.documentCount}</dd></div>
       {terminal && <div><dt>Lead Status</dt><dd>{lead.status}</dd></div>}
     </dl>
-    {!terminal && <form className={styles.edit} action="/api/lead-pilot/edit" method="post">
+    {lead.localDemo && <p>Demo prospect · Unassigned · Read-only</p>}
+    {!terminal && !lead.localDemo && <form className={styles.edit} action="/api/lead-pilot/edit" method="post">
       <Fields {...props} />
       <input type="hidden" name="field" value="status" />
       <label>Lead Status<select name="value" defaultValue={lead.status ?? ""} required={role === "rep"}>
@@ -100,7 +104,7 @@ function Detail({ lead, role, run, choices }: { lead: RepLead; role: PilotRole; 
       </select></label>
       <button type="submit">Save status</button>
     </form>}
-    {management && <>
+    {management && !lead.localDemo && <>
       <form className={styles.edit} action="/api/lead-pilot/edit" method="post">
         <Fields {...props} />
         <input type="hidden" name="field" value="owner" />
@@ -123,7 +127,8 @@ function Detail({ lead, role, run, choices }: { lead: RepLead; role: PilotRole; 
 
 export async function LeadPilotRegister({ role, query }: { role: PilotRole; query: PilotQuery }) {
   const config = pilotConfig();
-  const item = isPilotItem(query.leadId) ? query.leadId : undefined;
+  const localRegister = role === "management" && query.run === undefined;
+  const item = isPilotItem(query.leadId) || (localRegister && isLocalDemoId(query.leadId)) ? query.leadId : undefined;
   const destination = query.leadId === undefined ? undefined : item ?? unavailablePilotItem;
   const run = isUuid(query.run) ? query.run : undefined;
   const token = (await cookies()).get(pilotCookie)?.value;
@@ -147,11 +152,11 @@ export async function LeadPilotRegister({ role, query }: { role: PilotRole; quer
       } else {
         const records = query.leadId !== undefined && !item ? [] : role === "rep"
           ? await pilotLeads(config, token, "rep", item)
-          : await pilotLeads(config, token, "management", item);
+          : await pilotLeads(config, token, "management", item, localRegister);
         if (query.leadId === undefined) {
           content = <List leads={records} role={role} run={run} />;
         } else if (records[0]) {
-          const choices = role === "management" ? await pilotReps(config, token) : [];
+          const choices = role === "management" && !records[0].localDemo ? await pilotReps(config, token) : [];
           content = <Detail lead={records[0]} role={role} run={run} choices={choices} />;
         } else {
           message = "Lead unavailable.";

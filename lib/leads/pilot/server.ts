@@ -1,4 +1,5 @@
 import "server-only";
+import { isLocalDemoId, localDemoRows } from "./local-demo";
 import { leadPilotEnabled } from "./mode";
 import { isPilotItem, isRevision, isTerminalStatus, isUuid, isWriteStatus, type PilotRole, type PilotStatus, type PilotWriteStatus } from "./values";
 
@@ -102,7 +103,8 @@ export type RepLead = {
   itemId: string;
   migrationRef: string;
   sourceStatus: string;
-  salesDate: string;
+  salesDate: string | null;
+  localDemo?: boolean;
   billAmount: string | null;
   documentCount: number;
   status: PilotStatus | null;
@@ -131,12 +133,16 @@ function managementLead(row: Record<string, unknown>): ManagementLead {
 }
 
 export async function pilotLeads(config: Configuration, token: string, role: "rep", itemId?: string): Promise<RepLead[]>;
-export async function pilotLeads(config: Configuration, token: string, role: "management", itemId?: string): Promise<ManagementLead[]>;
-export async function pilotLeads(config: Configuration, token: string, role: PilotRole, itemId?: string) {
-  if (itemId !== undefined && !isPilotItem(itemId)) return [];
+export async function pilotLeads(config: Configuration, token: string, role: "management", itemId?: string, includeLocalDemo?: boolean): Promise<ManagementLead[]>;
+export async function pilotLeads(config: Configuration, token: string, role: PilotRole, itemId?: string, includeLocalDemo = false) {
+  const localEnabled = includeLocalDemo && role === "management" && !!process.env.YELLO_LOCAL_DEMO_DB;
+  if (itemId !== undefined && !isPilotItem(itemId) && !(localEnabled && isLocalDemoId(itemId))) return [];
   const result = rows(await rpc(config, token, `${role}_leads`, itemId === undefined ? {} : { p_item_id: itemId }));
   if (itemId !== undefined && (result.length > 1 || result.some((row) => row.item_id !== itemId))) throw new PilotFailure("unavailable");
-  return role === "management" ? result.map(managementLead) : result.map(repLead);
+  if (role === "rep") return result.map(repLead);
+  const hosted = result.map(managementLead);
+  if (!localEnabled) return hosted;
+  return [...hosted, ...localDemoRows(itemId)].sort((a, b) => a.migrationRef.localeCompare(b.migrationRef));
 }
 
 export async function pilotReps(config: Configuration, token: string): Promise<PilotRep[]> {

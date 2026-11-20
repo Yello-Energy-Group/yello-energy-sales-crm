@@ -7,3 +7,9 @@ out/
 *.tsbuildinfo
 public/private-reports/
 .DS_Store
+
+# Local Sales CRM demo inputs are supplied separately
+*.sqlite
+*.sqlite-*
+.yello-sales-demo/
+publishable.txt
