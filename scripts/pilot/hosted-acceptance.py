@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Owner-run acceptance against the designated test project and an HTTPS pilot app."""
 import argparse
+from contextlib import contextmanager
 import getpass
 import http.cookiejar
 import json
@@ -10,6 +11,7 @@ import subprocess
 import sys
 import uuid
 from html.parser import HTMLParser
+from playwright.sync_api import sync_playwright
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import parse_qsl, urlencode, urlsplit
@@ -69,23 +71,10 @@ class Rest:
         return json.loads(payload) if status == 200 else None
 
 
-class Form:
-    def __init__(self, attrs):
-        self.action = attrs.get('action', '')
-        self.method = attrs.get('method', 'get').lower()
-        self.controls = {}
-        self.options = {}
-        self.can_submit = False
-
-
 class Screen(HTMLParser):
     def __init__(self, html):
         super().__init__()
         self.links = []
-        self.forms = []
-        self.current = None
-        self.selection = None
-        self.groups = []
         self.text = []
         self.scripting = False
         self.feed(html.decode())
@@ -94,36 +83,12 @@ class Screen(HTMLParser):
         attrs = dict(attributes)
         if tag == 'script':
             self.scripting = True
-        if tag == 'a' and attrs.get('href'):
+        elif tag == 'a' and attrs.get('href'):
             self.links.append(attrs['href'])
-        if tag == 'form':
-            self.current = Form(attrs)
-        if tag in ('fieldset', 'optgroup'):
-            self.groups.append((tag, 'disabled' in attrs))
-        if self.current is None or 'disabled' in attrs or any(disabled for _, disabled in self.groups):
-            return
-        if tag == 'input' and attrs.get('type') == 'hidden' and attrs.get('name'):
-            self.current.controls[attrs['name']] = attrs.get('value', '')
-        elif tag == 'select' and attrs.get('name'):
-            self.selection = attrs['name']
-            self.current.options[self.selection] = set()
-        elif tag == 'option' and self.selection and 'value' in attrs:
-            self.current.options[self.selection].add(attrs['value'])
-            if 'selected' in attrs:
-                self.current.controls[self.selection] = attrs['value']
-        elif tag == 'button' and attrs.get('type', 'submit') == 'submit':
-            self.current.can_submit = not any(key in attrs for key in ('formaction', 'formmethod', 'name'))
 
     def handle_endtag(self, tag):
-        if tag in ('fieldset', 'optgroup') and self.groups and self.groups[-1][0] == tag:
-            self.groups.pop()
         if tag == 'script':
             self.scripting = False
-        if tag == 'select':
-            self.selection = None
-        if tag == 'form' and self.current is not None:
-            self.forms.append(self.current)
-            self.current = None
 
     def handle_data(self, data):
         if not self.scripting:
@@ -165,44 +130,71 @@ class App:
         cookie = response.get('Set-Cookie', '').lower()
         check(all(term in cookie for term in ('httponly', 'secure', 'samesite=strict')), 'Application did not set a secure pilot session')
 
-    def rehearsal_destination(self, href, item):
-        check(isinstance(href, str), 'Missing rehearsal link')
-        target = urlsplit(href)
-        check(not target.scheme and not target.netloc and not target.fragment and target.path == '/rep-leads'
-              and sorted(parse_qsl(target.query, keep_blank_values=True)) == sorted([('leadId', item), ('run', self.run)]),
-              'Role transition lost the rehearsal or requested lead')
-        return self.read_path(href)
-
-    def enter_from_management(self, item, credentials=None):
-        screen = self.page(item, 'management')
-        if credentials is not None:
-            forms = [form for form in screen.forms if form.controls.get('action') == 'login']
-            check(len(forms) == 1 and forms[0].method == 'post' and forms[0].action == '/api/lead-pilot/session'
-                  and forms[0].controls == {'role': 'management', 'item': item, 'run': self.run, 'action': 'login'},
-                  'Role-switch sign-in form lost its rehearsal')
-            response = self.post(forms[0].action, {**forms[0].controls, **credentials})
-            return self.rehearsal_destination(response.get('Location'), item)
-        links = [href for href in screen.links if urlsplit(href).path == '/rep-leads' and 'leadId=' in href]
-        check(len(links) == 1, 'Wrong-role detail did not offer exactly one continuation')
-        return self.rehearsal_destination(links[0], item)
-
-    def edit_status(self, item, expected, value, screen=None):
-        if screen is None:
-            screen = self.page(item)
-        forms = [form for form in screen.forms if form.controls.get('field') == 'status']
-        check(len(forms) == 1, 'Application status form was unavailable')
-        form = forms[0]
-        check(form.method == 'post' and form.action == '/api/lead-pilot/edit' and form.can_submit,
-              'Application status form did not offer the expected same-origin submission')
-        expected_controls = {'role': self.role, 'item': item, 'run': self.run, 'revision': expected, 'field': 'status'}
-        check({k: v for k, v in form.controls.items() if k != 'value'} == expected_controls
-              and value in form.options.get('value', set()), 'Application form or status choice did not match the rehearsal')
-        response = self.post(form.action, {**form.controls, 'value': value})
-        check('notice=saved' in response.get('Location', ''), 'Application status edit did not save')
-        return response.get('X-Yello-Pilot-Revision')
-
     def sign_out(self):
         self.post('/api/lead-pilot/session', {'action': 'logout', 'role': self.role})
+
+
+@contextmanager
+def rehearsal_page(origin):
+    with sync_playwright() as driver:
+        browser = driver.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN') or None)
+        try:
+            context = browser.new_context(service_workers='block')
+            context.route('**/*', lambda route: route.continue_() if route.request.url.startswith(origin + '/') else route.abort())
+            page = context.new_page()
+            page.set_default_timeout(10000)
+            yield page
+        finally:
+            browser.close()
+
+
+def form_submission(page, label, action):
+    button = page.get_by_role('button', name=label, exact=True)
+    check(button.count() == 1 and button.is_visible() and button.is_enabled(), 'Application submit button unavailable')
+    form = page.locator('form').filter(has=button)
+    check(form.count() == 1 and form.get_attribute('action') == action and form.get_attribute('method').lower() == 'post'
+          and all(button.get_attribute(name) is None for name in ('formaction', 'formmethod', 'name')),
+          'Unexpected application submission destination')
+    return form, button
+
+
+def submit_login(page, credentials):
+    form, button = form_submission(page, 'Sign in', '/api/lead-pilot/session')
+    for label, name in [('Email', 'email'), ('Password', 'password')]:
+        field = form.get_by_label(label, exact=True)
+        check(field.count() == 1 and field.is_editable(), 'Application credential input unavailable')
+        field.fill(credentials[name])
+    button.click()
+
+
+def detail_from_management(page, app, item, credentials=None):
+    page.goto(app.origin + app.path(item, 'management'))
+    if credentials is None:
+        page.get_by_role('link', name='Open requested lead', exact=True).click()
+    else:
+        submit_login(page, credentials)
+    page.get_by_role('heading', name='MCRM 0001', exact=True).wait_for()
+    target = urlsplit(page.url)
+    check(target.path == '/rep-leads' and sorted(parse_qsl(target.query)) == sorted([('leadId', item), ('run', app.run)]),
+          'Role transition lost the requested lead or rehearsal')
+
+
+def save_rendered_status(page, app, item, revision, value):
+    action = '/api/lead-pilot/edit'
+    form, button = form_submission(page, 'Save status', action)
+    select = form.locator('select[name="value"]')
+    check(select.count() == 1 and select.is_enabled() and value in select.locator('option:enabled').evaluate_all(
+        '(options) => options.map(option => option.value)'), 'Application status choice unavailable')
+    select.select_option(value)
+    # FormData preserves duplicate names and applies the browser's successful-control rules.
+    fields = form.evaluate('(form) => Array.from(new FormData(form).entries())')
+    expected = {'role': 'rep', 'item': item, 'run': app.run, 'revision': revision, 'field': 'status', 'value': value}
+    check(len(fields) == len(expected) and dict(fields) == expected, 'Application form does not match the rehearsal')
+    with page.expect_response(lambda r: r.url == app.origin + action and r.request.method == 'POST') as posted:
+        button.click()
+    response = posted.value
+    check(response.status == 303 and 'notice=saved' in response.headers.get('location', ''), 'Application status edit did not save')
+    return response.headers.get('x-yello-pilot-revision')
 
 
 def db(sql, **parameters):
@@ -348,6 +340,7 @@ def main(args):
 
         rep_a, rep_b = str(args.rep_a), str(args.rep_b)
         assign(SECOND, rep_b)
+        verify_owners(original[FIRST]['owner_id'], rep_b)
         assign(FIRST, rep_a)
         verify_owners(rep_a, rep_b)
         check([row['item_id'] for row in rest.rpc(rep, 'rep_leads', {'p_item_id': FIRST})] == [FIRST]
@@ -370,13 +363,14 @@ def main(args):
         check(apps['rep'].page(SECOND).contains('Lead unavailable.'), 'Other rep application detail was visible')
         # Exercise both role transitions before restoring the shared checkpoint.
         rep_app = apps['rep']
-        rep_app.sign_out()
-        first_form = rep_app.enter_from_management(FIRST, credentials['rep'])
-        revisions[FIRST] = safe_revision(rep_app.edit_status(FIRST, revisions[FIRST], initial_status, first_form), revisions[FIRST])
-        second_form = rep_app.enter_from_management(FIRST)
-        revisions[FIRST] = safe_revision(rep_app.edit_status(FIRST, revisions[FIRST], rep_status, second_form), revisions[FIRST])
-        status_forms = [form for form in apps['rep'].page(FIRST).forms if form.controls.get('field') == 'status']
-        check(len(status_forms) == 1 and status_forms[0].controls.get('value') == rep_status, 'Independent application reload did not show the edit')
+        with rehearsal_page(args.app_origin) as page:
+            for status, login_fields in [(initial_status, credentials['rep']), (rep_status, None)]:
+                detail_from_management(page, rep_app, FIRST, login_fields)
+                revisions[FIRST] = safe_revision(save_rendered_status(page, rep_app, FIRST, revisions[FIRST], status), revisions[FIRST])
+                page.reload()
+                check(page.get_by_label('Lead Status').input_value() == status,
+                      'Independent application reload did not show the edit')
+            page.get_by_role('button', name='Sign out', exact=True).click()
         correction = uuid.uuid4()
         check(db(conflict_count, run=run) == 0, 'Correction started with a prior conflict')
         corrected = mapping(run, correction, revisions[FIRST], corrected_status)

@@ -23,27 +23,40 @@ manager = App(origin, 'management', run)
 rep = App(origin, 'rep', run)
 
 
-def check_disabled_form():
+def check_unusable_forms():
     controls = ''.join(f'<input type="hidden" name="{name}" value="{val}">' for name, val in
                        {'field': 'status', 'run': run, 'role': 'rep', 'item': first, 'revision': '4'}.items())
-    choice = '<option value="Nurture">Nurture</option>'
-    button = '<button type="submit">Save status</button>'
-    for widgets in (f'<fieldset disabled><select name="value">{choice}</select>{button}</fieldset>',
-                    f'<select name="value"><optgroup disabled>{choice}</optgroup></select>{button}'):
-        html = f'<form action="/api/lead-pilot/edit" method="post">{controls}{widgets}</form>'
-        screen = acceptance.Screen(html.encode())
-        app = App(origin, 'rep', run)
-        def unexpected_post(*args):
-            raise AssertionError('Disabled status control reached submission')
-        app.post = unexpected_post
-        try:
-            app.edit_status(first, '4', 'Nurture', screen)
-        except acceptance.GateError:
-            continue
-        raise AssertionError('Disabled status form was accepted')
+    fields = '<label>Lead Status<select name="value"><option value="Nurture">Nurture</option></select></label>'
+    save = '<button type="submit">Save status</button>'
+    credentials = {'email': 'rep@example.invalid', 'password': 'mock-password-canary'}
+    login_form = '<label>Email<input name="email"></label><label>Password<input name="password" type="password"></label>'
+    login_button = '<button type="submit">Sign in</button>'
+    with acceptance.rehearsal_page(origin) as page:
+        requests = []
+        page.goto(origin + '/rep-leads')
+        page.on('request', lambda request: requests.append(request.method))
+        cases = [
+            ('edit', controls + '<fieldset disabled>' + fields + save + '</fieldset>'),
+            ('edit', controls + fields.replace('<option', '<optgroup disabled><option').replace('</option>', '</option></optgroup>') + save),
+            ('edit', controls + '<input type="hidden" name="revision" value="4">' + fields + save),
+            ('session', login_form.replace('<input', '<input disabled') + login_button),
+            ('session', login_form + login_button.replace('<button', '<button disabled')),
+        ]
+        for action, widgets in cases:
+            page.set_content(f'<form action="/api/lead-pilot/{action}" method="post">{widgets}</form>')
+            try:
+                if action == 'session':
+                    acceptance.submit_login(page, credentials)
+                else:
+                    acceptance.save_rendered_status(page, rep, first, '4', 'Nurture')
+            except acceptance.GateError:
+                pass
+            else:
+                raise AssertionError('Unusable form passed')
+        assert 'POST' not in requests
 
 
-check_disabled_form()
+check_unusable_forms()
 
 
 def login(app, email, password='mock-password-canary'):
@@ -84,9 +97,7 @@ assert edit(manager, first, '2', 'cost', '', use_run=False).get('X-Yello-Pilot-R
 assert edit(manager, first, '3', 'owner', rep_a).get('X-Yello-Pilot-Revision') == '4'
 assert edit(manager, second, '1', 'owner', rep_b).get('X-Yello-Pilot-Revision') == '2'
 assert login(rep, 'revoked@example.invalid').get('Set-Cookie') is None
-cross_role_form = rep.enter_from_management(first, {'email': 'rep@example.invalid', 'password': 'mock-password-canary'})
-assert cross_role_form.contains('MCRM 0001')
-assert rep.enter_from_management(first).contains('MCRM 0001')
+assert login(rep, 'rep@example.invalid').get('Set-Cookie')
 assert rep.page().contains('MCRM 0001') and not rep.page().contains('MCRM 0002')
 assert not any(x.startswith('/client-profile') for x in rep.page().links)
 assert rep.page(second).contains('Lead unavailable.')
@@ -96,10 +107,16 @@ assert 'notice=forbidden' in edit(rep, first, '4', 'cost', '9').get('Location', 
 assert 'notice=forbidden' in edit(rep, first, '4', 'owner', rep_b).get('Location', '')
 assert 'notice=forbidden' in edit(rep, second, '2', 'status', 'Nurture').get('Location', '')
 assert 'notice=invalid' in edit(rep, first, '4', 'status', 'Qualified').get('Location', '')
-assert rep.edit_status(first, '4', 'Working On It', cross_role_form) == '5'
-assert rep.edit_status(first, '5', 'Nurture', rep.enter_from_management(first)) == '6'
+with acceptance.rehearsal_page(origin) as page:
+    for rev, target, expected, creds in [
+        ('4', 'Working On It', '5', {'email': 'rep@example.invalid', 'password': 'mock-password-canary'}),
+        ('5', 'Nurture', '6', None),
+    ]:
+        acceptance.detail_from_management(page, rep, first, creds)
+        assert acceptance.save_rendered_status(page, rep, first, rev, target) == expected
+        page.reload()
+        assert page.get_by_label('Lead Status').input_value() == target
 assert 'notice=stale' in edit(rep, first, '4', 'status', 'Working On It').get('Location', '')
-assert [form.controls['value'] for form in rep.page(first).forms if form.controls.get('field') == 'status'] == ['Nurture']
 assert manager.page(first).contains('Nurture')
 assert edit(manager, first, '6', 'owner', '').get('X-Yello-Pilot-Revision') == '7'
 assert rep.page().contains('No leads available.')

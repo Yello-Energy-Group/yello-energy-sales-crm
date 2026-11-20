@@ -131,7 +131,9 @@ export async function LeadPilotRegister({ role, query }: { role: PilotRole; quer
   let message: string | undefined = messageFor(query.notice);
   let content;
   let signedIn = false;
-  if (!config) {
+  if (query.run !== undefined && !run) {
+    message = "Invalid rehearsal link.";
+  } else if (!config) {
     message = notices.unavailable;
   } else if (!validToken(token)) {
     content = <SignIn role={role} item={destination} run={run} />;

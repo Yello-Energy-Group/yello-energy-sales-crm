@@ -171,6 +171,15 @@ async function hosted(browser) {
   await submit(page, "Sign out");
   await page.getByRole("heading", { name: "Sign in" }).waitFor();
   assert.equal((await context.cookies()).some((cookie) => cookie.name === "yello_lead_pilot"), false);
+  async function checkInvalidRun() {
+    for (const query of ["run=truncated", `run=${run}&run=${run}`]) {
+      await navigate(page, `/lead-management?leadId=${first}&${query}`, true);
+      await page.getByText("Invalid rehearsal link.", { exact: true }).waitFor();
+      assert.equal(await page.locator("main form").count(), 0);
+      assert.equal(await page.getByRole("link", { name: "Open requested lead" }).count(), 0);
+    }
+  }
+  await checkInvalidRun();
   for (const item of [first, second]) {
     await navigate(page, `/lead-management?leadId=${item}&run=${run}`, true);
     await signIn(page, "rep@example.invalid");
@@ -180,6 +189,10 @@ async function hosted(browser) {
     if (item === first) await page.getByRole("heading", { name: "MCRM 0001" }).waitFor();
     else await page.getByText("Lead unavailable.", { exact: true }).waitFor();
     assert.equal(await page.getByRole("heading", { name: "Lead Register" }).count(), 0);
+    if (item === first) {
+      await checkInvalidRun();
+      await navigate(page, `/rep-leads?leadId=${first}&run=${run}`, true);
+    }
     await submit(page, "Sign out");
   }
   await navigate(page, `/rep-leads?leadId=${first}&run=${run}`, true);
