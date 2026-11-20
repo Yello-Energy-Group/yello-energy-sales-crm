@@ -38,6 +38,7 @@ SELECT pg_temp.expect_failure('SELECT * FROM yello_lead_pilot.leads', '42501', '
 SET LOCAL ROLE service_role;
 SELECT pg_temp.expect_failure('SELECT public.yello_pilot_role()', '42501', 'non-user RPC');
 SELECT pg_temp.expect_failure('SELECT * FROM yello_pilot_mcrm_0001_0002.document_refs', '42501', 'service role private source');
+SELECT pg_temp.expect_failure('SELECT * FROM yello_lead_pilot_target.project_marker', '42501', 'service role private target marker');
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.expect_failure('SELECT public.yello_pilot_role()', '42501', 'missing claims');
 SELECT pg_temp.actor('10000000-0000-0000-0000-000000000005');
@@ -52,6 +53,7 @@ SELECT pg_temp.check_result((SELECT array_agg(migration_ref ORDER BY migration_r
 SELECT pg_temp.check_result((SELECT count(*) = 2 AND bool_and((SELECT count(*) FROM jsonb_object_keys(to_jsonb(r))) = 2)
   FROM public.yello_pilot_rep_choices() r), 'designated roster only');
 SELECT pg_temp.expect_failure('SELECT * FROM yello_pilot_mcrm_0001_0002.document_refs', '42501', 'private source');
+SELECT pg_temp.expect_failure('UPDATE yello_lead_pilot_target.project_marker SET project_ref = NULL', '42501', 'direct target marker write');
 SELECT pg_temp.expect_failure('UPDATE yello_lead_pilot.leads SET owner_id = NULL', '42501', 'direct database write');
 SELECT pg_temp.expect_failure('SELECT * FROM yello_lead_pilot.members', '42501', 'private members');
 SELECT pg_temp.expect_failure('SELECT * FROM yello_lead_pilot.costs', '42501', 'private cost');

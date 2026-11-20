@@ -3,10 +3,40 @@ SET LOCAL ROLE postgres;
 SET LOCAL search_path = pg_catalog, pg_temp;
 
 DO $$
+DECLARE owner_oid oid := 'postgres'::regrole;
+DECLARE marker_oid oid;
 BEGIN
-  IF current_database() <> 'postgres' OR
-     current_setting('yello.pilot_project_ref', true) IS DISTINCT FROM 'bbkgwqoigmznxirztkii' THEN
-    RAISE EXCEPTION 'Pilot project was not explicitly selected';
+  IF current_database() <> 'postgres' THEN RAISE EXCEPTION 'Pilot database project does not match the marker'; END IF;
+  SELECT c.oid INTO marker_oid
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'yello_lead_pilot_target' AND c.relname = 'project_marker' AND c.relkind = 'r';
+  IF marker_oid IS NULL THEN RAISE EXCEPTION 'Pilot database project marker is missing or untrusted'; END IF;
+
+  LOCK TABLE ONLY yello_lead_pilot_target.project_marker IN SHARE MODE;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.oid = marker_oid AND n.nspname = 'yello_lead_pilot_target' AND c.relname = 'project_marker'
+      AND c.relowner = owner_oid AND n.nspowner = owner_oid AND c.relkind = 'r' AND c.relpersistence = 'p'
+      AND NOT c.relrowsecurity AND NOT c.relforcerowsecurity
+      AND NOT EXISTS (SELECT 1 FROM pg_inherits i WHERE marker_oid IN (i.inhrelid, i.inhparent))
+      AND NOT EXISTS (
+        SELECT 1 FROM aclexplode(n.nspacl) a WHERE a.grantee <> owner_oid AND a.privilege_type = 'CREATE'
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM aclexplode(c.relacl) a WHERE a.grantee <> owner_oid
+          AND a.privilege_type IN ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'TRIGGER')
+      )
+      AND EXISTS (
+        SELECT 1 FROM pg_attribute p WHERE p.attrelid = c.oid AND p.attname = 'project_ref'
+          AND p.atttypid = 'pg_catalog.text'::regtype AND p.attnotnull AND NOT p.attisdropped AND p.attgenerated = ''
+          AND NOT EXISTS (
+            SELECT 1 FROM aclexplode(p.attacl) a WHERE a.grantee <> owner_oid AND a.privilege_type IN ('INSERT', 'UPDATE')
+          )
+      )
+  ) THEN RAISE EXCEPTION 'Pilot database project marker is missing or untrusted'; END IF;
+  IF (SELECT count(*) = 1 AND bool_and(m.project_ref COLLATE pg_catalog."C" = 'bbkgwqoigmznxirztkii')
+      FROM ONLY yello_lead_pilot_target.project_marker m) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Pilot database project does not match the marker';
   END IF;
 END;
 $$;
