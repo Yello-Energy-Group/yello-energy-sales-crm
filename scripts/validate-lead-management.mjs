@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const page = readFileSync(new URL("../app/lead-management/page.tsx", import.meta.url), "utf8");
+const page = readFileSync(new URL("../app/lead-management/prototype.tsx", import.meta.url), "utf8");
+const fixtures = readFileSync(new URL("../lib/leads/preview-leads.ts", import.meta.url), "utf8");
 const css = readFileSync(new URL("../app/lead-management/lead-management.module.css", import.meta.url), "utf8");
 const policy = readFileSync(new URL("../lib/leads/lead-management.ts", import.meta.url), "utf8");
 
@@ -66,8 +67,8 @@ assert.ok(page.includes("Rep Quick Report"), "The rep quick report must remain v
 assert.ok(page.includes("teamAllocationSummary"), "The persistent rep report must include all reps for the applied period");
 assert.ok(page.includes("repQuickBoard"), "The rep report must keep the approved team allocation layout");
 assert.ok(page.includes("teamRepSlots"), "The rep report must keep the approved rep positions and open user slots");
-assert.equal((page.match(/clientName: "Demo (?:Residential|Commercial) \d{2}"/g) ?? []).length, 10, "The preview must include ten clearly generic demonstration leads");
-assert.ok(page.includes('clientName: "Demo Residential 07"'), "The default Residential register must contain more than ten rows so internal scrolling can be checked");
+assert.equal((fixtures.match(/clientName: "Demo (?:Residential|Commercial) \d{2}"/g) ?? []).length, 10, "The preview must include ten clearly generic demonstration leads");
+assert.ok(fixtures.includes('clientName: "Demo Residential 07"'), "The default Residential register must contain more than ten rows so internal scrolling can be checked");
 assert.ok(!page.includes("See the Whole Picture."), "The redundant top title must stay removed");
 assert.ok(!page.includes("globalSearch"), "Lead search belongs in the register controls, not the removed top bar");
 assert.ok(css.includes("max-height: 620px") && css.includes("scrollbar-gutter: stable"), "The register must show a ten-row working area before internal scrolling");

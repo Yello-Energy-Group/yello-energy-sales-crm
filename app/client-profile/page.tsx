@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { leadPilotEnabled } from "@/lib/leads/pilot/mode";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { ChangeEvent, ReactNode, useEffect, useMemo, useState } from "react";
 import { calculateBatteryUnitCount } from "@/lib/battery-calculations.mjs";
@@ -978,7 +979,7 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
               <article><b>NEXT MOVE</b><strong>{submissionPath === "approved" ? "Stay Connected" : "Follow Up"}</strong><small>{submissionPath === "approved" ? "Keep the client informed while management continues the handover." : "Keep chasing the outstanding items while management reviews the submission."}</small></article>
             </div>
             <blockquote className="cp-vick-note"><b>A NOTE FROM VICK</b><span>{submissionPath === "approved" ? "Projects will love you for this clean submission. This is how we look after the client and each other—great work." : "Good call raising what is missing instead of letting it slip. Keep chasing the open items and finish the handover strong."}</span></blockquote>
-            <Link className="cp-success-action" href="/lead-management">Return to My Leads</Link>
+            {!leadPilotEnabled && <Link className="cp-success-action" href="/lead-management">Return to My Leads</Link>}
             <small>Your accuracy protects the client and helps the whole team deliver.</small>
           </section>;
         }
@@ -1023,7 +1024,7 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
       <section className="cp-workspace">
         <header className="cp-topbar"><div><span>CLIENT PROFILE</span><strong>Find the client, then open the complete record.</strong></div></header>
         <div className="cp-content cp-register-content">
-          <section className="cp-register-hero"><div><span>CLIENT REGISTER</span><h1>Every Client. One Clear Record.</h1><p>Client Profiles are created only from a successfully generated Lead. Profiles are filed under Preferred Name; Legal Name remains protected for the Sales Contract.</p></div><div className="cp-register-hero-actions"><Link className="lead-create" href="/lead-creation?mode=rep">+ Create New Lead</Link><Link className="calendar" href="/rep-leads?view=calendar">▦ Calendar View</Link></div></section>
+          <section className="cp-register-hero"><div><span>CLIENT REGISTER</span><h1>Every Client. One Clear Record.</h1><p>Client Profiles are created only from a successfully generated Lead. Profiles are filed under Preferred Name; Legal Name remains protected for the Sales Contract.</p></div>{!leadPilotEnabled && <div className="cp-register-hero-actions"><Link className="lead-create" href="/lead-creation?mode=rep">+ Create New Lead</Link><Link className="calendar" href="/rep-leads?view=calendar">▦ Calendar View</Link></div>}</section>
           <section className="cp-register-panel">
             <header><div><span>MY CLIENTS</span><h2>Open the client before taking the next action.</h2></div><b>{filteredRegisterProfiles.length} PROFILE{filteredRegisterProfiles.length === 1 ? "" : "S"}</b></header>
             <nav className="cp-register-years" aria-label="Won clients by year"><span className="cp-register-filter-title">YEAR</span>{["All", "2026", "2027", "2028", "2029", "2030"].map((year) => <button key={year} type="button" aria-current={registerYear === year ? "page" : undefined} className={registerYear === year ? "active" : ""} onClick={() => { setRegisterYear(year); setRegisterPage(1); }}>{year === "All" ? "All Years" : year}</button>)}</nav>
@@ -1068,7 +1069,7 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
           </section>
 
           {!salesSubmissionMode && <nav className="cp-client-actions" aria-label="Client actions">
-            {returnToLeadId && <Link href={`/rep-leads?leadId=${encodeURIComponent(returnToLeadId)}`}>← Back to Lead Management</Link>}
+            {!leadPilotEnabled && returnToLeadId && <Link href={`/rep-leads?leadId=${encodeURIComponent(returnToLeadId)}`}>← Back to Lead Management</Link>}
             <button type="button" className="secondary" onClick={() => { saveCurrentProfile(); setRegisterOpen(true); }}>← All Clients</button>
             <button type="button" className={bookingOpen ? "active" : ""} onClick={() => setBookingOpen((current) => !current)}>Book a Meeting <b>▦</b></button>
             {bookingOpen && <button type="button" onClick={() => setBookingOpen(false)}>Back to Client Profile →</button>}

@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 
 const nav = await readFile(new URL("../components/crm-sidebar-nav.tsx", import.meta.url), "utf8");
 const pages = [
-  "../app/lead-management/page.tsx",
-  "../app/rep-leads/page.tsx",
+  "../app/lead-management/prototype.tsx",
+  "../app/rep-leads/prototype.tsx",
   "../app/lead-creation/page.tsx",
   "../app/client-profile/page.tsx",
   "../app/client-activity/page.tsx",

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { leadPilotEnabled } from "@/lib/leads/pilot/mode";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import type { LeadSummary } from "@/lib/leads/lead-management";
@@ -108,7 +109,7 @@ function SelectField({
   );
 }
 
-export default function LeadCreationPage() {
+function PrototypeLeadCreation() {
   const [form, setForm] = useState<FormState>(initialForm);
   const [submitted, setSubmitted] = useState(false);
   const [attempted, setAttempted] = useState(false);
@@ -385,4 +386,13 @@ export default function LeadCreationPage() {
       </section>
     </main>
   );
+}
+
+export default function LeadCreationPage() {
+  if (!leadPilotEnabled) return <PrototypeLeadCreation />;
+  return <main className={styles.content}>
+    <h1>Lead Creation</h1>
+    <p>Lead creation is unavailable during the Sales CRM pilot.</p>
+    <p><a href="/lead-management">Lead Management</a> · <a href="/rep-leads">My Lead Management</a></p>
+  </main>;
 }

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { LeadRegisterLink } from "@/components/lead-pilot/register-link";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { useMemo, useState } from "react";
 import {
@@ -161,9 +162,9 @@ export default function ClientActivityPage() {
   return (
     <main className={styles.page}>
       <aside className={styles.sidebar}>
-        <Link href="/lead-management" className={styles.logo} aria-label="Yello Energy management home">
+        <LeadRegisterLink href="/lead-management" className={styles.logo} aria-label="Yello Energy management home">
           <Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority />
-        </Link>
+        </LeadRegisterLink>
         <CrmSidebarNav active="activity" activeClass={styles.active} view="management" />
         <section className={styles.accessBoundary}>
           <b>MANAGEMENT VIEW</b>

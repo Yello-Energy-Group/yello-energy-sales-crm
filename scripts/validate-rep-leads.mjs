@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { getLeadLatestUpdate, hasMissedContactDeadline } from "../lib/leads/lead-management.ts";
 import { appendLeadWorkEntry, LEAD_WORK_ENTRIES_KEY, loadLeadWorkEntries, uniqueLeadWorkEntries, uniqueMissedContactReviews } from "../lib/leads/rep-workspace-storage.ts";
 
-const page = readFileSync(new URL("../app/rep-leads/page.tsx", import.meta.url), "utf8");
+const page = readFileSync(new URL("../app/rep-leads/prototype.tsx", import.meta.url), "utf8");
 const policy = readFileSync(new URL("../lib/leads/lead-management.ts", import.meta.url), "utf8");
 const storage = readFileSync(new URL("../lib/leads/rep-workspace-storage.ts", import.meta.url), "utf8");
 const deals = readFileSync(new URL("../app/deals/deals-workspace.tsx", import.meta.url), "utf8");

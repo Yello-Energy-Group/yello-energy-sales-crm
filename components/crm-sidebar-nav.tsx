@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { leadPilotEnabled } from "@/lib/leads/pilot/mode";
+import { LeadRegisterLink } from "@/components/lead-pilot/register-link";
 
 export type CrmNavPage =
   | "management"
@@ -253,6 +255,10 @@ const repItems: NavGroup[] = [
   },
 ];
 
+function NavLink(props: React.ComponentProps<typeof LeadRegisterLink>) {
+  return props.href === "/lead-management" || props.href === "/rep-leads" ? <LeadRegisterLink {...props} /> : <Link {...props} />;
+}
+
 export function CrmSidebarNav({ active, activeClass = "active", view }: CrmSidebarNavProps) {
   const items = view === "management" ? managementItems : repItems;
   const calculatorActive = active === "stc-calculator" || active === "prc-calculator" || active === "finance-calculator";
@@ -267,10 +273,10 @@ export function CrmSidebarNav({ active, activeClass = "active", view }: CrmSideb
         <details className="crm-nav-section" open={group.items.some((item) => item.key ? Boolean(classFor(item.key)) : false)} key={`${view}-${group.label}`}>
           <summary className="crm-nav-group"><span>{group.label}</span><b aria-hidden="true">⌄</b></summary>
           <div className="crm-nav-links">
-            {group.items.map((item) => item.href && item.key ? (
-              <Link href={item.href} className={`crm-nav-subitem ${classFor(item.key) ?? ""}`} key={`${view}-${item.id}`}>
+            {group.items.filter((item) => !leadPilotEnabled || (!item.href?.startsWith("/lead-creation") && !["m-calendar", "r-calendar", "m-rep-leads"].includes(item.id))).map((item) => item.href && item.key ? (
+              <NavLink href={item.href} className={`crm-nav-subitem ${classFor(item.key) ?? ""}`} key={`${view}-${item.id}`}>
                 <span>{item.icon}</span><em>{item.label}</em>
-              </Link>
+              </NavLink>
             ) : (
               <span className={`crm-nav-static crm-nav-${item.status ?? "planned"}`} key={`${view}-${item.id}`}>
                 <i>{item.icon}</i><em>{item.label}</em><b>{item.status === "inside" ? "IN PAGE" : "PLANNED"}</b>

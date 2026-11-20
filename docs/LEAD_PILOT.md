@@ -1,0 +1,28 @@
+# Sales CRM lead pilot
+
+The two existing lead routes can connect to `yello-crm-test` for this pilot. `/lead-management` serves management and `/rep-leads` serves reps. The integration uses the two staged MCRM records. The register shows their migration references and document counts. Credentials and the private document manifest belong outside the repository.
+
+## Local verification
+
+Use a disposable PostgreSQL cluster with `psql` available and permission to create the synthetic roles. `scripts/pilot/local-postgres.sh` builds the source fixture, verifies the migration guards and compares the full synthetic reference sets. The SQL acceptance runs under PostgreSQL's actual `anon`, `authenticated` and `service_role` roles. It rolls back the fixture identities and rehearsal changes.
+
+Run `scripts/pilot/local-app.sh hosted http` for production HTTP handler checks with mocked Supabase Auth and PostgREST. Run `scripts/pilot/local-app.sh hosted` and `scripts/pilot/local-app.sh prototype` for Chromium and Playwright checks in each mode. Set `CHROMIUM_BIN` when using a headless shell at a different path. The test runner resolves Playwright from `CODEX_PRIMARY_RUNTIME_NODE_MODULES`.
+
+## Owner-controlled hosted acceptance
+
+Complete the private source reconciliation and owner authorization before running any hosted migration or writing any test assignment. The assigned actors must be two designated rep test identities and one management test identity. The second rep needs no sign-in. The runner defers writes if either original owner falls outside the designated test identities. Source mapping and the wider import require separate approval and review.
+
+1. Connect `psql` to the verified direct host `db.bbkgwqoigmznxirztkii.supabase.co` with database `postgres` and `PGSSLMODE=verify-full`. Use the owner's existing secure PostgreSQL credentials. Run `python3 scripts/pilot/verify-document-manifest.py <private-manifest.tsv>` against the owner's supplied reference manifest. The verifier compares all four metadata columns in both directions and reports only the reconciliation result.
+2. After owner authorization, apply `supabase/migrations/202611190001_lead_pilot.sql` with `PGOPTIONS='-c yello.pilot_project_ref=bbkgwqoigmznxirztkii'`. The transaction requires the expected staging schema and the two seeded rows. An owner manages role membership in `yello_lead_pilot.members` by confirmed existing Auth UUID with an active role and a non-sensitive display label. Assignment choices require `designated_rep = true`.
+3. Build the pilot application with `NEXT_PUBLIC_YELLO_LEAD_PILOT=1`. Set `YELLO_PILOT_SUPABASE_URL=https://bbkgwqoigmznxirztkii.supabase.co`, `YELLO_PILOT_PUBLISHABLE_KEY` to the project's `sb_publishable_` key, and `YELLO_PILOT_APP_ORIGIN` to the exact HTTPS origin of the owner-approved test application. An unset mode flag builds the prototype. Sign-in uses existing identities, and sessions end when the access token expires.
+4. From a terminal, execute the owner-run acceptance check with the confirmed UUIDs and the private manifest. The runner prompts for the manager and first rep credentials without echo. It uses separate Auth sessions for direct PostgREST checks and for the app. It follows the app's rendered status form and reloads the detail independently after saving. The runner checks assignment and reassignment with the same rep session, verifies the conflict and identical replay, and then restores both rows and rechecks the exact source manifest.
+
+```sh
+python3 scripts/pilot/hosted-acceptance.py --owner-authorized \
+  --app-origin "$YELLO_PILOT_APP_ORIGIN" --manifest "$PRIVATE_PILOT_MANIFEST" \
+  --manager "$PILOT_MANAGER_UUID" --rep-a "$PILOT_REP_A_UUID" --rep-b "$PILOT_REP_B_UUID"
+```
+
+Each rehearsal records a fresh run UUID before writing. The owner SQL checkpoint captures both rows atomically. Status and owner operations tagged with that run advance only the changed row's tracked revision. Correction replay uses the same immutable step and returns the original conflict ID. Restoration checks both expected revisions and the saved status edit event before applying a compensating revision to each row. Audit history remains available to the owner.
+
+If the runner is interrupted or a restoration fails, use the disclosed run UUID to inspect the checkpoint and its audit history with the owner. A response lost after a write may leave a newer revision requiring review. Keep the checkpoint until the owner confirms the changes that belong to the rehearsal. The privileged `yello_lead_pilot.restore_rehearsal(run_uuid, first_expected_revision, second_expected_revision)` uses the two observed rehearsal revisions and rejects later or unrelated changes atomically. Keep the wider import on hold until all technical and hosted acceptance gates pass and the minimum mapping batch has been independently reviewed.

@@ -1,0 +1,25 @@
+.workspace { max-width: 1120px; min-height: 100vh; margin: 0 auto; padding: 36px clamp(16px, 4vw, 48px); color: #142238; }
+.header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 24px; border-bottom: 4px solid #ffce2d; padding-bottom: 16px; }
+.header h1, .panel h2 { margin: 0; }
+.header h1 { font-size: clamp(1.6rem, 4vw, 2.35rem); }
+.panel { border: 1px solid #d6deea; border-radius: 6px; background: white; padding: clamp(16px, 4vw, 28px); }
+.panel h2 { margin-bottom: 16px; }
+.tableFrame { overflow-x: auto; }
+.tableFrame table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.tableFrame th, .tableFrame td { text-align: left; padding: 12px; border-bottom: 1px solid #e0e5ed; }
+.tableFrame thead { background: #eef2f7; }
+.workspace a { color: #114b89; text-decoration: underline; }
+.back { display: inline-block; margin-bottom: 14px; }
+.facts { display: flex; flex-wrap: wrap; gap: 16px 26px; margin: 0 0 22px; }
+.facts dt { font-weight: 650; }
+.facts dd { margin: 4px 0 0; }
+.login, .edit { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.login { align-items: start; flex-direction: column; }
+.edit + .edit { margin-top: 16px; }
+.workspace label { display: grid; gap: 6px; font-size: .95rem; font-weight: 650; }
+.workspace input:not([type='hidden']), .workspace select, .workspace button { min-height: 40px; border: 1px solid #8292a9; border-radius: 4px; padding: 8px 11px; font: inherit; }
+.workspace input, .workspace select { color: #142238; background: #fff; }
+.workspace button { border-color: #15253b; background: #15253b; color: #fff; cursor: pointer; }
+.workspace button:disabled { opacity: .55; cursor: default; }
+.workspace .secondary { background: #fff; color: #15253b; }
+.notice { margin: 0 0 16px; border-left: 4px solid #c79000; background: #fff6d8; padding: 10px 14px; }

@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Exercise production handlers against the local Auth/PostgREST transport."""
+import importlib.util
+import os
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location('hosted_acceptance', Path(__file__).with_name('hosted-acceptance.py'))
+acceptance = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(acceptance)
+App, request = acceptance.App, acceptance.request
+
+origin = os.environ['YELLO_PILOT_APP_ORIGIN']
+first, second = acceptance.FIRST, acceptance.SECOND
+rep_a = '10000000-0000-0000-0000-000000000002'
+rep_b = '10000000-0000-0000-0000-000000000003'
+run = '20000000-0000-0000-0000-000000000001'
+manager = App(origin, 'management', run)
+rep = App(origin, 'rep', run)
+
+
+def login(app, email, password='mock-password-canary'):
+    return app.post('/api/lead-pilot/session', {'role': app.role, 'action': 'login', 'email': email, 'password': password})
+
+
+def edit(app, item, revision, field, value, use_run=True):
+    fields = {'role': app.role, 'item': item, 'revision': revision, 'field': field, 'value': value}
+    if use_run:
+        fields['run'] = run
+    return app.post('/api/lead-pilot/edit', fields)
+
+
+assert manager.page().contains('Sign in')
+assert rep.page(first).contains('Sign in')
+for notice in ('login', 'login', 'throttled'):
+    response = login(manager, 'manager@example.invalid', 'bad-password-canary')
+    assert 'notice=' + notice in response.get('Location', '')
+    assert response.get('Set-Cookie') is None
+response = login(manager, 'manager@example.invalid')
+cookie = response.get('Set-Cookie', '').lower()
+assert 'httponly' in cookie and 'samesite=strict' in cookie
+assert not any(x.startswith('/client-profile') for x in manager.page().links)
+assert manager.page().contains('MCRM 0001') and manager.page().contains('MCRM 0002')
+assert manager.page(first).contains('Pilot Rep A') and manager.page(first).contains('Pilot Rep B')
+assert request(manager.opener, origin + '/api/lead-pilot/edit', body=b'role=management', headers={
+    'Origin': 'https://foreign.example.invalid', 'Content-Type': 'application/x-www-form-urlencoded',
+})[0] == 403
+assert edit(manager, first, '1', 'cost', '0', use_run=False).get('X-Yello-Pilot-Revision') == '2'
+assert edit(manager, first, '2', 'cost', '', use_run=False).get('X-Yello-Pilot-Revision') == '3'
+assert edit(manager, first, '3', 'owner', rep_a).get('X-Yello-Pilot-Revision') == '4'
+assert edit(manager, second, '1', 'owner', rep_b).get('X-Yello-Pilot-Revision') == '2'
+assert login(rep, 'revoked@example.invalid').get('Set-Cookie') is None
+assert login(rep, 'rep@example.invalid').get('Set-Cookie')
+assert rep.page().contains('MCRM 0001') and not rep.page().contains('MCRM 0002')
+assert not any(x.startswith('/client-profile') for x in rep.page().links)
+assert rep.page(second).contains('Lead unavailable.')
+assert rep.page('LOCAL-TEST').contains('Lead unavailable.')
+assert not rep.page(first).contains('Lead Cost')
+assert 'notice=forbidden' in edit(rep, first, '4', 'cost', '9').get('Location', '')
+assert 'notice=forbidden' in edit(rep, first, '4', 'owner', rep_b).get('Location', '')
+assert 'notice=forbidden' in edit(rep, second, '2', 'status', 'Nurture').get('Location', '')
+assert 'notice=invalid' in edit(rep, first, '4', 'status', 'Qualified').get('Location', '')
+assert rep.edit_status(first, '4', 'Nurture') == '5'
+assert 'notice=stale' in edit(rep, first, '4', 'status', 'Working On It').get('Location', '')
+assert [form['value'] for form in rep.page(first).forms if form.get('field') == 'status'] == ['Nurture']
+assert manager.page(first).contains('Nurture')
+assert edit(manager, first, '5', 'owner', '').get('X-Yello-Pilot-Revision') == '6'
+assert rep.page().contains('No leads available.')
+assert rep.page(first).contains('Lead unavailable.')
+assert 'notice=forbidden' in edit(rep, first, '6', 'status', 'Nurture').get('Location', '')
+rep.sign_out()
+assert rep.page().contains('Sign in')
+manager.sign_out()
+assert manager.page().contains('Sign in')
+print('Production handlers and mocked Auth/PostgREST passed HTTP smoke checks.')
