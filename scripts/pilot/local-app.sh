@@ -42,8 +42,9 @@ if [ "$mode" = hosted ]; then
     exit 1
   fi
   if [ "$browser_status" -eq 0 ]; then
-    [ "$(grep -c 'lead_pilot_auth failed' "$app_tmp/next.log")" -eq 2 ]
-    [ "$(grep -c 'lead_pilot_auth throttled' "$app_tmp/next.log")" -eq 1 ]
+    if [ "${2:-browser}" = http ]; then failures=2; throttles=1; else failures=3; throttles=2; fi
+    [ "$(grep -c 'lead_pilot_auth failed' "$app_tmp/next.log")" -eq "$failures" ]
+    [ "$(grep -c 'lead_pilot_auth throttled' "$app_tmp/next.log")" -eq "$throttles" ]
   fi
 fi
 if [ "$browser_status" -ne 0 ]; then cat "$app_tmp/next.log" >&2; fi

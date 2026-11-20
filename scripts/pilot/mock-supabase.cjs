@@ -9,7 +9,7 @@ const revoked = "mock.revoked.session";
 const repA = "10000000-0000-0000-0000-000000000002";
 const repB = "10000000-0000-0000-0000-000000000003";
 const roster = [{ user_id: repA, display_label: "Pilot Rep A" }, { user_id: repB, display_label: "Pilot Rep B" }];
-let failures = 0;
+const failures = new Map();
 const leads = [
   { item_id: "13555686638", migration_ref: "MCRM 0001", sales_date: "2026-01-05", document_count: 6 },
   { item_id: "13555762598", migration_ref: "MCRM 0002", sales_date: "2026-05-05", document_count: 17 },
@@ -29,7 +29,11 @@ global.fetch = async function (input, init) {
   appendFileSync(process.env.MOCK_REST_LOG, JSON.stringify({ path, role, cache: init?.cache, via: init?.method }) + "\n");
   if (headers.get("apikey") !== "sb_publishable_test_only" || init?.cache !== "no-store" || init?.redirect !== "error") return result(500);
   if (path === "/auth/v1/token" && url.searchParams.get("grant_type") === "password") {
-    if (body.password !== "mock-password-canary") return result(++failures > 2 ? 429 : 400, { message: "auth-error-canary" });
+    if (body.password !== "mock-password-canary") {
+      const count = (failures.get(body.email) ?? 0) + 1;
+      failures.set(body.email, count);
+      return result(count > 2 ? 429 : 400, { message: "auth-error-canary" });
+    }
     const access_token = { "manager@example.invalid": manager, "rep@example.invalid": rep, "revoked@example.invalid": revoked }[body.email];
     return access_token ? result(200, { access_token, expires_in: 900, refresh_token: "private-refresh-canary" }) : result(400);
   }

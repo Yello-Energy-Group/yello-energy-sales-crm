@@ -31,6 +31,18 @@ if psql -X -q -v ON_ERROR_STOP=1 -f "$migration"; then
   exit 1
 fi
 psql -X -q -v ON_ERROR_STOP=1 -c "DELETE FROM yello_pilot_mcrm_0001_0002.sales WHERE item_id = '13555999999'"
+constraint_output=$(mktemp)
+trap 'rm -f "$manifest" "$constraint_output"' EXIT
+psql -X -q -v ON_ERROR_STOP=1 -c 'ALTER TABLE yello_pilot_mcrm_0001_0002.document_refs DROP CONSTRAINT document_refs_byte_size_check'
+if psql -X -q -v ON_ERROR_STOP=1 -f "$migration" >"$constraint_output" 2>&1; then
+  echo 'A source with correct rows and a missing constraint unexpectedly passed' >&2
+  exit 1
+fi
+if ! grep -Fq 'Pilot source constraints mismatch' "$constraint_output"; then
+  cat "$constraint_output" >&2
+  exit 1
+fi
+psql -X -q -v ON_ERROR_STOP=1 -c 'ALTER TABLE yello_pilot_mcrm_0001_0002.document_refs ADD CONSTRAINT document_refs_byte_size_check CHECK (byte_size > 0)'
 psql -X -q -v ON_ERROR_STOP=1 -f "$migration"
 psql -X -q -v ON_ERROR_STOP=1 -f supabase/pilot/local-acceptance.sql
 python3 scripts/pilot/verify-document-manifest.py "$manifest"

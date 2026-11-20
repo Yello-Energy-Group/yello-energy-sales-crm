@@ -170,6 +170,31 @@ def mapping(run, step, revision, value):
               run=run, step=step, payload=json.dumps(payload))[0]
 
 
+def rehearsal_statuses(status):
+    initial = status or 'New Lead'
+    edited = 'Nurture' if initial != 'Nurture' else 'Working On It'
+    corrected, = VALUES - {initial, edited}
+    return initial, edited, corrected
+
+
+def verify_correction(run, step, revision, rep_id, statuses, conflict_id):
+    record = db("""SELECT jsonb_build_object('id', m.conflict_id::text, 'prior', m.prior_status,
+        'actual', m.actual_status, 'proposed', m.proposed_status, 'revision', m.row_revision::text,
+        'has_edit_origin', (l.status_edit_event, l.status_edit_revision) = (m.edit_event_id, m.edit_revision)
+          AND m.edit_revision = m.row_revision AND e.action = 'edit' AND e.field = 'lead_status'
+          AND e.actor_id = :'rep_id'::uuid AND e.run_id = m.run_id
+          AND e.prior_value = to_jsonb(m.prior_status) AND e.actual_value = to_jsonb(m.actual_status))
+      FROM yello_lead_pilot.mapping_results m
+      JOIN yello_lead_pilot.events e ON e.id = m.edit_event_id
+      JOIN yello_lead_pilot.leads l ON (l.board_id, l.item_id) = (m.board_id, m.item_id)
+      WHERE m.run_id = :'run'::uuid AND m.step_id = :'step'::uuid AND m.board_id = '18440099980'
+        AND m.item_id = :'item' AND m.field = 'lead_status';""",
+                rep_id=rep_id, run=run, step=step, item=FIRST)
+    prior, actual, proposed = statuses
+    check(record == {'id': conflict_id, 'prior': prior, 'actual': actual, 'proposed': proposed,
+                     'revision': revision, 'has_edit_origin': True}, 'Correction audit did not identify the original rep edit and all three statuses')
+
+
 def reconcile(manifest):
     command = Path(__file__).with_name('verify-document-manifest.py')
     check(subprocess.run([sys.executable, str(command), str(manifest)]).returncode == 0,
@@ -228,8 +253,7 @@ def main(args):
                   and row['source_status'] == 'Open' and (row['lead_status'] is None or row['lead_status'] in VALUES),
                   'Pilot row did not match the safe rehearsal preconditions')
         # An initial correction needs to establish a baseline without replacing a pre-existing override.
-        initial_status = original[FIRST]['lead_status'] or 'New Lead'
-        rep_status = 'Nurture' if initial_status != 'Nurture' else 'Working On It'
+        initial_status, rep_status, corrected_status = rehearsal_statuses(original[FIRST]['lead_status'])
         for label, role in [('manager', 'management'), ('rep', 'rep')]:
             apps[label] = App(args.app_origin, role, run)
             apps[label].sign_in(credentials[label])
@@ -277,10 +301,13 @@ def main(args):
         status_forms = [form for form in apps['rep'].page(FIRST).forms if form.get('field') == 'status']
         check(len(status_forms) == 1 and status_forms[0].get('value') == rep_status, 'Independent application reload did not show the edit')
         correction = uuid.uuid4()
-        corrected = mapping(run, correction, revisions[FIRST], initial_status)
+        check(db(conflict_count, run=run) == 0, 'Correction started with a prior conflict')
+        corrected = mapping(run, correction, revisions[FIRST], corrected_status)
         check(corrected['conflict_id'] and corrected['revision'] == revisions[FIRST] and db(conflict_count, run=run) == 1,
               'Correction did not record exactly one conflict without changing the revision')
-        check(mapping(run, correction, revisions[FIRST], initial_status) == corrected and db(conflict_count, run=run) == 1,
+        verify_correction(run, correction, revisions[FIRST], args.rep_a,
+                          (initial_status, rep_status, corrected_status), corrected['conflict_id'])
+        check(mapping(run, correction, revisions[FIRST], corrected_status) == corrected and db(conflict_count, run=run) == 1,
               'Replay did not preserve the original conflict')
         manager_rows = {row['item_id']: row for row in rest.rpc(manager, 'management_leads')}
         check(set(manager_rows) == {FIRST, SECOND} and manager_rows[FIRST]['lead_status'] == rep_status

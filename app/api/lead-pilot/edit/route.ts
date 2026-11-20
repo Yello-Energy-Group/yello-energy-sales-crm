@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { pilotForm, pilotRedirect } from "@/lib/leads/pilot/forms";
 import { editPilotLead, PilotFailure, pilotCookie, pilotRole, validToken, type PilotEdit } from "@/lib/leads/pilot/server";
-import { isRevision, isUuid, isWriteStatus } from "@/lib/leads/pilot/values";
+import { isPilotItem, isRevision, isUuid, isWriteStatus } from "@/lib/leads/pilot/values";
 
 export async function POST(request: Request) {
   const input = await pilotForm(request);
@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   const revision = form.get("revision");
   const field = form.get("field");
   const value = form.get("value");
-  if (!item || !isRevision(revision) || value === null) return pilotRedirect(input, "invalid");
+  if (!isPilotItem(item) || !isRevision(revision) || value === null) return pilotRedirect(input, "invalid");
   const token = (await cookies()).get(pilotCookie)?.value;
   if (!validToken(token)) return pilotRedirect(input, "session");
   try {

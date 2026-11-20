@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { PilotFailure, pilotConfig, pilotCookie, pilotLeads, pilotReps, pilotRole, validToken, type ManagementLead, type PilotRep, type RepLead } from "@/lib/leads/pilot/server";
-import { isPilotItem, isTerminalStatus, isUuid, pilotPath, pilotStatuses, type PilotRole } from "@/lib/leads/pilot/values";
+import { isPilotItem, isTerminalStatus, isUuid, pilotPath, pilotStatuses, unavailablePilotItem, type PilotRole } from "@/lib/leads/pilot/values";
 import { RestoreNavigation } from "./restore-navigation";
 import styles from "./register.module.css";
 
@@ -55,6 +55,11 @@ function Bill({ amount }: { amount: string | null }) {
   return amount === null ? "Not recorded" : `$${amount}`;
 }
 
+function SalesDate({ date }: { date: string }) {
+  const [year, month, day] = date.split("-");
+  return <time dateTime={date}>{day}/{month}/{year}</time>;
+}
+
 function List({ leads, role, run }: { leads: RepLead[]; role: PilotRole; run?: string }) {
   return <section className={styles.panel} aria-labelledby="lead-register-heading">
     <h2 id="lead-register-heading">Lead Register</h2>
@@ -63,7 +68,7 @@ function List({ leads, role, run }: { leads: RepLead[]; role: PilotRole; run?: s
         <thead><tr><th scope="col">Migration Reference</th><th scope="col">Lead Status</th><th scope="col">Sales Date</th><th scope="col">Bill Amount</th><th scope="col">Documents Given</th>{role === "management" && <th scope="col">Lead Owner</th>}</tr></thead>
         <tbody>{leads.map((lead) => <tr key={lead.itemId}>
           <th scope="row"><a href={pilotPath(role, lead.itemId, run)}>{lead.migrationRef}</a></th>
-          <td>{lead.status ?? "Unset"}</td><td>{lead.salesDate}</td><td><Bill amount={lead.billAmount} /></td><td>{lead.documentCount}</td>
+          <td>{lead.status ?? "Unset"}</td><td><SalesDate date={lead.salesDate} /></td><td><Bill amount={lead.billAmount} /></td><td>{lead.documentCount}</td>
           {"ownerLabel" in lead && <td>{(lead as ManagementLead).ownerLabel ?? "Unassigned"}</td>}
         </tr>)}</tbody>
       </table>
@@ -80,7 +85,7 @@ function Detail({ lead, role, run, choices }: { lead: RepLead; role: PilotRole; 
     <h2 id="lead-detail-heading">{lead.migrationRef}</h2>
     <dl className={styles.facts}>
       <div><dt>Lead ID</dt><dd>{lead.itemId}</dd></div>
-      <div><dt>Sales Date</dt><dd>{lead.salesDate}</dd></div>
+      <div><dt>Sales Date</dt><dd><SalesDate date={lead.salesDate} /></dd></div>
       <div><dt>Source Status</dt><dd>{lead.sourceStatus}</dd></div>
       <div><dt>Bill Amount</dt><dd><Bill amount={lead.billAmount} /></dd></div>
       <div><dt>Documents Given</dt><dd>{lead.documentCount}</dd></div>
@@ -119,6 +124,7 @@ function Detail({ lead, role, run, choices }: { lead: RepLead; role: PilotRole; 
 export async function LeadPilotRegister({ role, query }: { role: PilotRole; query: PilotQuery }) {
   const config = pilotConfig();
   const item = isPilotItem(query.leadId) ? query.leadId : undefined;
+  const destination = query.leadId === undefined ? undefined : item ?? unavailablePilotItem;
   const run = isUuid(query.run) ? query.run : undefined;
   const token = (await cookies()).get(pilotCookie)?.value;
   const title = role === "management" ? "Lead Management" : "My Lead Management";
@@ -128,7 +134,7 @@ export async function LeadPilotRegister({ role, query }: { role: PilotRole; quer
   if (!config) {
     message = notices.unavailable;
   } else if (!validToken(token)) {
-    content = <SignIn role={role} item={item} run={run} />;
+    content = <SignIn role={role} item={destination} run={run} />;
   } else {
     signedIn = true;
     try {
@@ -153,7 +159,7 @@ export async function LeadPilotRegister({ role, query }: { role: PilotRole; quer
     } catch (error) {
       const outcome = error instanceof PilotFailure ? error.outcome : "unavailable";
       message = notices[outcome];
-      if (outcome === "session" || outcome === "forbidden") content = <SignIn role={role} item={item} run={run} />;
+      if (outcome === "session" || outcome === "forbidden") content = <SignIn role={role} item={destination} run={run} />;
     }
   }
   return <main className={styles.workspace}>

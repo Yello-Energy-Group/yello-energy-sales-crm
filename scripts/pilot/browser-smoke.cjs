@@ -49,6 +49,46 @@ async function observeStorage(context, events) {
   });
 }
 
+async function checkPrototypeEntryPoints(page, pilot) {
+  const leadId = "LOCAL-NAV-SMOKE";
+  const clientName = "Synthetic Navigation Client";
+  const destination = `/rep-leads?leadId=${leadId}`;
+  await navigate(page, "/rep-notifications");
+  await page.evaluate(({ leadId, clientName }) => {
+    localStorage.setItem("yello-missed-contact-reviews-v1", JSON.stringify([{
+      id: "synthetic-missed-contact", leadId, clientName, leadOwner: "Jack", status: "Reason needed",
+      dueAt: "2026-01-05T01:00:00Z", detectedAt: "2026-01-05T01:01:00Z", reason: "",
+    }]));
+    localStorage.setItem("yello-rep-lead-workspace-v1", JSON.stringify({
+      [leadId]: { id: leadId, clientName, leadOwner: "Jack", leadStatus: "Working On It", contact: "0400 000 001" },
+    }));
+    localStorage.setItem("yeg-client-profile-register-review-v1", JSON.stringify([{
+      clientId: "CID-SYNTHETIC", leadId, preferredName: clientName, legalName: clientName,
+    }]));
+  }, { leadId, clientName });
+  await page.reload();
+  const notification = page.locator("article").filter({ hasText: `Missed contact time · ${clientName}` });
+  await notification.waitFor();
+  const open = notification.getByRole("link", { name: "Open lead →", exact: true });
+  if (pilot) assert.equal(await open.count(), 0);
+  else assert.equal(await open.getAttribute("href"), destination);
+
+  await navigate(page, `/client-profile?leadId=${leadId}&from=rep-leads`);
+  await page.getByRole("heading", { name: clientName, exact: true }).waitFor();
+  const back = page.getByRole("link", { name: "← Back to Lead Management", exact: true });
+  if (pilot) assert.equal(await back.count(), 0);
+  else assert.equal(await back.getAttribute("href"), destination);
+
+  await navigate(page, `/sales-submission?leadId=${leadId}`);
+  await page.getByRole("heading", { name: clientName, exact: true }).waitFor();
+  await page.getByRole("checkbox", { name: /Rep Disclaimer/ }).check();
+  await page.getByRole("button", { name: "Send for Management Approval", exact: true }).click();
+  await page.getByText("MANAGEMENT APPROVAL SUBMISSION SENT", { exact: true }).waitFor();
+  const returned = page.getByRole("link", { name: "Return to My Leads", exact: true });
+  if (pilot) assert.equal(await returned.count(), 0);
+  else assert.equal(await returned.getAttribute("href"), "/lead-management");
+}
+
 async function hosted(browser) {
   const context = await browser.newContext();
   const events = [];
@@ -65,6 +105,40 @@ async function hosted(browser) {
     headers: { Origin: "https://foreign.example.invalid" }, form: { role: "management", action: "logout" }, maxRedirects: 0,
   });
   assert.equal(csrf.status(), 403);
+  const switchTab = await context.newPage();
+  await navigate(switchTab, "/rep-leads?leadId=LOCAL-OLD", true);
+  const firstLogin = await signIn(page, "manager@example.invalid");
+  assert.match(await firstLogin.headerValue("set-cookie"), /HttpOnly/);
+  const crossOriginSwitch = await switchTab.request.post(`${origin}/api/lead-pilot/session`, {
+    headers: { Origin: "https://foreign.example.invalid" },
+    form: { role: "rep", action: "login", email: "rep@example.invalid", password: "bad-password-canary" }, maxRedirects: 0,
+  });
+  assert.equal(crossOriginSwitch.status(), 403);
+  assert.ok((await context.cookies()).some((cookie) => cookie.name === "yello_lead_pilot"));
+  const failedSwitch = await signIn(switchTab, "rep@example.invalid", "bad-password-canary");
+  assert.match(await failedSwitch.headerValue("set-cookie"), /Max-Age=0/i);
+  await switchTab.getByText("Sign-in failed.", { exact: false }).waitFor();
+  await page.reload();
+  await page.getByRole("heading", { name: "Sign in" }).waitFor();
+  assert.equal(await page.getByRole("heading", { name: "Lead Register" }).count(), 0);
+  await signIn(page, "manager@example.invalid");
+  const deniedSwitch = await signIn(switchTab, "revoked@example.invalid");
+  assert.match(await deniedSwitch.headerValue("set-cookie"), /Max-Age=0/i);
+  await switchTab.getByText("Pilot access is unavailable", { exact: false }).waitFor();
+  await page.reload();
+  await page.getByRole("heading", { name: "Sign in" }).waitFor();
+  await signIn(page, "manager@example.invalid");
+  const throttledSwitch = await signIn(switchTab, "manager@example.invalid", "bad-password-canary");
+  assert.match(await throttledSwitch.headerValue("set-cookie"), /Max-Age=0/i);
+  await switchTab.getByText("Too many sign-in attempts.", { exact: false }).waitFor();
+  await page.reload();
+  await page.getByRole("heading", { name: "Sign in" }).waitFor();
+  await signIn(switchTab, "rep@example.invalid");
+  await switchTab.getByText("Lead unavailable.", { exact: true }).waitFor();
+  assert.equal(await switchTab.getByRole("heading", { name: "Lead Register" }).count(), 0);
+  assert.ok(!switchTab.url().includes("LOCAL-OLD"));
+  await submit(switchTab, "Sign out");
+  await switchTab.close();
   const response = await signIn(page, "manager@example.invalid");
   assert.match(await response.headerValue("set-cookie"), /HttpOnly.*SameSite=Strict|SameSite=Strict.*HttpOnly/i);
   await page.getByRole("heading", { name: "Lead Register" }).waitFor();
@@ -72,10 +146,12 @@ async function hosted(browser) {
   assert.equal(await page.getByRole("cell", { name: "Unassigned", exact: true }).count(), 2);
   assert.equal(await page.getByRole("cell", { name: "Unset", exact: true }).count(), 2);
   assert.equal(await page.getByRole("cell", { name: "Not recorded", exact: true }).count(), 2);
+  assert.deepEqual(await page.locator("tbody time").allTextContents(), ["05/01/2026", "05/05/2026"]);
   assert.equal(await page.locator('main a[href^="/client-profile"]').count(), 0);
   await page.getByRole("link", { name: "MCRM 0001" }).click();
   await page.getByRole("heading", { name: "MCRM 0001" }).waitFor();
   assert.equal(await page.getByText("Open", { exact: true }).count(), 1);
+  assert.equal(await page.locator('time[datetime="2026-01-05"]').textContent(), "05/01/2026");
   assert.deepEqual(await page.getByLabel("Lead Owner").locator("option").allTextContents(), ["Unassigned", "Pilot Rep A", "Pilot Rep B"]);
   await page.getByLabel("Lead Cost").fill("0");
   await submit(page, "Save cost");
@@ -108,6 +184,7 @@ async function hosted(browser) {
   assert.match((await edit({ field: "cost", value: "9" })).headers().location, /notice=forbidden/);
   assert.match((await edit({ field: "owner", value: repB })).headers().location, /notice=forbidden/);
   assert.match((await edit({ item: second, revision: "2", field: "status", value: "Nurture" })).headers().location, /notice=forbidden/);
+  assert.match((await edit({ item: "unavailable", field: "status", value: "Nurture" })).headers().location, /notice=invalid/);
   assert.match((await edit({ field: "status", value: "Qualified" })).headers().location, /notice=invalid/);
   await page.getByLabel("Lead Status").selectOption("Nurture");
   const saved = await submit(page, "Save status");
@@ -163,6 +240,8 @@ async function hosted(browser) {
   assert.equal(await page.getByRole("link", { name: /Open all leads/ }).getAttribute("href"), "/lead-management");
   assert.equal(await page.getByRole("link", { name: /Open Rep View/ }).count(), 0);
 
+  await checkPrototypeEntryPoints(page, true);
+
   const calls = readFileSync(process.env.MOCK_REST_LOG, "utf8").trim().split("\n").map(JSON.parse);
   assert.ok(calls.every((call) => call.cache === "no-store" && call.via === "POST"));
   assert.ok(calls.some((call) => call.path.endsWith("_rep_choices") && call.role === "management"));
@@ -203,6 +282,7 @@ async function prototype(browser) {
   assert.equal(await page.getByRole("link", { name: "Calendar", exact: true }).last().getAttribute("href"), "/rep-leads");
   await navigate(page, "/management-dashboard");
   assert.equal(await page.getByRole("link", { name: "Open Rep View" }).getAttribute("href"), "/rep-leads");
+  await checkPrototypeEntryPoints(page, false);
   await context.close();
 }
 

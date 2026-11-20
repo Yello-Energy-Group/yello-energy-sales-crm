@@ -185,9 +185,12 @@ BEGIN
     PERFORM pg_temp.check_result(yello_lead_pilot.apply_mapping(run, correction, payload) = failure, 'replay returns same conflict');
     PERFORM pg_temp.expect_failure(format('SELECT yello_lead_pilot.apply_mapping(%L,%L,%L)', run, correction,
       jsonb_build_array(pg_temp.mapping(first_item, first_revision, 'Working On It'))), 'P0001', 'step ID payload immutable');
-    PERFORM pg_temp.check_result((SELECT count(*) = 1 AND bool_and(edit_event_id = manual_event AND edit_revision = first_revision
-      AND prior_status = 'Working On It' AND actual_status = 'Nurture' AND proposed_status = 'New Lead')
-      FROM yello_lead_pilot.mapping_results m WHERE m.run_id = run AND m.edit_event_id IS NOT NULL), 'conflict has exact provenance');
+    PERFORM pg_temp.check_result((SELECT count(*) = 1 AND bool_and(m.edit_event_id = manual_event AND m.edit_revision = first_revision
+      AND m.prior_status = 'Working On It' AND m.actual_status = 'Nurture' AND m.proposed_status = 'New Lead'
+      AND e.actor_id = rep_a AND e.action = 'edit' AND e.field = 'lead_status' AND e.run_id = m.run_id
+      AND e.prior_value = to_jsonb(m.prior_status) AND e.actual_value = to_jsonb(m.actual_status))
+      FROM yello_lead_pilot.mapping_results m JOIN yello_lead_pilot.events e ON e.id = m.edit_event_id
+      WHERE m.run_id = run), 'conflict has exact provenance');
     SET LOCAL ROLE authenticated;
     PERFORM pg_temp.actor(manager::text);
     PERFORM pg_temp.check_result((SELECT count(*) = 2 AND bool_and(CASE item_id WHEN first_item THEN revision = first_revision::text AND lead_status = 'Nurture'

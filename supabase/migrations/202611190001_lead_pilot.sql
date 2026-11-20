@@ -30,6 +30,22 @@ BEGIN
     (SELECT * FROM expected EXCEPT ALL SELECT * FROM actual)
     UNION ALL (SELECT * FROM actual EXCEPT ALL SELECT * FROM expected)
   ) THEN RAISE EXCEPTION 'Pilot source schema mismatch'; END IF;
+  IF EXISTS (
+    WITH expected(relation, definition, validated) AS (VALUES
+      ('sales', 'PRIMARY KEY (item_id)', true),
+      ('sales', 'UNIQUE (migration_ref)', true),
+      ('document_refs', 'PRIMARY KEY (item_id, source_column, asset_id)', true),
+      ('document_refs', 'FOREIGN KEY (item_id) REFERENCES yello_pilot_mcrm_0001_0002.sales(item_id)', true),
+      ('document_refs', 'CHECK ((byte_size > 0))', true)
+    ), actual AS (
+      SELECT t.relname::text, pg_get_constraintdef(c.oid), c.convalidated
+      FROM pg_class t JOIN pg_namespace n ON n.oid = t.relnamespace JOIN pg_constraint c ON c.conrelid = t.oid
+      WHERE n.nspname = 'yello_pilot_mcrm_0001_0002' AND t.relname IN ('sales', 'document_refs')
+        AND c.contype IN ('p', 'u', 'f', 'c')
+    )
+    (SELECT * FROM expected EXCEPT ALL SELECT * FROM actual)
+    UNION ALL (SELECT * FROM actual EXCEPT ALL SELECT * FROM expected)
+  ) THEN RAISE EXCEPTION 'Pilot source constraints mismatch'; END IF;
   IF (SELECT count(*) FROM yello_pilot_mcrm_0001_0002.sales) <> 2 OR EXISTS (
     SELECT 1 FROM (VALUES ('13555686638', 'MCRM 0001', 6), ('13555762598', 'MCRM 0002', 17)) expected(item_id, migration_ref, documents)
     LEFT JOIN yello_pilot_mcrm_0001_0002.sales s ON s.item_id = expected.item_id

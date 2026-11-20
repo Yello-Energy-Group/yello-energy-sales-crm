@@ -1,5 +1,11 @@
 \set ON_ERROR_STOP on
-CREATE ROLE postgres SUPERUSER;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'postgres') THEN
+    CREATE ROLE postgres SUPERUSER;
+  END IF;
+END;
+$$;
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
 CREATE ROLE service_role NOLOGIN BYPASSRLS;

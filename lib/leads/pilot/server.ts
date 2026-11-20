@@ -115,7 +115,8 @@ export type PilotRep = { id: string; label: string };
 function repLead(row: Record<string, unknown>): RepLead {
   const { item_id, migration_ref, source_status, sales_date, bill_amount, document_count, lead_status, revision } = row;
   if (!isPilotItem(item_id) || typeof migration_ref !== "string" || typeof source_status !== "string" ||
-      typeof sales_date !== "string" || (bill_amount !== null && typeof bill_amount !== "string") ||
+      typeof sales_date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(sales_date) ||
+      (bill_amount !== null && typeof bill_amount !== "string") ||
       typeof document_count !== "number" || !Number.isInteger(document_count) || !isRevision(revision) ||
       (lead_status !== null && !isWriteStatus(lead_status) && !isTerminalStatus(lead_status))) throw new PilotFailure("unavailable");
   return { itemId: item_id, migrationRef: migration_ref, sourceStatus: source_status, salesDate: sales_date,

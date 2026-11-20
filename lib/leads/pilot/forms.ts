@@ -1,6 +1,6 @@
 import "server-only";
 import { pilotConfig, privateHeaders } from "./server";
-import { isPilotItem, isUuid, pilotPath } from "./values";
+import { isPilotItem, isUuid, pilotPath, unavailablePilotItem } from "./values";
 
 export function pilotResponse(status: number) {
   return new Response(null, { status, headers: privateHeaders });
@@ -19,7 +19,7 @@ export async function pilotForm(request: Request) {
   const role = form.get("role");
   const item = form.get("item");
   const run = form.get("run");
-  if ((role !== "management" && role !== "rep") || (item !== null && !isPilotItem(item)) || (run !== null && !isUuid(run))) return pilotResponse(400);
+  if ((role !== "management" && role !== "rep") || (item !== null && item !== unavailablePilotItem && !isPilotItem(item)) || (run !== null && !isUuid(run))) return pilotResponse(400);
   return { config, form, role, item: item ?? undefined, run: run ?? undefined } as const;
 }
 

@@ -12,6 +12,8 @@ export function isTerminalStatus(value: unknown): value is "Qualified" | "Reject
   return value === "Qualified" || value === "Rejected";
 }
 
+export const unavailablePilotItem = "unavailable";
+
 export function isPilotItem(value: unknown): value is string {
   return value === "13555686638" || value === "13555762598";
 }

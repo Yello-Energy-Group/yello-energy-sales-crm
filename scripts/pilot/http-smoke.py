@@ -9,6 +9,11 @@ acceptance = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(acceptance)
 App, request = acceptance.App, acceptance.request
 
+for initial in (None, *acceptance.VALUES):
+    inputs = acceptance.rehearsal_statuses(initial)
+    assert set(inputs) == acceptance.VALUES
+    assert inputs[0] == (initial or 'New Lead')
+
 origin = os.environ['YELLO_PILOT_APP_ORIGIN']
 first, second = acceptance.FIRST, acceptance.SECOND
 rep_a = '10000000-0000-0000-0000-000000000002'
