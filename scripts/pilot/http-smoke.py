@@ -23,6 +23,29 @@ manager = App(origin, 'management', run)
 rep = App(origin, 'rep', run)
 
 
+def check_disabled_form():
+    controls = ''.join(f'<input type="hidden" name="{name}" value="{val}">' for name, val in
+                       {'field': 'status', 'run': run, 'role': 'rep', 'item': first, 'revision': '4'}.items())
+    choice = '<option value="Nurture">Nurture</option>'
+    button = '<button type="submit">Save status</button>'
+    for widgets in (f'<fieldset disabled><select name="value">{choice}</select>{button}</fieldset>',
+                    f'<select name="value"><optgroup disabled>{choice}</optgroup></select>{button}'):
+        html = f'<form action="/api/lead-pilot/edit" method="post">{controls}{widgets}</form>'
+        screen = acceptance.Screen(html.encode())
+        app = App(origin, 'rep', run)
+        def unexpected_post(*args):
+            raise AssertionError('Disabled status control reached submission')
+        app.post = unexpected_post
+        try:
+            app.edit_status(first, '4', 'Nurture', screen)
+        except acceptance.GateError:
+            continue
+        raise AssertionError('Disabled status form was accepted')
+
+
+check_disabled_form()
+
+
 def login(app, email, password='mock-password-canary'):
     return app.post('/api/lead-pilot/session', {'role': app.role, 'action': 'login', 'email': email, 'password': password})
 
@@ -61,7 +84,9 @@ assert edit(manager, first, '2', 'cost', '', use_run=False).get('X-Yello-Pilot-R
 assert edit(manager, first, '3', 'owner', rep_a).get('X-Yello-Pilot-Revision') == '4'
 assert edit(manager, second, '1', 'owner', rep_b).get('X-Yello-Pilot-Revision') == '2'
 assert login(rep, 'revoked@example.invalid').get('Set-Cookie') is None
-assert login(rep, 'rep@example.invalid').get('Set-Cookie')
+cross_role_form = rep.enter_from_management(first, {'email': 'rep@example.invalid', 'password': 'mock-password-canary'})
+assert cross_role_form.contains('MCRM 0001')
+assert rep.enter_from_management(first).contains('MCRM 0001')
 assert rep.page().contains('MCRM 0001') and not rep.page().contains('MCRM 0002')
 assert not any(x.startswith('/client-profile') for x in rep.page().links)
 assert rep.page(second).contains('Lead unavailable.')
@@ -71,14 +96,15 @@ assert 'notice=forbidden' in edit(rep, first, '4', 'cost', '9').get('Location', 
 assert 'notice=forbidden' in edit(rep, first, '4', 'owner', rep_b).get('Location', '')
 assert 'notice=forbidden' in edit(rep, second, '2', 'status', 'Nurture').get('Location', '')
 assert 'notice=invalid' in edit(rep, first, '4', 'status', 'Qualified').get('Location', '')
-assert rep.edit_status(first, '4', 'Nurture') == '5'
+assert rep.edit_status(first, '4', 'Working On It', cross_role_form) == '5'
+assert rep.edit_status(first, '5', 'Nurture', rep.enter_from_management(first)) == '6'
 assert 'notice=stale' in edit(rep, first, '4', 'status', 'Working On It').get('Location', '')
 assert [form.controls['value'] for form in rep.page(first).forms if form.controls.get('field') == 'status'] == ['Nurture']
 assert manager.page(first).contains('Nurture')
-assert edit(manager, first, '5', 'owner', '').get('X-Yello-Pilot-Revision') == '6'
+assert edit(manager, first, '6', 'owner', '').get('X-Yello-Pilot-Revision') == '7'
 assert rep.page().contains('No leads available.')
 assert rep.page(first).contains('Lead unavailable.')
-assert 'notice=forbidden' in edit(rep, first, '6', 'status', 'Nurture').get('Location', '')
+assert 'notice=forbidden' in edit(rep, first, '7', 'status', 'Nurture').get('Location', '')
 rep.sign_out()
 assert rep.page().contains('Sign in')
 manager.sign_out()

@@ -172,9 +172,10 @@ async function hosted(browser) {
   await page.getByRole("heading", { name: "Sign in" }).waitFor();
   assert.equal((await context.cookies()).some((cookie) => cookie.name === "yello_lead_pilot"), false);
   for (const item of [first, second]) {
-    await navigate(page, `/lead-management?leadId=${item}`, true);
+    await navigate(page, `/lead-management?leadId=${item}&run=${run}`, true);
     await signIn(page, "rep@example.invalid");
     assert.equal(new URL(page.url()).searchParams.get("leadId"), item);
+    assert.equal(new URL(page.url()).searchParams.get("run"), run);
     assert.equal(new URL(page.url()).pathname, "/rep-leads");
     if (item === first) await page.getByRole("heading", { name: "MCRM 0001" }).waitFor();
     else await page.getByText("Lead unavailable.", { exact: true }).waitFor();

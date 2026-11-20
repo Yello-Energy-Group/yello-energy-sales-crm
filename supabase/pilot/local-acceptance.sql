@@ -168,7 +168,8 @@ BEGIN
     first_revision := public.yello_pilot_set_owner(first_item, first_revision, rep_a, run)::bigint;
     PERFORM pg_temp.actor(rep_a::text);
     PERFORM pg_temp.check_result((SELECT count(*) = 1 AND min(item_id) = first_item AND bool_and(bill_amount IS NULL
-      AND document_count = 6 AND NOT (to_jsonb(r) ?| ARRAY['lead_cost','owner_id','owner_label','asset_id','source_column','board_id']))
+      AND document_count = 6 AND ARRAY(SELECT jsonb_object_keys(to_jsonb(r)) ORDER BY 1) =
+        ARRAY['bill_amount','document_count','item_id','lead_status','migration_ref','revision','sales_date','source_status'])
       FROM public.yello_pilot_rep_leads() r), 'exact scoped rep columns and one owned lead');
     PERFORM pg_temp.check_result((SELECT count(*) = 0 FROM public.yello_pilot_rep_leads(second_item)), 'other-rep detail hidden');
     PERFORM pg_temp.expect_failure(format('SELECT public.yello_pilot_set_status(%L,%s,%L,%L)', second_item, second_revision, 'Nurture', run), '42501', 'other-owner direct RPC');

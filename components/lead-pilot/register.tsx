@@ -141,7 +141,7 @@ export async function LeadPilotRegister({ role, query }: { role: PilotRole; quer
       const actualRole = await pilotRole(config, token);
       if (actualRole !== role) {
         message = notices.forbidden;
-        content = <a href={pilotPath(actualRole, destination)}>{destination ? "Open requested lead" : "Open your Lead Register"}</a>;
+        content = <a href={pilotPath(actualRole, destination, run)}>{destination ? "Open requested lead" : "Open your Lead Register"}</a>;
       } else {
         const records = query.leadId !== undefined && !item ? [] : role === "rep"
           ? await pilotLeads(config, token, "rep", item)

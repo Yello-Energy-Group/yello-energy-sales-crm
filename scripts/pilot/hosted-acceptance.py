@@ -12,7 +12,7 @@ import uuid
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, Request, build_opener
 
 PROJECT = 'bbkgwqoigmznxirztkii'
@@ -85,6 +85,7 @@ class Screen(HTMLParser):
         self.forms = []
         self.current = None
         self.selection = None
+        self.groups = []
         self.text = []
         self.scripting = False
         self.feed(html.decode())
@@ -97,7 +98,9 @@ class Screen(HTMLParser):
             self.links.append(attrs['href'])
         if tag == 'form':
             self.current = Form(attrs)
-        if self.current is None or 'disabled' in attrs:
+        if tag in ('fieldset', 'optgroup'):
+            self.groups.append((tag, 'disabled' in attrs))
+        if self.current is None or 'disabled' in attrs or any(disabled for _, disabled in self.groups):
             return
         if tag == 'input' and attrs.get('type') == 'hidden' and attrs.get('name'):
             self.current.controls[attrs['name']] = attrs.get('value', '')
@@ -112,6 +115,8 @@ class Screen(HTMLParser):
             self.current.can_submit = not any(key in attrs for key in ('formaction', 'formmethod', 'name'))
 
     def handle_endtag(self, tag):
+        if tag in ('fieldset', 'optgroup') and self.groups and self.groups[-1][0] == tag:
+            self.groups.pop()
         if tag == 'script':
             self.scripting = False
         if tag == 'select':
@@ -136,12 +141,15 @@ class App:
         self.jar = http.cookiejar.CookieJar()
         self.opener = build_opener(NoRedirect(), HTTPCookieProcessor(self.jar))
 
-    def path(self, item=None):
-        route = '/lead-management' if self.role == 'management' else '/rep-leads'
+    def path(self, item=None, role=None):
+        route = '/lead-management' if (role or self.role) == 'management' else '/rep-leads'
         return route + '?' + urlencode({'run': self.run, **({'leadId': item} if item else {})})
 
-    def page(self, item=None):
-        status, headers, html = request(self.opener, self.origin + self.path(item))
+    def page(self, item=None, role=None):
+        return self.read_path(self.path(item, role))
+
+    def read_path(self, path):
+        status, headers, html = request(self.opener, self.origin + path)
         check(status == 200 and 'no-store' in headers.get('Cache-Control', '') and 'private' in headers.get('Cache-Control', ''), 'Application read was not private and uncached')
         return Screen(html)
 
@@ -157,8 +165,30 @@ class App:
         cookie = response.get('Set-Cookie', '').lower()
         check(all(term in cookie for term in ('httponly', 'secure', 'samesite=strict')), 'Application did not set a secure pilot session')
 
-    def edit_status(self, item, expected, value):
-        screen = self.page(item)
+    def rehearsal_destination(self, href, item):
+        check(isinstance(href, str), 'Missing rehearsal link')
+        target = urlsplit(href)
+        check(not target.scheme and not target.netloc and not target.fragment and target.path == '/rep-leads'
+              and sorted(parse_qsl(target.query, keep_blank_values=True)) == sorted([('leadId', item), ('run', self.run)]),
+              'Role transition lost the rehearsal or requested lead')
+        return self.read_path(href)
+
+    def enter_from_management(self, item, credentials=None):
+        screen = self.page(item, 'management')
+        if credentials is not None:
+            forms = [form for form in screen.forms if form.controls.get('action') == 'login']
+            check(len(forms) == 1 and forms[0].method == 'post' and forms[0].action == '/api/lead-pilot/session'
+                  and forms[0].controls == {'role': 'management', 'item': item, 'run': self.run, 'action': 'login'},
+                  'Role-switch sign-in form lost its rehearsal')
+            response = self.post(forms[0].action, {**forms[0].controls, **credentials})
+            return self.rehearsal_destination(response.get('Location'), item)
+        links = [href for href in screen.links if urlsplit(href).path == '/rep-leads' and 'leadId=' in href]
+        check(len(links) == 1, 'Wrong-role detail did not offer exactly one continuation')
+        return self.rehearsal_destination(links[0], item)
+
+    def edit_status(self, item, expected, value, screen=None):
+        if screen is None:
+            screen = self.page(item)
         forms = [form for form in screen.forms if form.controls.get('field') == 'status']
         check(len(forms) == 1, 'Application status form was unavailable')
         form = forms[0]
@@ -338,7 +368,13 @@ def main(args):
         check(screen.contains('MCRM 0001') and not screen.contains('MCRM 0002') and not any(x.startswith('/client-profile') for x in screen.links),
               'Rep screen did not preserve the exact assignment scope')
         check(apps['rep'].page(SECOND).contains('Lead unavailable.'), 'Other rep application detail was visible')
-        revisions[FIRST] = safe_revision(apps['rep'].edit_status(FIRST, revisions[FIRST], rep_status), revisions[FIRST])
+        # Exercise both role transitions before restoring the shared checkpoint.
+        rep_app = apps['rep']
+        rep_app.sign_out()
+        first_form = rep_app.enter_from_management(FIRST, credentials['rep'])
+        revisions[FIRST] = safe_revision(rep_app.edit_status(FIRST, revisions[FIRST], initial_status, first_form), revisions[FIRST])
+        second_form = rep_app.enter_from_management(FIRST)
+        revisions[FIRST] = safe_revision(rep_app.edit_status(FIRST, revisions[FIRST], rep_status, second_form), revisions[FIRST])
         status_forms = [form for form in apps['rep'].page(FIRST).forms if form.controls.get('field') == 'status']
         check(len(status_forms) == 1 and status_forms[0].controls.get('value') == rep_status, 'Independent application reload did not show the edit')
         correction = uuid.uuid4()

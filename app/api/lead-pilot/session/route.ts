@@ -5,7 +5,7 @@ import { login, logout, pilotCookie, pilotRole, validToken } from "@/lib/leads/p
 export async function POST(request: Request) {
   const input = await pilotForm(request);
   if (input instanceof Response) return input;
-  const { config, form, role } = input;
+  const { config, form } = input;
   const cookieOptions = { httpOnly: true, sameSite: "strict" as const, secure: config.secure, path: "/" };
   const action = form.get("action");
   if (action !== "login" && action !== "logout") return pilotResponse(400);
@@ -24,9 +24,7 @@ export async function POST(request: Request) {
   try {
     const actualRole = await pilotRole(config, result.token);
     jar.set(pilotCookie, result.token, { ...cookieOptions, maxAge: result.maxAge });
-    return pilotRedirect(actualRole === role ? input : {
-      ...input, role: actualRole, run: undefined,
-    });
+    return pilotRedirect({ ...input, role: actualRole });
   } catch {
     await logout(config, result.token);
     return pilotRedirect(input, "forbidden");
