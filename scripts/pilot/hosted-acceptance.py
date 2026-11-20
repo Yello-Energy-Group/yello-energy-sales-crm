@@ -11,7 +11,6 @@ import subprocess
 import sys
 import uuid
 from html.parser import HTMLParser
-from playwright.sync_api import sync_playwright
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import parse_qsl, urlencode, urlsplit
@@ -136,16 +135,46 @@ class App:
 
 @contextmanager
 def rehearsal_page(origin):
-    with sync_playwright() as driver:
-        browser = driver.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN') or None)
-        try:
-            context = browser.new_context(service_workers='block')
-            context.route('**/*', lambda route: route.continue_() if route.request.url.startswith(origin + '/') else route.abort())
-            page = context.new_page()
-            page.set_default_timeout(10000)
-            yield page
-        finally:
-            browser.close()
+    # This standalone runner handles credentials. Give the driver and Chromium
+    # only their runtime settings. Python's protocol logger also reads os.environ.
+    runtime_keys = ('PATH', 'HOME', 'TMPDIR', 'LANG', 'LC_ALL', 'LD_LIBRARY_PATH',
+                    'PLAYWRIGHT_BROWSERS_PATH', 'PLAYWRIGHT_NODEJS_PATH', 'CHROMIUM_BIN',
+                    'XDG_CACHE_HOME', 'XDG_RUNTIME_DIR', 'SSL_CERT_FILE', 'NODE_EXTRA_CA_CERTS')
+    previous = os.environ.copy()
+    os.environ.clear()
+    os.environ.update({k: previous[k] for k in runtime_keys if k in previous})
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as driver:
+            browser = driver.chromium.launch(executable_path=os.environ.get('CHROMIUM_BIN') or None)
+            try:
+                context = browser.new_context(service_workers='block')
+                context.route('**/*', lambda route: route.continue_() if route.request.url.startswith(origin + '/') else route.abort())
+                page = context.new_page()
+                page.set_default_timeout(10000)
+                try:
+                    yield page
+                finally:
+                    primary_failure = sys.exc_info()[0] is not None
+                    try:
+                        logout = context.request.post(origin + '/api/lead-pilot/session',
+                                                      form={'action': 'logout', 'role': 'rep'},
+                                                      headers={'Origin': origin}, max_redirects=0, timeout=10000)
+                        check(logout.status == 303, 'Rehearsal browser logout failed')
+                    except Exception:
+                        if not primary_failure:
+                            raise
+            finally:
+                browser.close()
+    finally:
+        os.environ.clear()
+        os.environ.update(previous)
+
+
+def check_private(cache_control):
+    directives = {part.strip().lower() for part in cache_control.split(',')}
+    check({'private', 'no-store'} <= directives and 'public' not in directives,
+          'Application response was not private and uncached')
 
 
 def form_submission(page, label, action):
@@ -158,13 +187,49 @@ def form_submission(page, label, action):
     return form, button
 
 
-def submit_login(page, credentials):
+def login_redirect_allowed(status, location, origin, destination):
+    return status == 303 and location in (destination, origin + destination)
+
+
+def submit_login(page, credentials, app, item):
+    check(page.url.startswith(app.origin + '/'), 'Application sign-in page has an unexpected origin')
     form, button = form_submission(page, 'Sign in', '/api/lead-pilot/session')
     for label, name in [('Email', 'email'), ('Password', 'password')]:
         field = form.get_by_label(label, exact=True)
         check(field.count() == 1 and field.is_editable(), 'Application credential input unavailable')
         field.fill(credentials[name])
-    button.click()
+    endpoint = app.origin + '/api/lead-pilot/session'
+    destination = '/rep-leads?' + urlencode({'leadId': item, 'run': app.run})
+    accepted = False
+
+    def handle_login(route):
+        nonlocal accepted
+        if route.request.method != 'POST' or not route.request.is_navigation_request():
+            route.abort()
+            return
+        # Inspect the first server response before Chromium gets a redirect.
+        # The request context shares the browser session cookie jar.
+        try:
+            response = route.fetch(max_redirects=0, timeout=10000)
+            try:
+                accepted = login_redirect_allowed(response.status, response.headers.get('location'),
+                                                  app.origin, destination)
+            finally:
+                response.dispose()
+        except Exception:
+            # Driver exceptions can include request details. Report a generic failure below.
+            accepted = False
+        # Complete the POST without a browser redirect. Only a validated GET follows.
+        route.fulfill(status=204)
+
+    page.route(endpoint, handle_login)
+    try:
+        with page.expect_response(lambda r: r.url == endpoint and r.request.method == 'POST'):
+            button.click()
+    finally:
+        page.unroute(endpoint, handle_login)
+    check(accepted, 'Unexpected application sign-in response')
+    page.goto(app.origin + destination)
 
 
 def detail_from_management(page, app, item, credentials=None):
@@ -172,7 +237,7 @@ def detail_from_management(page, app, item, credentials=None):
     if credentials is None:
         page.get_by_role('link', name='Open requested lead', exact=True).click()
     else:
-        submit_login(page, credentials)
+        submit_login(page, credentials, app, item)
     page.get_by_role('heading', name='MCRM 0001', exact=True).wait_for()
     target = urlsplit(page.url)
     check(target.path == '/rep-leads' and sorted(parse_qsl(target.query)) == sorted([('leadId', item), ('run', app.run)]),
@@ -194,6 +259,7 @@ def save_rendered_status(page, app, item, revision, value):
         button.click()
     response = posted.value
     check(response.status == 303 and 'notice=saved' in response.headers.get('location', ''), 'Application status edit did not save')
+    check_private(response.headers.get('cache-control', ''))
     return response.headers.get('x-yello-pilot-revision')
 
 
@@ -367,10 +433,11 @@ def main(args):
             for status, login_fields in [(initial_status, credentials['rep']), (rep_status, None)]:
                 detail_from_management(page, rep_app, FIRST, login_fields)
                 revisions[FIRST] = safe_revision(save_rendered_status(page, rep_app, FIRST, revisions[FIRST], status), revisions[FIRST])
-                page.reload()
+                reload = page.reload()
+                check(reload is not None and reload.status == 200, 'Application detail could not be reopened')
+                check_private(reload.headers.get('cache-control', ''))
                 check(page.get_by_label('Lead Status').input_value() == status,
                       'Independent application reload did not show the edit')
-            page.get_by_role('button', name='Sign out', exact=True).click()
         correction = uuid.uuid4()
         check(db(conflict_count, run=run) == 0, 'Correction started with a prior conflict')
         corrected = mapping(run, correction, revisions[FIRST], corrected_status)

@@ -46,7 +46,7 @@ def check_unusable_forms():
             page.set_content(f'<form action="/api/lead-pilot/{action}" method="post">{widgets}</form>')
             try:
                 if action == 'session':
-                    acceptance.submit_login(page, credentials)
+                    acceptance.submit_login(page, credentials, rep, first)
                 else:
                     acceptance.save_rendered_status(page, rep, first, '4', 'Nurture')
             except acceptance.GateError:
@@ -57,6 +57,21 @@ def check_unusable_forms():
 
 
 check_unusable_forms()
+
+# Only the canonical rep detail is a valid login result.
+destination = '/rep-leads?leadId=' + first + '&run=' + run
+for target in (destination, origin + destination):
+    assert acceptance.login_redirect_allowed(303, target, origin, destination)
+for status, target in [(307, destination), (308, destination), (303, '/lead-management'),
+                       (303, 'https://other.invalid' + destination), (303, None)]:
+    assert not acceptance.login_redirect_allowed(status, target, origin, destination)
+for cache in ('', 'no-store', 'private', 'public, max-age=3600', 'private, no-store, public'):
+    try:
+        acceptance.check_private(cache)
+    except acceptance.GateError:
+        pass
+    else:
+        raise AssertionError('Unsafe cache policy passed')
 
 
 def login(app, email, password='mock-password-canary'):
@@ -114,7 +129,9 @@ with acceptance.rehearsal_page(origin) as page:
     ]:
         acceptance.detail_from_management(page, rep, first, creds)
         assert acceptance.save_rendered_status(page, rep, first, rev, target) == expected
-        page.reload()
+        reload = page.reload()
+        assert reload.status == 200
+        acceptance.check_private(reload.headers.get('cache-control', ''))
         assert page.get_by_label('Lead Status').input_value() == target
 assert 'notice=stale' in edit(rep, first, '4', 'status', 'Working On It').get('Location', '')
 assert manager.page(first).contains('Nurture')

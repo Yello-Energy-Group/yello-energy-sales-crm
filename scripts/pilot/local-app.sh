@@ -32,7 +32,13 @@ for attempt in $(seq 1 30); do
 done
 browser_status=0
 if [ "${2:-browser}" = http ]; then
-  PYTHONDONTWRITEBYTECODE=1 python3 scripts/pilot/http-smoke.py || browser_status=$?
+  # Run the credentialed browser with synthetic secrets and hostile parent diagnostics.
+  DEBUG=pw:api DEBUGP=1 PYTHONDONTWRITEBYTECODE=1 python3 scripts/pilot/http-smoke.py >"$app_tmp/client.log" 2>&1 || browser_status=$?
+  if grep -Eqi 'rep@example[.]invalid|mock-password-canary' "$app_tmp/client.log"; then
+    echo 'Synthetic authentication details appeared in client output' >&2
+    exit 1
+  fi
+  cat "$app_tmp/client.log"
 else
   node scripts/pilot/browser-smoke.cjs "$mode" || browser_status=$?
 fi
