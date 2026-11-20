@@ -34,6 +34,13 @@ def edit(app, item, revision, field, value, use_run=True):
     return app.post('/api/lead-pilot/edit', fields)
 
 
+# A valid signed-out request under the byte limit redirects. One over it is rejected.
+base = b'action=login&role=rep&padding='
+for size, expected in ((6000, 303), (6001, 400)):
+    chunks = iter([base, b'x' * (size - len(base))])
+    assert request(manager.opener, origin + '/api/lead-pilot/session', body=chunks, headers={
+        'Origin': origin, 'Content-Type': 'application/x-www-form-urlencoded',
+    })[0] == expected
 assert manager.page().contains('Sign in')
 assert rep.page(first).contains('Sign in')
 for notice in ('login', 'login', 'throttled'):
@@ -66,7 +73,7 @@ assert 'notice=forbidden' in edit(rep, second, '2', 'status', 'Nurture').get('Lo
 assert 'notice=invalid' in edit(rep, first, '4', 'status', 'Qualified').get('Location', '')
 assert rep.edit_status(first, '4', 'Nurture') == '5'
 assert 'notice=stale' in edit(rep, first, '4', 'status', 'Working On It').get('Location', '')
-assert [form['value'] for form in rep.page(first).forms if form.get('field') == 'status'] == ['Nurture']
+assert [form.controls['value'] for form in rep.page(first).forms if form.controls.get('field') == 'status'] == ['Nurture']
 assert manager.page(first).contains('Nurture')
 assert edit(manager, first, '5', 'owner', '').get('X-Yello-Pilot-Revision') == '6'
 assert rep.page().contains('No leads available.')

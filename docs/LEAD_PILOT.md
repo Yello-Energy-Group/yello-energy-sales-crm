@@ -4,13 +4,7 @@ The two existing lead routes can connect to `yello-crm-test` for this pilot. `/l
 
 ## Local verification
 
-Use an empty disposable PostgreSQL cluster with `psql` available. Connect as its bootstrap superuser. A cluster initialized with `initdb --username=postgres` already has the role the migration uses. Once it is running locally, use the actual local port in this command.
-
-```sh
-PGHOST=127.0.0.1 PGPORT=55432 PGUSER=postgres PGDATABASE=postgres scripts/pilot/local-postgres.sh
-```
-
-The same fixture works when the disposable cluster has a different bootstrap superuser. That user creates the fixture's `postgres` role if needed. `scripts/pilot/local-postgres.sh` builds the source fixture, verifies the migration guards and compares the full synthetic reference sets. The SQL acceptance runs under PostgreSQL's actual `anon`, `authenticated` and `service_role` roles. It rolls back the fixture identities and rehearsal changes.
+Run `scripts/pilot/local-postgres.sh` as an unprivileged user with `initdb`, `pg_ctl`, and `psql` on PATH. The script starts its own temporary cluster on a private Unix socket, exercises the migration and rollback with synthetic data, then removes the cluster. Pass `pilot_owner` to exercise a different bootstrap role. All fixture connections ignore inherited PostgreSQL connection settings. In environments that disable Unix sockets, run `scripts/pilot/local-postgres.sh postgres --loopback` to use a temporary loopback port and a freshly generated, cluster-specific SCRAM credential.
 
 Run `scripts/pilot/local-app.sh hosted http` for production HTTP handler checks with mocked Supabase Auth and PostgREST. Run `scripts/pilot/local-app.sh hosted` and `scripts/pilot/local-app.sh prototype` for Chromium and Playwright checks in each mode. Set `CHROMIUM_BIN` when using a headless shell at a different path. The test runner resolves Playwright from `CODEX_PRIMARY_RUNTIME_NODE_MODULES`.
 

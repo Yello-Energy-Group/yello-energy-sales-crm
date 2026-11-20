@@ -69,6 +69,15 @@ class Rest:
         return json.loads(payload) if status == 200 else None
 
 
+class Form:
+    def __init__(self, attrs):
+        self.action = attrs.get('action', '')
+        self.method = attrs.get('method', 'get').lower()
+        self.controls = {}
+        self.options = {}
+        self.can_submit = False
+
+
 class Screen(HTMLParser):
     def __init__(self, html):
         super().__init__()
@@ -87,13 +96,20 @@ class Screen(HTMLParser):
         if tag == 'a' and attrs.get('href'):
             self.links.append(attrs['href'])
         if tag == 'form':
-            self.current = {'action_path': attrs.get('action')}
-        if self.current is not None and tag == 'input' and attrs.get('type') == 'hidden':
-            self.current[attrs['name']] = attrs.get('value', '')
-        if self.current is not None and tag == 'select':
-            self.selection = attrs.get('name')
-        if self.selection and tag == 'option' and 'selected' in attrs:
-            self.current[self.selection] = attrs.get('value', '')
+            self.current = Form(attrs)
+        if self.current is None or 'disabled' in attrs:
+            return
+        if tag == 'input' and attrs.get('type') == 'hidden' and attrs.get('name'):
+            self.current.controls[attrs['name']] = attrs.get('value', '')
+        elif tag == 'select' and attrs.get('name'):
+            self.selection = attrs['name']
+            self.current.options[self.selection] = set()
+        elif tag == 'option' and self.selection and 'value' in attrs:
+            self.current.options[self.selection].add(attrs['value'])
+            if 'selected' in attrs:
+                self.current.controls[self.selection] = attrs['value']
+        elif tag == 'button' and attrs.get('type', 'submit') == 'submit':
+            self.current.can_submit = not any(key in attrs for key in ('formaction', 'formmethod', 'name'))
 
     def handle_endtag(self, tag):
         if tag == 'script':
@@ -143,11 +159,15 @@ class App:
 
     def edit_status(self, item, expected, value):
         screen = self.page(item)
-        forms = [form for form in screen.forms if form.get('field') == 'status']
-        check(len(forms) == 1 and forms[0].get('revision') == expected and forms[0].get('run') == self.run,
-              'Application edit form did not hold the tracked checkpoint revision')
-        response = self.post('/api/lead-pilot/edit', {'role': self.role, 'item': item, 'run': self.run,
-                                                    'field': 'status', 'revision': expected, 'value': value})
+        forms = [form for form in screen.forms if form.controls.get('field') == 'status']
+        check(len(forms) == 1, 'Application status form was unavailable')
+        form = forms[0]
+        check(form.method == 'post' and form.action == '/api/lead-pilot/edit' and form.can_submit,
+              'Application status form did not offer the expected same-origin submission')
+        expected_controls = {'role': self.role, 'item': item, 'run': self.run, 'revision': expected, 'field': 'status'}
+        check({k: v for k, v in form.controls.items() if k != 'value'} == expected_controls
+              and value in form.options.get('value', set()), 'Application form or status choice did not match the rehearsal')
+        response = self.post(form.action, {**form.controls, 'value': value})
         check('notice=saved' in response.get('Location', ''), 'Application status edit did not save')
         return response.get('X-Yello-Pilot-Revision')
 
@@ -282,10 +302,31 @@ def main(args):
             next_revision = rest.rpc(manager, 'set_owner', {'p_item_id': item, 'p_expected': revisions[item], 'p_owner': owner, 'p_run': run})
             revisions[item] = safe_revision(next_revision, revisions[item])
 
+        def verify_owners(first_owner, second_owner):
+            rows = rest.rpc(manager, 'management_leads')
+            check(len(rows) == 2 and {row['item_id']: (row['owner_id'], row['revision']) for row in rows} == {
+                FIRST: (first_owner, revisions[FIRST]), SECOND: (second_owner, revisions[SECOND])
+            }, 'Management did not confirm both actual owners and revisions')
+
+        def verify_access_lost():
+            check(rest.rpc(rep, 'rep_leads') == [] and rest.rpc(rep, 'rep_leads', {'p_item_id': FIRST}) == [],
+                  'Same rep session retained direct list or detail access')
+            rest.rpc(rep, 'set_status', {'p_item_id': FIRST, 'p_expected': revisions[FIRST],
+                                        'p_status': rep_status, 'p_run': run}, expected=403)
+            check(apps['rep'].page().contains('No leads available.') and apps['rep'].page(FIRST).contains('Lead unavailable.'),
+                  'Same rep application session retained access after assignment changed')
+
+        rep_a, rep_b = str(args.rep_a), str(args.rep_b)
+        assign(SECOND, rep_b)
+        assign(FIRST, rep_a)
+        verify_owners(rep_a, rep_b)
+        check([row['item_id'] for row in rest.rpc(rep, 'rep_leads', {'p_item_id': FIRST})] == [FIRST]
+              and [row['item_id'] for row in rest.rpc(rep, 'rep_leads')] == [FIRST], 'Rep did not have access before clearing')
         assign(FIRST, None)
-        check(rest.rpc(rep, 'rep_leads', {'p_item_id': FIRST}) == [], 'Unassigned direct detail was visible')
-        assign(SECOND, str(args.rep_b))
-        assign(FIRST, str(args.rep_a))
+        verify_owners(None, rep_b)
+        verify_access_lost()
+        assign(FIRST, rep_a)
+        verify_owners(rep_a, rep_b)
         basis = {'p_item_id': FIRST, 'p_expected': revisions[FIRST], 'p_run': run}
         rest.rpc(rep, 'set_owner', {**basis, 'p_owner': str(args.rep_a)}, expected=403)
         rest.rpc(rep, 'set_cost', {'p_item_id': FIRST, 'p_expected': revisions[FIRST], 'p_cost': original[FIRST]['lead_cost']}, expected=403)
@@ -298,8 +339,8 @@ def main(args):
               'Rep screen did not preserve the exact assignment scope')
         check(apps['rep'].page(SECOND).contains('Lead unavailable.'), 'Other rep application detail was visible')
         revisions[FIRST] = safe_revision(apps['rep'].edit_status(FIRST, revisions[FIRST], rep_status), revisions[FIRST])
-        status_forms = [form for form in apps['rep'].page(FIRST).forms if form.get('field') == 'status']
-        check(len(status_forms) == 1 and status_forms[0].get('value') == rep_status, 'Independent application reload did not show the edit')
+        status_forms = [form for form in apps['rep'].page(FIRST).forms if form.controls.get('field') == 'status']
+        check(len(status_forms) == 1 and status_forms[0].controls.get('value') == rep_status, 'Independent application reload did not show the edit')
         correction = uuid.uuid4()
         check(db(conflict_count, run=run) == 0, 'Correction started with a prior conflict')
         corrected = mapping(run, correction, revisions[FIRST], corrected_status)
@@ -313,12 +354,9 @@ def main(args):
         check(set(manager_rows) == {FIRST, SECOND} and manager_rows[FIRST]['lead_status'] == rep_status
               and manager_rows[SECOND]['lead_status'] == original[SECOND]['lead_status']
               and all(manager_rows[item]['revision'] == revisions[item] for item in (FIRST, SECOND)), 'Management did not reconcile both rows after correction')
-        assign(FIRST, str(args.rep_b))
-        check(rest.rpc(rep, 'rep_leads') == [] and rest.rpc(rep, 'rep_leads', {'p_item_id': FIRST}) == [], 'Same rep session retained direct read access')
-        rest.rpc(rep, 'set_status', {'p_item_id': FIRST, 'p_expected': revisions[FIRST], 'p_status': rep_status, 'p_run': run}, expected=403)
-        check(apps['rep'].page().contains('No leads available.') and apps['rep'].page(FIRST).contains('Lead unavailable.'),
-              'Same rep application session retained access after reassignment')
-        check(len(rest.rpc(manager, 'management_leads')) == 2, 'Management lost access during reassignment')
+        assign(FIRST, rep_b)
+        verify_owners(rep_b, rep_b)
+        verify_access_lost()
     finally:
         try:
             if revisions is not None:

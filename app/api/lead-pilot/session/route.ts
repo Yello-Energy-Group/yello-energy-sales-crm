@@ -1,7 +1,6 @@
 import { cookies } from "next/headers";
 import { pilotForm, pilotRedirect, pilotResponse } from "@/lib/leads/pilot/forms";
 import { login, logout, pilotCookie, pilotRole, validToken } from "@/lib/leads/pilot/server";
-import { unavailablePilotItem } from "@/lib/leads/pilot/values";
 
 export async function POST(request: Request) {
   const input = await pilotForm(request);
@@ -26,7 +25,7 @@ export async function POST(request: Request) {
     const actualRole = await pilotRole(config, result.token);
     jar.set(pilotCookie, result.token, { ...cookieOptions, maxAge: result.maxAge });
     return pilotRedirect(actualRole === role ? input : {
-      ...input, role: actualRole, item: input.item === unavailablePilotItem ? unavailablePilotItem : undefined, run: undefined,
+      ...input, role: actualRole, run: undefined,
     });
   } catch {
     await logout(config, result.token);

@@ -11,9 +11,27 @@ export async function pilotForm(request: Request) {
   if (!config) return pilotResponse(404);
   if (request.headers.get("origin") !== config.appOrigin) return pilotResponse(403);
   if (request.headers.get("content-type")?.split(";", 1)[0] !== "application/x-www-form-urlencoded") return pilotResponse(400);
-  const body = await request.text();
-  if (body.length > 6_000) return pilotResponse(400);
-  const form = new URLSearchParams(body);
+  const reader = request.body?.getReader();
+  if (!reader) return pilotResponse(400);
+  const buffer = new Uint8Array(6_000);
+  let size = 0;
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      if (size + chunk.value.byteLength > buffer.length) {
+        await reader.cancel();
+        return pilotResponse(400);
+      }
+      buffer.set(chunk.value, size);
+      size += chunk.value.byteLength;
+    }
+  } catch {
+    return pilotResponse(400);
+  } finally {
+    reader.releaseLock();
+  }
+  const form = new URLSearchParams(new TextDecoder().decode(buffer.subarray(0, size)));
   const fields = [...form.keys()];
   if (fields.length !== new Set(fields).size) return pilotResponse(400);
   const role = form.get("role");
