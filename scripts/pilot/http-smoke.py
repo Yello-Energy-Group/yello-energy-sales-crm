@@ -48,7 +48,7 @@ def check_unusable_forms():
                 if action == 'session':
                     acceptance.submit_login(page, credentials, rep, first)
                 else:
-                    acceptance.save_rendered_status(page, rep, first, '4', 'Nurture')
+                    acceptance.save_rendered_status(page, rep, first, {first: '4'}, 'Nurture')
             except acceptance.GateError:
                 pass
             else:
@@ -123,12 +123,14 @@ assert 'notice=forbidden' in edit(rep, first, '4', 'owner', rep_b).get('Location
 assert 'notice=forbidden' in edit(rep, second, '2', 'status', 'Nurture').get('Location', '')
 assert 'notice=invalid' in edit(rep, first, '4', 'status', 'Qualified').get('Location', '')
 with acceptance.rehearsal_page(origin) as page:
-    for rev, target, expected, creds in [
-        ('4', 'Working On It', '5', {'email': 'rep@example.invalid', 'password': 'mock-password-canary'}),
-        ('5', 'Nurture', '6', None),
+    revisions = {first: '4', second: '2'}
+    for target, expected, creds in [
+        ('Working On It', '5', {'email': 'rep@example.invalid', 'password': 'mock-password-canary'}),
+        ('Nurture', '6', None),
     ]:
         acceptance.detail_from_management(page, rep, first, creds)
-        assert acceptance.save_rendered_status(page, rep, first, rev, target) == expected
+        acceptance.save_rendered_status(page, rep, first, revisions, target)
+        assert revisions == {first: expected, second: '2'}
         reload = page.reload()
         assert reload.status == 200
         acceptance.check_private(reload.headers.get('cache-control', ''))

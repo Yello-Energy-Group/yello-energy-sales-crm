@@ -244,7 +244,7 @@ def detail_from_management(page, app, item, credentials=None):
           'Role transition lost the requested lead or rehearsal')
 
 
-def save_rendered_status(page, app, item, revision, value):
+def save_rendered_status(page, app, item, revisions, value):
     action = '/api/lead-pilot/edit'
     form, button = form_submission(page, 'Save status', action)
     select = form.locator('select[name="value"]')
@@ -253,14 +253,23 @@ def save_rendered_status(page, app, item, revision, value):
     select.select_option(value)
     # FormData preserves duplicate names and applies the browser's successful-control rules.
     fields = form.evaluate('(form) => Array.from(new FormData(form).entries())')
-    expected = {'role': 'rep', 'item': item, 'run': app.run, 'revision': revision, 'field': 'status', 'value': value}
+    expected = {'role': 'rep', 'item': item, 'run': app.run, 'revision': revisions[item], 'field': 'status', 'value': value}
     check(len(fields) == len(expected) and dict(fields) == expected, 'Application form does not match the rehearsal')
     with page.expect_response(lambda r: r.url == app.origin + action and r.request.method == 'POST') as posted:
-        button.click()
-    response = posted.value
-    check(response.status == 303 and 'notice=saved' in response.headers.get('location', ''), 'Application status edit did not save')
-    check_private(response.headers.get('cache-control', ''))
-    return response.headers.get('x-yello-pilot-revision')
+        button.click(no_wait_after=True)
+    record_status_save(posted.value, item, revisions)
+    saved_query = urlencode({'leadId': item, 'run': app.run, 'notice': 'saved'})
+    page.wait_for_url(app.origin + '/rep-leads?' + saved_query, wait_until='domcontentloaded')
+
+
+def record_status_save(response, item, revisions):
+    headers = response.headers
+    check(response.status == 303, 'Unexpected application status edit response')
+    # Once the server acknowledges a committed revision, cleanup needs it even
+    # if the redirect, cache policy, or subsequent detail check fails.
+    revisions[item] = safe_revision(headers.get('x-yello-pilot-revision'), revisions[item])
+    check('notice=saved' in headers.get('location', ''), 'Application status edit did not save')
+    check_private(headers.get('cache-control', ''))
 
 
 def db(sql, **parameters):
@@ -432,7 +441,7 @@ def main(args):
         with rehearsal_page(args.app_origin) as page:
             for status, login_fields in [(initial_status, credentials['rep']), (rep_status, None)]:
                 detail_from_management(page, rep_app, FIRST, login_fields)
-                revisions[FIRST] = safe_revision(save_rendered_status(page, rep_app, FIRST, revisions[FIRST], status), revisions[FIRST])
+                save_rendered_status(page, rep_app, FIRST, revisions, status)
                 reload = page.reload()
                 check(reload is not None and reload.status == 200, 'Application detail could not be reopened')
                 check_private(reload.headers.get('cache-control', ''))
