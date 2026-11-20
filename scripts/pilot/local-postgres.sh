@@ -133,7 +133,7 @@ from uuid import uuid4
 spec = importlib.util.spec_from_file_location('pilot', 'scripts/pilot/hosted-acceptance.py')
 pilot = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pilot)
-manager, rep_a, rep_b, run = (str(uuid4()) for _ in range(4))
+manager, rep_a, rep_b = (str(uuid4()) for _ in range(3))
 db = pilot.db
 snapshot = """SELECT jsonb_object_agg(item_id, to_jsonb(l) - 'revision') FROM yello_lead_pilot.leads l;"""
 before = db(snapshot)
@@ -142,27 +142,30 @@ db("""INSERT INTO auth.users (id) VALUES (:'manager'), (:'rep_a'), (:'rep_b');
         (:'manager', 'management', true, false, 'Fixture manager'),
         (:'rep_a', 'rep', true, true, 'Fixture A'), (:'rep_b', 'rep', true, true, 'Fixture B');
       SELECT to_jsonb(true);""", manager=manager, rep_a=rep_a, rep_b=rep_b)
-revisions = db("SELECT yello_lead_pilot.begin_rehearsal(:'run', :'manager', :'rep_a', :'rep_b');",
-               run=run, manager=manager, rep_a=rep_a, rep_b=rep_b)
-as_actor = "BEGIN; SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = :'actor'; "
-for item, owner in [(pilot.FIRST, rep_a), (pilot.SECOND, rep_b)]:
-    revisions[item] = db(as_actor + "SELECT to_jsonb(public.yello_pilot_set_owner(:'item', :'rev', :'owner', :'run')); COMMIT;",
-                         actor=manager, item=item, rev=revisions[item], owner=owner, run=run)
-edited = db(as_actor + "SELECT to_jsonb(public.yello_pilot_set_status(:'item', :'rev', 'Nurture', :'run')); COMMIT;",
-            actor=rep_a, item=pilot.FIRST, rev=revisions[pilot.FIRST], run=run)
-assert db(snapshot) != before
-try:
-    pilot.record_status_save(SimpleNamespace(status=303, headers={
-        'location': '/rep-leads?notice=saved', 'x-yello-pilot-revision': edited, 'cache-control': 'public',
-    }), pilot.FIRST, revisions)
-except pilot.GateError as error:
-    assert 'private and uncached' in str(error)
-else:
-    raise AssertionError('Unsafe cache policy accepted')
-finally:
-    restored = db("SELECT yello_lead_pilot.restore_rehearsal(:'run', :'first', :'second');",
-                  run=run, first=revisions[pilot.FIRST], second=revisions[pilot.SECOND])
-assert set(restored) == {pilot.FIRST, pilot.SECOND}
-assert db(snapshot) == before
-print('Both pilot rows restored after a committed status edit failed its cache check.')
+for http_status, cache, reason in [(303, 'public', 'private and uncached'),
+                                   (302, 'private, no-store', 'status edit response')]:
+    run = str(uuid4())
+    revisions = db("SELECT yello_lead_pilot.begin_rehearsal(:'run', :'manager', :'rep_a', :'rep_b');",
+                   run=run, manager=manager, rep_a=rep_a, rep_b=rep_b)
+    as_actor = "BEGIN; SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub = :'actor'; "
+    for item, owner in [(pilot.FIRST, rep_a), (pilot.SECOND, rep_b)]:
+        revisions[item] = db(as_actor + "SELECT to_jsonb(public.yello_pilot_set_owner(:'item', :'rev', :'owner', :'run')); COMMIT;",
+                             actor=manager, item=item, rev=revisions[item], owner=owner, run=run)
+    edited = db(as_actor + "SELECT to_jsonb(public.yello_pilot_set_status(:'item', :'rev', 'Nurture', :'run')); COMMIT;",
+                actor=rep_a, item=pilot.FIRST, rev=revisions[pilot.FIRST], run=run)
+    assert db(snapshot) != before
+    try:
+        pilot.record_status_save(SimpleNamespace(status=http_status, headers={
+            'location': '/rep-leads?notice=saved', 'x-yello-pilot-revision': edited, 'cache-control': cache,
+        }), pilot.FIRST, revisions)
+    except pilot.GateError as error:
+        assert reason in str(error)
+    else:
+        raise AssertionError('Invalid save response accepted')
+    finally:
+        restored = db("SELECT yello_lead_pilot.restore_rehearsal(:'run', :'first', :'second');",
+                      run=run, first=revisions[pilot.FIRST], second=revisions[pilot.SECOND])
+    assert set(restored) == {pilot.FIRST, pilot.SECOND}
+    assert db(snapshot) == before
+    print(f'Both pilot rows restored after rejection of HTTP {http_status} with cache policy {cache}.')
 PY

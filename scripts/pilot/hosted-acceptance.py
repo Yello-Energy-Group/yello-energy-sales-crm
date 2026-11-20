@@ -264,10 +264,10 @@ def save_rendered_status(page, app, item, revisions, value):
 
 def record_status_save(response, item, revisions):
     headers = response.headers
-    check(response.status == 303, 'Unexpected application status edit response')
     # Once the server acknowledges a committed revision, cleanup needs it even
     # if the redirect, cache policy, or subsequent detail check fails.
     revisions[item] = safe_revision(headers.get('x-yello-pilot-revision'), revisions[item])
+    check(response.status == 303, 'Unexpected application status edit response')
     check('notice=saved' in headers.get('location', ''), 'Application status edit did not save')
     check_private(headers.get('cache-control', ''))
 
