@@ -35,6 +35,7 @@ export type CrmNavPage =
 type CrmSidebarNavProps = {
   active: CrmNavPage;
   activeClass?: string;
+  previewRep?: string;
   view: "management" | "rep";
 };
 
@@ -128,7 +129,7 @@ const managementItems: NavGroup[] = [
       { id: "m-calendar", key: "rep-leads", href: "/rep-leads", icon: "▦", label: "Calendar" },
       { id: "m-comms-integrations", icon: "↗", label: "SMS · Phone · Gmail", status: "planned" },
       { id: "m-social-integrations", icon: "↗", label: "WhatsApp · Messenger · Zendesk", status: "planned" },
-      { id: "m-notifications", icon: "●", label: "System Notifications", status: "planned" },
+      { id: "m-notifications", key: "rep-notifications", href: "/rep-notifications?view=management", icon: "●", label: "System Notifications" },
     ],
   },
   {
@@ -256,7 +257,7 @@ const repItems: NavGroup[] = [
   },
 ];
 
-export function CrmSidebarNav({ active, activeClass = "active", view }: CrmSidebarNavProps) {
+export function CrmSidebarNav({ active, activeClass = "active", view, previewRep }: CrmSidebarNavProps) {
   const items = view === "management" ? managementItems : repItems;
   const calculatorActive = active === "stc-calculator" || active === "prc-calculator" || active === "finance-calculator";
   const classFor = (key: CrmNavPage) => key === active || (key === "finance-calculator" && calculatorActive) ? activeClass : undefined;
@@ -271,7 +272,7 @@ export function CrmSidebarNav({ active, activeClass = "active", view }: CrmSideb
           <summary className="crm-nav-group"><span>{group.label}</span><b aria-hidden="true">⌄</b></summary>
           <div className="crm-nav-links">
             {group.items.map((item) => item.href && item.key ? (
-              <Link href={item.href} className={`crm-nav-subitem ${classFor(item.key) ?? ""}`} key={`${view}-${item.id}`}>
+              <Link href={item.id === "r-notifications" && previewRep ? `/rep-notifications?rep=${encodeURIComponent(previewRep)}` : item.href} className={`crm-nav-subitem ${classFor(item.key) ?? ""}`} key={`${view}-${item.id}`}>
                 <span>{item.icon}</span><em>{item.label}</em>
               </Link>
             ) : (

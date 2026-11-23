@@ -72,7 +72,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
   };
 
   return <main className={styles.app}>
-    <aside className={styles.sidebar}><div className={styles.logo}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div><CrmSidebarNav active="deals" view={view} /></aside>
+    <aside className={styles.sidebar}><div className={styles.logo}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div><CrmSidebarNav active="deals" view={view} previewRep={repName} /></aside>
     <section className={styles.workspace}>
       <header className={styles.topbar}><div><span>DEAL COMMAND</span><strong>{view === "rep" ? `My Deals · ${repName}` : "Pipeline control tower"}</strong></div><div className={styles.switch}><button className={view === "rep" ? styles.active : ""} onClick={() => { setView("rep"); setPage("summary"); }}>Rep view</button><button className={view === "management" ? styles.active : ""} onClick={() => { setView("management"); setPage("summary"); }}>Management</button></div></header>
       <nav className={styles.dealTabs} aria-label="Deal workspace pages">{tabs.map((tab) => <button key={tab.key} disabled={!selected && tab.key !== "summary" && tab.key !== "pipeline"} className={page === tab.key ? styles.activeTab : ""} onClick={() => setPage(tab.key)}><i>{tab.number}</i><span>{tab.label}</span></button>)}</nav>

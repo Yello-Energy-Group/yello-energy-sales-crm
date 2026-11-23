@@ -27,6 +27,8 @@ export type ReactivationEvent = {
   at: string;
   action: "Reassign" | "Reopen" | "New Deal";
   resultId: string;
+  notifyOwner?: boolean;
+  contactDueAt?: string;
 };
 
 export function loadReactivationEvents(): ReactivationEvent[] {
@@ -45,7 +47,7 @@ export function reactivationAction({ kind, stage }: ReactivationRecord): Reactiv
   return "Reassign";
 }
 
-export function allocateForReactivation(record: ReactivationRecord, assignedTo: string, note: string) {
+export function allocateForReactivation(record: ReactivationRecord, assignedTo: string, note: string, contactDueAt?: string) {
   const rep = reactivationReps.find((person) => person.id === assignedTo);
   if (!rep || !note.trim()) throw new Error("Select a rep and enter a short handover note.");
   const history = loadReactivationEvents();
@@ -60,6 +62,8 @@ export function allocateForReactivation(record: ReactivationRecord, assignedTo: 
     note: note.trim(),
     at: new Date().toISOString(),
     action,
+    notifyOwner: true,
+    contactDueAt,
     resultId: action === "New Deal" ? `DEAL-LOCAL-${crypto.randomUUID().slice(0, 8).toUpperCase()}` : record.id,
   };
   window.localStorage.setItem(storageKey, JSON.stringify([event, ...history]));
@@ -70,13 +74,17 @@ export function applyLeadReactivation(lead: LeadSummary, events: ReactivationEve
   const latest = events.find((event) => event.record.kind === "Lead" && event.resultId === lead.id);
   if (!latest) return lead;
   const reopened = events.find((event) => event.record.kind === "Lead" && event.resultId === lead.id && event.action === "Reopen");
+  const scheduled = events.find((event) => event.record.kind === "Lead" && event.resultId === lead.id && (event.contactDueAt || event.action === "Reopen"));
   const lastUpdate = lead.lastUpdatedAt ?? lead.leadCreationDate;
   return {
     ...lead,
     leadOwner: latest.assignedTo,
     ...(latest.at >= lastUpdate ? { nextAction: latest.note, lastActivity: "Reactivation assignment", lastUpdatedAt: latest.at } : {}),
     ...(reopened && reopened.at >= lastUpdate ? {
-      leadStatus: "Working On It", statusChangedAt: reopened.at, contactDueAt: undefined, contactScheduleSetAt: undefined,
+      leadStatus: "Working On It", statusChangedAt: reopened.at,
+    } : {}),
+    ...(scheduled && scheduled.at >= (lead.contactScheduleSetAt ?? lastUpdate) ? {
+      contactDueAt: scheduled.contactDueAt, contactScheduleSetAt: scheduled.contactDueAt ? scheduled.at : undefined,
     } : {}),
   };
 }

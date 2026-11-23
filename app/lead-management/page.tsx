@@ -436,7 +436,7 @@ export default function LeadManagementPage() {
   const fromInputRef = useRef<HTMLInputElement>(null);
   const toInputRef = useRef<HTMLInputElement>(null);
 
-  const repNames = useMemo(() => teamRepSlots.filter((name) => name !== "New User"), []);
+  const repNames = useMemo(() => [...teamRepSlots.filter((name) => name !== "New User"), "Unassigned"], []);
 
   const periodLeads = useMemo(() => {
     const from = dateFrom ? new Date(`${dateFrom}T00:00:00`) : null;
@@ -759,7 +759,7 @@ export default function LeadManagementPage() {
                       <td><strong className={styles.leadId}>{lead.id}</strong></td>
                       <td><Link className={styles.clientLink} href={`/client-profile?leadId=${lead.id}`}>{lead.clientName}<span>Open record →</span></Link></td>
                       <td><span className={`${styles.status} ${styles[lead.leadStatus.toLowerCase().replace(/[^a-z0-9]/g, "")]}`}>{lead.leadStatus}</span>{actionFlags.get(lead.id)?.needsAction && <span className={styles.actionFlag} title={actionFlags.get(lead.id)?.reason}>Need Attention</span>}</td>
-                      <td><span className={styles.owner}><i>{lead.leadOwner.split(" ").map((part) => part[0]).join("")}</i>{lead.leadOwner}</span></td>
+                      <td><span className={styles.owner}><i>{lead.leadOwner.split(" ").map((part) => part[0]).join("")}</i>{lead.leadOwner}</span>{lead.leadOwner === "Unassigned" && <Link href={`/reactivation?leadId=${encodeURIComponent(lead.id)}`}>Allocate lead →</Link>}</td>
                       <td>{lead.leadSource}</td>
                       <td>{lead.billAmount !== undefined ? `$${lead.billAmount.toLocaleString("en-AU")}` : "Not Given"}</td>
                       <td>{lead.bookDateTime ? dateTimeFormatter.format(new Date(lead.bookDateTime)) : lead.contactDueAt ? <span className={styles.contactDue}>Contact by {dateTimeFormatter.format(new Date(lead.contactDueAt))}</span> : <span className={styles.actionFlag}>Contact time required</span>}</td>

@@ -46,6 +46,7 @@ export default function ReactivationPage() {
   const [selection, setSelection] = useState("");
   const [rep, setRep] = useState("");
   const [note, setNote] = useState("");
+  const [contactDue, setContactDue] = useState("");
   const [error, setError] = useState("");
   const [lastSaved, setLastSaved] = useState<ReactivationEvent>();
 
@@ -56,6 +57,8 @@ export default function ReactivationPage() {
       setEvents(current);
     };
     refresh();
+    const leadId = new URLSearchParams(window.location.search).get("leadId");
+    if (leadId) { setQuery(leadId); setSelection(`Lead:${leadId}`); }
     window.addEventListener("storage", refresh);
     return () => window.removeEventListener("storage", refresh);
   }, []);
@@ -77,6 +80,7 @@ export default function ReactivationPage() {
     setSelection(recordKey(record));
     setRep("");
     setNote("");
+    setContactDue("");
     setError("");
     setLastSaved(undefined);
   }
@@ -93,7 +97,9 @@ export default function ReactivationPage() {
         setError("This record changed. Check the current owner and stage before assigning.");
         return;
       }
-      const saved = allocateForReactivation(current, rep, note);
+      const due = contactDue ? new Date(contactDue) : undefined;
+      if (due && !Number.isFinite(due.getTime())) throw new Error("Enter a valid contact deadline.");
+      const saved = allocateForReactivation(current, rep, note, due?.toISOString());
       const updated = loadReactivationEvents();
       setRecords(readRecords(updated));
       setEvents(updated);
@@ -149,6 +155,7 @@ export default function ReactivationPage() {
                   <form className={styles.form} onSubmit={assign}>
                     <p>{action === "New Deal" ? "Create a linked follow-up deal and keep the original sale closed." : action === "Reopen" ? "Reopen this record and keep its previous notes and outcome in history." : "Keep the current stage and change who owns the record."}</p>
                     <label>Assign to<select required value={rep} onChange={(event) => setRep(event.target.value)}><option value="">Select a rep</option>{reactivationReps.filter((person) => action !== "Reassign" || person.shortName !== selected.owner).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
+                    {selected.kind === "Lead" && <label>Contact due (optional)<input type="datetime-local" value={contactDue} onChange={(event) => setContactDue(event.target.value)} /></label>}
                     <label>Handover note<textarea required maxLength={500} rows={4} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Why should the rep follow up?" /></label>
                     <button className={styles.primary} type="submit" disabled={!rep || !note.trim()}>{action === "New Deal" ? "Create and assign deal" : action === "Reopen" ? "Reopen and assign" : "Reassign"}</button>
                   </form>

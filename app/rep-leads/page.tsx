@@ -278,7 +278,7 @@ export default function RepLeadViewPage() {
 
   const saveMissedReason = () => {
     if (!selectedMissedReview || !missReasonDraft.trim()) { setWorkMessage("Add the reason for the missed contact time."); return; }
-    const updated = loadMissedContactReviews().map((item) => item.id === selectedMissedReview.id ? { ...item, reason: missReasonDraft.trim(), status: "Pending management review" as const } : item);
+    const updated = loadMissedContactReviews().map((item) => item.id === selectedMissedReview.id ? { ...item, reason: missReasonDraft.trim(), submittedAt: new Date().toISOString(), status: "Pending management review" as const } : item);
     saveMissedContactReviews(updated);
     setMissedReviews(updated);
     const entry: LeadWorkEntry = { id: crypto.randomUUID(), leadId: selectedMissedReview.leadId, createdAt: new Date().toISOString(), kind: "Missed Deadline", detail: `Rep reason submitted for management review: ${missReasonDraft.trim()}` };
@@ -364,7 +364,7 @@ export default function RepLeadViewPage() {
         <div className={base.logoWrap}>
           <Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority />
         </div>
-        <CrmSidebarNav active="rep-leads" activeClass={base.active} view="rep" />
+        <CrmSidebarNav active="rep-leads" activeClass={base.active} view="rep" previewRep={signedInRep} />
         <section className={base.supportCard}>
           <span>Your Focus</span>
           <strong>Make the connection count.</strong>

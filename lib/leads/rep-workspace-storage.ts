@@ -10,7 +10,7 @@ export const QUALIFIED_LEADS_KEY = "yello-qualified-leads-v1";
 export const CREATED_REP_LEADS_KEY = "yello-created-rep-leads-v1";
 export const MISSED_CONTACT_REVIEWS_KEY = "yello-missed-contact-reviews-v1";
 
-export type MissedContactReview = { id: string; leadId: string; dueAt: string; detectedAt: string; reason: string; status: "Reason needed" | "Pending management review" | "Reviewed"; leadOwner?: string; clientName?: string; reviewedAt?: string; reviewedBy?: string };
+export type MissedContactReview = { id: string; leadId: string; dueAt: string; detectedAt: string; reason: string; status: "Reason needed" | "Pending management review" | "Reviewed"; leadOwner?: string; clientName?: string; submittedAt?: string; reviewedAt?: string; reviewedBy?: string };
 
 export function uniqueMissedContactReviews(reviews: MissedContactReview[]) {
   const seen = new Set<string>();
@@ -44,7 +44,7 @@ export function loadCreatedRepLeads(): LeadSummary[] {
   if (typeof window === "undefined") return [];
   try {
     const value: unknown = JSON.parse(window.localStorage.getItem(CREATED_REP_LEADS_KEY) ?? "[]");
-    return Array.isArray(value) ? value.filter((lead): lead is LeadSummary => Boolean(lead && typeof lead === "object" && typeof lead.id === "string" && typeof lead.clientName === "string" && lead.leadOwner === "Jack")) : [];
+    return Array.isArray(value) ? value.filter((lead): lead is LeadSummary => Boolean(lead && typeof lead === "object" && typeof lead.id === "string" && typeof lead.clientName === "string" && typeof lead.leadOwner === "string")) : [];
   } catch { return []; }
 }
 

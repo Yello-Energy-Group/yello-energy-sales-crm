@@ -184,37 +184,35 @@ export default function LeadCreationPage() {
     event.preventDefault();
     setAttempted(true);
     if (!formReady) return;
-    if (repMode) {
-      if (createdLeadId) return;
-      const createdAt = new Date();
-      const id = `LOCAL-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-      const lead: LeadSummary = {
-        id,
-        leadCost: 0,
-        leadOwner: "Jack",
-        leadStatus: "New Lead",
-        leadType: form.leadType,
-        leadSource: form.leadSource,
-        clientName: form.clientName.trim(),
-        location: [form.location.trim(), form.suburb.trim(), form.postcode.trim()].filter(Boolean).join(", "),
-        companyName: form.companyName.trim() || undefined,
-        siteType: form.siteType as LeadSummary["siteType"],
-        leadCreationDate: createdAt.toISOString(),
-        bookDateTime: form.appointmentTimeDate ? new Date(form.appointmentTimeDate).toISOString() : undefined,
-        leadNotes: form.leadNotes.trim(),
-        month: new Intl.DateTimeFormat("en-AU", { month: "long", timeZone: "Australia/Sydney" }).format(createdAt),
-        year: Number(new Intl.DateTimeFormat("en-AU", { year: "numeric", timeZone: "Australia/Sydney" }).format(createdAt)),
-        lastActivity: "Lead created",
-        lastUpdatedAt: createdAt.toISOString(),
-        nextAction: "Contact the client",
-        contact: form.contact1.trim(),
-        email: form.email1.trim() || undefined,
-        documentsGiven: files.length,
-      };
-      appendCreatedRepLead(lead);
-      appendLeadWorkEntry({ id: crypto.randomUUID(), leadId: id, createdAt: createdAt.toISOString(), kind: "Created", detail: `Lead created by Jack · ${form.leadSource}` });
-      setCreatedLeadId(id);
-    }
+    if (createdLeadId) return;
+    const createdAt = new Date();
+    const id = `LOCAL-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const lead: LeadSummary = {
+      id,
+      leadCost: 0,
+      leadOwner: repMode ? "Jack" : "Unassigned",
+      leadStatus: "New Lead",
+      leadType: form.leadType,
+      leadSource: form.leadSource,
+      clientName: form.clientName.trim(),
+      location: [form.location.trim(), form.suburb.trim(), form.postcode.trim()].filter(Boolean).join(", "),
+      companyName: form.companyName.trim() || undefined,
+      siteType: form.siteType as LeadSummary["siteType"],
+      leadCreationDate: createdAt.toISOString(),
+      bookDateTime: form.appointmentTimeDate ? new Date(form.appointmentTimeDate).toISOString() : undefined,
+      leadNotes: form.leadNotes.trim(),
+      month: new Intl.DateTimeFormat("en-AU", { month: "long", timeZone: "Australia/Sydney" }).format(createdAt),
+      year: Number(new Intl.DateTimeFormat("en-AU", { year: "numeric", timeZone: "Australia/Sydney" }).format(createdAt)),
+      lastActivity: "Lead created",
+      lastUpdatedAt: createdAt.toISOString(),
+      nextAction: "Contact the client",
+      contact: form.contact1.trim(),
+      email: form.email1.trim() || undefined,
+      documentsGiven: files.length,
+    };
+    appendCreatedRepLead(lead);
+    appendLeadWorkEntry({ id: crypto.randomUUID(), leadId: id, createdAt: createdAt.toISOString(), kind: "Created", detail: `Lead created by ${repMode ? "Jack" : "Management"} · ${form.leadSource}` });
+    setCreatedLeadId(id);
     setSubmitted(true);
   };
 
@@ -240,7 +238,7 @@ export default function LeadCreationPage() {
         <header className={styles.topbar}>
           <div><span>Leads</span><strong>Own the Day.</strong></div>
           <label className={styles.globalSearch}><span>⌕</span><input placeholder="Search your clients or deals" /></label>
-          <button type="button" className={styles.notification} aria-label="Notifications">●</button>
+          <Link href={repMode ? "/rep-notifications" : "/rep-notifications?view=management"} className={styles.notification} aria-label="Notifications">●</Link>
         </header>
 
         <div className={styles.content}>
@@ -353,11 +351,11 @@ export default function LeadCreationPage() {
               <div className={styles.fieldGrid}><SelectField label="Lead Source" value={form.leadSource} options={repMode ? repLeadSources : leadSources} onChange={(value) => update("leadSource", value)} /></div>
 
               {attempted && !formReady && <div className={styles.formError}>Complete the required fields and fix the highlighted contact details.</div>}
-              {submitted && <div className={styles.success}><b>✓</b><div><strong>{repMode ? `Lead created for review · ${createdLeadId}` : `Lead ready · ${previewLeadReference}`}</strong><span>{repMode ? <>This lead now appears in My Lead Management on this device. <Link href={`/rep-leads?leadId=${encodeURIComponent(createdLeadId)}`}>Open the lead →</Link> Shared CRM saving and file uploads are still pending connection.</> : "Saving to the live CRM will be connected after approval. The live CRM will assign the next sequence when saving; the number stays fixed while PL changes to NL, AL, DEAL or DC as the outcome progresses."}</span></div></div>}
+              {submitted && <div className={styles.success}><b>✓</b><div><strong>{`Lead created for review · ${createdLeadId}`}</strong><span>{repMode ? <>This lead now appears in My Lead Management on this device. <Link href={`/rep-leads?leadId=${encodeURIComponent(createdLeadId)}`}>Open the lead →</Link> Shared CRM saving and file uploads are still pending connection.</> : <>Saved on this device. The Admin and Manager inboxes show this lead. Saving to the live CRM will be connected after approval. In the live CRM, the number stays fixed while PL changes to NL, AL, DEAL or DC. <Link href={`/reactivation?leadId=${encodeURIComponent(createdLeadId)}`}>Allocate the lead →</Link></>}</span></div></div>}
 
               <div className={styles.actions}>
                 <button type="button" className={styles.secondary} onClick={() => { setForm(initialForm); setAttempted(false); setSubmitted(false); setCreatedLeadId(""); setFiles([]); setFileError(""); }}>Clear</button>
-                <div className={styles.leadId} aria-label={repMode ? "Lead ID assigned on creation" : `Lead ID ${previewLeadReference}`}><span>Lead ID</span><strong>{repMode ? createdLeadId || "Assigned on creation" : previewLeadReference}</strong></div>
+                <div className={styles.leadId} aria-label={repMode ? "Lead ID assigned on creation" : `Lead ID ${previewLeadReference}`}><span>Lead ID</span><strong>{createdLeadId || (repMode ? "Assigned on creation" : previewLeadReference)}</strong></div>
                 <button type="submit" className={styles.primary} disabled={Boolean(createdLeadId) || submitted}>Create Lead <b>→</b></button>
               </div>
             </form>
