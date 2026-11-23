@@ -2,7 +2,7 @@ import type { LeadStatus, LeadSummary } from "./lead-management";
 
 export const REP_WORKSPACE_STORAGE_KEY = "yello-rep-lead-workspace-v1";
 
-export type StoredLeadWorkspace = Pick<LeadSummary, "id" | "clientName" | "contact" | "email" | "leadStatus" | "bookDateTime"> & Partial<Pick<LeadSummary, "leadOwner" | "leadNotes" | "nextAction" | "lastUpdatedAt" | "location" | "contactDueAt" | "contactScheduleSetAt" | "lastContactAt" | "callAttempt">>;
+export type StoredLeadWorkspace = Pick<LeadSummary, "id" | "clientName" | "contact" | "email" | "leadStatus" | "bookDateTime"> & Partial<Pick<LeadSummary, "leadOwner" | "leadNotes" | "nextAction" | "lastUpdatedAt" | "lastActivity" | "statusChangedAt" | "location" | "contactDueAt" | "contactScheduleSetAt" | "lastContactAt" | "callAttempt">>;
 
 export type LeadWorkEntry = { id: string; leadId: string; createdAt: string; kind: "Created" | "Note" | "Status" | "Meeting" | "Call" | "Missed Deadline"; detail: string; eventKey?: string };
 export const LEAD_WORK_ENTRIES_KEY = "yello-rep-lead-work-entries-v1";
@@ -110,13 +110,15 @@ export function saveRepWorkspace(leads: LeadSummary[]) {
     leadNotes: lead.leadNotes,
     nextAction: lead.nextAction,
     lastUpdatedAt: lead.lastUpdatedAt,
+    lastActivity: lead.lastActivity,
+    statusChangedAt: lead.statusChangedAt,
     location: lead.location,
     contactDueAt: lead.contactDueAt,
     contactScheduleSetAt: lead.contactScheduleSetAt,
     lastContactAt: lead.lastContactAt,
     callAttempt: lead.callAttempt,
   }] satisfies [string, StoredLeadWorkspace]));
-  window.localStorage.setItem(REP_WORKSPACE_STORAGE_KEY, JSON.stringify(stored));
+  window.localStorage.setItem(REP_WORKSPACE_STORAGE_KEY, JSON.stringify({ ...loadRepWorkspace(), ...stored }));
 }
 
 export function updateStoredLead(leadId: string, update: Partial<Pick<StoredLeadWorkspace, "leadStatus" | "bookDateTime">>, fallback?: StoredLeadWorkspace) {

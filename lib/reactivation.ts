@@ -1,0 +1,145 @@
+import { users } from "./access-control-data";
+import { dealOutcomeStorageKey, type StoredDealOutcome } from "./deal-outcome";
+import type { LeadSummary } from "./leads/lead-management";
+import { initialDeals, type Deal, type DealStage } from "./preview-deals";
+
+const storageKey = "yeg-reactivation-v1";
+export const reactivationReps = users
+  .filter((user) => user.role === "Sales Rep" && user.stage === "Active")
+  .map((user) => ({ id: user.id, name: user.name, shortName: user.name.split(" ")[0] }));
+
+export function previewRepName(name: string | null | undefined) {
+  return reactivationReps.find((rep) => rep.shortName === name)?.shortName ?? "Jack";
+}
+
+export type ReactivationRecord = {
+  kind: "Lead" | "Deal";
+  id: string;
+  client: string;
+  owner: string;
+  stage: string;
+};
+
+export type ReactivationEvent = {
+  record: ReactivationRecord;
+  assignedTo: string;
+  note: string;
+  at: string;
+  action: "Reassign" | "Reopen" | "New Deal";
+  resultId: string;
+};
+
+export function loadReactivationEvents(): ReactivationEvent[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const events: unknown = JSON.parse(window.localStorage.getItem(storageKey) ?? "[]");
+    return Array.isArray(events) ? events : [];
+  } catch {
+    return [];
+  }
+}
+
+export function reactivationAction({ kind, stage }: ReactivationRecord): ReactivationEvent["action"] {
+  if (kind === "Deal" && stage === "Sale Won") return "New Deal";
+  if (["Nurture", "Rejected", "Sale Lost", "Timeframe", "No Response"].includes(stage)) return "Reopen";
+  return "Reassign";
+}
+
+export function allocateForReactivation(record: ReactivationRecord, assignedTo: string, note: string) {
+  const rep = reactivationReps.find((person) => person.id === assignedTo);
+  if (!rep || !note.trim()) throw new Error("Select a rep and enter a short handover note.");
+  const history = loadReactivationEvents();
+  const action = reactivationAction(record);
+  if (action === "Reassign" && record.owner === rep.shortName) throw new Error("This record is already assigned to that rep.");
+  if (action === "New Deal" && history.some((entry) => entry.record.kind === "Deal" && entry.record.id === record.id && entry.action === "New Deal")) {
+    throw new Error("A follow-up deal already exists. Select that deal to reassign it.");
+  }
+  const event: ReactivationEvent = {
+    record,
+    assignedTo: rep.shortName,
+    note: note.trim(),
+    at: new Date().toISOString(),
+    action,
+    resultId: action === "New Deal" ? `DEAL-LOCAL-${crypto.randomUUID().slice(0, 8).toUpperCase()}` : record.id,
+  };
+  window.localStorage.setItem(storageKey, JSON.stringify([event, ...history]));
+  return event;
+}
+
+export function applyLeadReactivation(lead: LeadSummary, events: ReactivationEvent[]): LeadSummary {
+  const latest = events.find((event) => event.record.kind === "Lead" && event.resultId === lead.id);
+  if (!latest) return lead;
+  const reopened = events.find((event) => event.record.kind === "Lead" && event.resultId === lead.id && event.action === "Reopen");
+  const lastUpdate = lead.lastUpdatedAt ?? lead.leadCreationDate;
+  return {
+    ...lead,
+    leadOwner: latest.assignedTo,
+    ...(latest.at >= lastUpdate ? { nextAction: latest.note, lastActivity: "Reactivation assignment", lastUpdatedAt: latest.at } : {}),
+    ...(reopened && reopened.at >= lastUpdate ? {
+      leadStatus: "Working On It", statusChangedAt: reopened.at, contactDueAt: undefined, contactScheduleSetAt: undefined,
+    } : {}),
+  };
+}
+
+const dealStages: readonly DealStage[] = ["New Deal", "Project Assessment", "Prepare Proposal", "Proposal Sent", "Follow Up", "Negotiation", "Timeframe", "No Response", "Sale Won", "Sale Lost"];
+
+function applyStoredDealStage(deal: Deal, after = ""): Deal {
+  if (typeof window === "undefined") return deal;
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(dealOutcomeStorageKey(deal.id)) ?? "null") as StoredDealOutcome | null;
+    const stage = dealStages.find((item) => item === saved?.dealStage);
+    if (stage && saved?.updatedAt && saved.updatedAt > after) return { ...deal, stage, managerApproval: stage === "No Response" };
+  } catch {
+    return deal;
+  }
+  return deal;
+}
+
+export function loadPreviewDeals(qualifiedLeads: LeadSummary[], events = loadReactivationEvents()): Deal[] {
+  const qualifiedDeals: Deal[] = qualifiedLeads.map((lead) => ({
+    id: `DEAL-${lead.id.match(/\d+$/)?.[0] ?? lead.id}`,
+    client: lead.clientName,
+    rep: lead.leadOwner,
+    system: "To be selected",
+    value: 0,
+    stage: "New Deal",
+    progress: 10,
+    next: "Start project assessment",
+    due: lead.contactDueAt ? new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric" }).format(new Date(lead.contactDueAt)) : "Follow-up to arrange",
+    proposal: "Not started",
+    signal: "Qualified lead",
+    comms: 0,
+    priority: "steady",
+    email: lead.email ?? "",
+    phone: lead.contact,
+    address: lead.location || "Address pending",
+    location: lead.location || "Location pending",
+    lastConversation: lead.leadNotes || "Qualification recorded",
+    assessmentType: lead.siteType === "Commercial" ? "SME - Commercial" : "Residential",
+  }));
+  const deals = new Map([...initialDeals, ...qualifiedDeals].map((deal) => [deal.id, applyStoredDealStage(deal)]));
+  for (const event of [...events].reverse()) {
+    if (event.record.kind !== "Deal") continue;
+    const source = deals.get(event.record.id);
+    if (!source) continue;
+    if (event.action === "New Deal") {
+      const { client, email, phone, address, location, assessmentType } = source;
+      const followUp: Deal = {
+        id: event.resultId, relatedDealId: source.id, client, email, phone, address, location, assessmentType,
+        rep: event.assignedTo, system: "To be selected", stage: "New Deal", value: 0, comms: 0,
+        progress: 10, next: event.note, due: "Follow-up to arrange", proposal: "Not started",
+        signal: "Reactivation", priority: "steady", lastConversation: `Follow-up to ${source.id}`,
+      };
+      deals.set(followUp.id, applyStoredDealStage(followUp, event.at));
+      continue;
+    }
+    const updated = { ...source, rep: event.assignedTo, next: event.note };
+    if (event.action === "Reopen") {
+      updated.stage = "Follow Up";
+      updated.due = "Follow-up to arrange";
+      updated.managerApproval = false;
+    }
+    deals.set(source.id, applyStoredDealStage(updated, event.at));
+  }
+  return [...deals.values()];
+}

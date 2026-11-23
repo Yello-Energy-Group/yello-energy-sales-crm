@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { applyLeadReactivation, loadReactivationEvents, type ReactivationEvent } from "@/lib/reactivation";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { appendLeadWorkEntry, loadCreatedRepLeads, loadMissedContactReviews, loadRepWorkspace, MissedContactReview, StoredLeadWorkspace, saveMissedContactReviews } from "@/lib/leads/rep-workspace-storage";
@@ -412,9 +413,10 @@ export default function LeadManagementPage() {
   const [missedReviews, setMissedReviews] = useState<MissedContactReview[]>([]);
   const [createdRepLeads, setCreatedRepLeads] = useState<LeadSummary[]>([]);
   const [repLeadWorkspace, setRepLeadWorkspace] = useState<Record<string, StoredLeadWorkspace>>({});
+  const [reactivationEvents, setReactivationEvents] = useState<ReactivationEvent[]>([]);
   const [registerView, setRegisterView] = useState<LeadSiteType | "Total Leads">("Residential");
 
-  useEffect(() => { setMissedReviews(loadMissedContactReviews()); setCreatedRepLeads(loadCreatedRepLeads()); setRepLeadWorkspace(loadRepWorkspace()); }, []);
+  useEffect(() => { setMissedReviews(loadMissedContactReviews()); setCreatedRepLeads(loadCreatedRepLeads()); setRepLeadWorkspace(loadRepWorkspace()); setReactivationEvents(loadReactivationEvents()); }, []);
 
   const markReviewComplete = (id: string) => {
     const target = loadMissedContactReviews().find((item) => item.id === id && item.reason.trim() && item.status !== "Reviewed");
@@ -439,14 +441,16 @@ export default function LeadManagementPage() {
   const periodLeads = useMemo(() => {
     const from = dateFrom ? new Date(`${dateFrom}T00:00:00`) : null;
     const to = dateTo ? new Date(`${dateTo}T23:59:59`) : null;
-    return previewLeads.filter((lead) => {
-      if (repName !== "All" && lead.leadOwner !== repName) return false;
-      const created = new Date(lead.leadCreationDate);
-      if (from && created < from) return false;
-      if (to && created > to) return false;
-      return true;
-    });
-  }, [dateFrom, dateTo, repName]);
+    return [...previewLeads, ...createdRepLeads]
+      .map((lead) => applyLeadReactivation({ ...lead, ...repLeadWorkspace[lead.id] }, reactivationEvents))
+      .filter((lead) => {
+        if (repName !== "All" && lead.leadOwner !== repName) return false;
+        const created = new Date(lead.leadCreationDate);
+        if (from && created < from) return false;
+        if (to && created > to) return false;
+        return true;
+      });
+  }, [createdRepLeads, dateFrom, dateTo, reactivationEvents, repLeadWorkspace, repName]);
 
   const filteredLeads = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();

@@ -23,3 +23,15 @@
 - The 20 visibly marked `SAMPLE-` clients exist only to review layout and pagination. They are excluded from persisted profiles and cannot be saved as real customer records. Remove the demonstration source when the connected lead register supplies enough records.
 - Client Profile creation remains tied to successful Lead creation. Product, Price and Outcome are locked until the signed contract is uploaded. The Client Activity Log stays read-only. Final server-side persistence, authorization, Deal linkage and audit event wiring remain integration work for the developer; the current browser storage is a prototype.
 - Final checks passed: `pnpm run test:client-profile`, `pnpm run test:client-activity`, `pnpm run test:lead`, `pnpm run typecheck` and `pnpm run build`. Live browser checks covered status filtering, search, 20-row pagination, detail opening and return, and the compact Last Notes layout.
+
+## Reactivation prototype handover
+
+- One management queue serves both Lead Management and Deal Management. Search by client or reference and filter by record type, stage and current rep. Each assignment records its source reference, previous stage and owner, new owner, handover note and date.
+- Open records keep their stage. Reopened leads return to Working On It and reopened deals return to Follow Up. A won deal keeps its sale record and gains a linked new deal with a provisional ID. The preview prevents a duplicate follow-up for the same source deal.
+- Assignments and history use browser storage. The rep-view link selects a preview rep and is for testing only. Production needs authenticated identities, server-enforced ownership, a shared audit trail and stable Client, Lead and Deal IDs. Monday.com records require a separately verified migration and owner mapping.
+
+## Users, permissions, notifications and activity status
+
+- Users & Access and My Access show the prototype roster, roles, record scope, board permissions and access request flow. Production user provisioning, authentication, MFA and server-side access enforcement are pending. The access register records unresolved source conflicts.
+- My Notifications shows missed contact deadlines detected in the rep lead workspace and saved in this browser. The Notifications page uses the Jack preview account. Shared notifications and server-side delivery are pending.
+- Client Activity Log shows the read-only management timeline structure using sample events. Lead history and Reactivation history have local prototype data. A shared, authenticated, append-only client timeline and integration-sourced events are pending.

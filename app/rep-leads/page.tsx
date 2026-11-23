@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { applyLeadReactivation, loadReactivationEvents, previewRepName } from "@/lib/reactivation";
 import { previewLeads } from "@/app/lead-management/page";
 import {
   getLeadActionFlag,
@@ -18,12 +19,12 @@ import { appendLeadWorkEntry, LeadWorkEntry, loadCreatedRepLeads, loadLeadWorkEn
 import base from "../lead-management/lead-management.module.css";
 import styles from "./rep-leads.module.css";
 
-const signedInRep = "Jack";
+const defaultPreviewRep = "Jack";
 const kanbanStages: LeadStatus[] = ["New Lead", "Working On It", "Qualified", "Nurture", "Rejected"];
 const keyLeadStatuses = new Set<LeadStatus>(kanbanStages);
 const extraPreviewStages: LeadStatus[] = ["Attempt 2", "Attempt 3", "Attempt 4", "Attempted 5+", "Contacted", "Call Back 1", "Nurture"];
 const repPreviewLeads = [
-  ...visibleLeadsForViewer(previewLeads, { role: "rep" as const, repName: signedInRep }).map((lead, index) => ({
+  ...visibleLeadsForViewer(previewLeads, { role: "rep" as const, repName: defaultPreviewRep }).map((lead, index) => ({
     ...lead,
     leadStatus: (["New Lead", "Working On It", "Working On It"] as LeadStatus[])[index] ?? "New Lead",
     documentsGiven: lead.lastActivity.toLowerCase().includes("uploaded") ? 1 : 0,
@@ -31,7 +32,7 @@ const repPreviewLeads = [
   ...previewLeads
     .filter((lead) => lead.clientName.startsWith("Demo Residential"))
     .slice(0, 7)
-    .map((lead, index) => ({ ...lead, leadOwner: signedInRep, leadStatus: extraPreviewStages[index], documentsGiven: index % 4 })),
+    .map((lead, index) => ({ ...lead, leadOwner: defaultPreviewRep, leadStatus: extraPreviewStages[index], documentsGiven: index % 4 })),
 ];
 
 const dateFormatter = new Intl.DateTimeFormat("en-AU", {
@@ -74,6 +75,7 @@ function contactHref(phone: string, channel: "sms" | "whatsapp") {
 const meetingTimes = ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00"];
 
 export default function RepLeadViewPage() {
+  const [signedInRep, setSignedInRep] = useState(defaultPreviewRep);
   const [query, setQuery] = useState("");
   const [view, setView] = useState<RepView>("All My Leads");
   const [organizerView, setOrganizerView] = useState<OrganizerView>("list");
@@ -114,12 +116,21 @@ export default function RepLeadViewPage() {
     const requestedLeadId = new URLSearchParams(window.location.search).get("leadId");
     if (requestedLeadId && requestedView === "book") setBookingLeadId(requestedLeadId);
     else if (requestedLeadId) setSelectedLeadId(requestedLeadId);
+    const rep = previewRepName(new URLSearchParams(window.location.search).get("rep"));
     const stored = loadRepWorkspace();
-    setLeadRecords((current) => {
-      const unique = new Map([...current, ...loadCreatedRepLeads()].map((lead) => [lead.id, lead]));
-      return [...unique.values()].map((lead) => stored[lead.id] ? { ...lead, ...stored[lead.id], leadStatus: repStatus(stored[lead.id].leadStatus) } : lead);
+    const events = loadReactivationEvents();
+    const unique = new Map([...previewLeads, ...repPreviewLeads, ...loadCreatedRepLeads()].map((lead) => [lead.id, lead]));
+    const records = [...unique.values()].map((lead) => {
+      const saved = stored[lead.id];
+      return applyLeadReactivation(saved ? { ...lead, ...saved, leadStatus: repStatus(saved.leadStatus) } : lead, events);
     });
-    setWorkEntries(loadLeadWorkEntries());
+    setSignedInRep(rep);
+    setLeadRecords(visibleLeadsForViewer(records, { role: "rep", repName: rep }));
+    const assignmentEntries: LeadWorkEntry[] = events.filter((event) => event.record.kind === "Lead").map((event) => ({
+      id: `reactivation:${event.resultId}:${event.at}`, leadId: event.resultId, createdAt: event.at, kind: "Status",
+      detail: `${event.action === "Reopen" ? "Reopened" : "Reassigned"} · ${event.record.stage} · ${event.record.owner} → ${event.assignedTo} · ${event.note}`,
+    }));
+    setWorkEntries([...assignmentEntries, ...loadLeadWorkEntries()]);
     setMissedReviews(loadMissedContactReviews());
     setWorkspaceLoaded(true);
   }, []);
@@ -360,7 +371,7 @@ export default function RepLeadViewPage() {
           <p>Open the client, use the notes, and keep the next contact clear.</p>
         </section>
         <div className={base.userCard}>
-          <b>JR</b><div><strong>Jack</strong><span>Sales Representative</span></div>
+          <b>{signedInRep.slice(0, 2).toUpperCase()}</b><div><strong>{signedInRep}</strong><span>Sales Representative</span></div>
         </div>
       </aside>
 

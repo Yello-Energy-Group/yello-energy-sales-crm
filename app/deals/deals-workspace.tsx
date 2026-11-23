@@ -8,29 +8,15 @@ import { calculateAverageUsageRate, calculateFullSiteUsage } from "@/lib/assessm
 import { dealOutcomeFromStage, dealOutcomeStorageKey } from "@/lib/deal-outcome";
 import { assessmentProposalPages, getProposalTemplate, proposalTemplates } from "@/lib/proposal-templates";
 import { loadQualifiedLeads } from "@/lib/leads/rep-workspace-storage";
+import { initialDeals, type AssessmentType, type Deal, type DealStage } from "@/lib/preview-deals";
+import { loadPreviewDeals, loadReactivationEvents, previewRepName } from "@/lib/reactivation";
 import styles from "./deals.module.css";
 
-type DealStage = "New Deal" | "Project Assessment" | "Prepare Proposal" | "Proposal Sent" | "Follow Up" | "Negotiation" | "Timeframe" | "No Response" | "Sale Won" | "Sale Lost";
 type DealPage = "summary" | "pipeline" | "space" | "workspace" | "conversation" | "assessment" | "proposal" | "review" | "order";
-type AssessmentType = "Residential" | "New Build - Residential" | "SME - Commercial" | "Retail - Commercial";
-type Deal = {
-  id: string; client: string; rep: string; system: string; value: number; stage: DealStage; progress: number;
-  next: string; due: string; proposal: string; signal: string; comms: number; priority: "hot" | "warm" | "steady";
-  email: string; phone: string; address: string; location: string; lastConversation: string; assessmentType: AssessmentType; managerApproval?: boolean;
-  nmi?: string; gridProvider?: string; phaseType?: string; height?: string;
-};
 type ProposalReviewData = { systemType:string; template:string; proposalView:string; clientType:string; decisionMaker:string; clientRequest:string; assessmentReason:string; assessmentPages:string[]; options:Array<{ id:number; configuration:string; price:number }> };
 
 const activeStages: DealStage[] = ["New Deal", "Project Assessment", "Prepare Proposal", "Proposal Sent", "Follow Up", "Negotiation", "Sale Won"];
 const parkedStages: DealStage[] = ["Timeframe", "No Response", "Sale Lost"];
-const initialDeals: Deal[] = [
-  { id:"YEG-D-1048", client:"Aarav Sharma", rep:"Jack", system:"PV + Battery", value:18490, stage:"Proposal Sent", progress:62, next:"Call after proposal review", due:"Today · 2:30 PM", proposal:"Opened", signal:"Viewed 6m 42s", comms:740, priority:"hot", email:"aarav@example.com", phone:"0400 000 148", address:"21 Harbour Street, Parramatta NSW", location:"Parramatta NSW 2150", lastConversation:"Proposal questions discussed yesterday", assessmentType:"Residential", phaseType:"One - Phase", height:"Single" },
-  { id:"YEG-D-1051", client:"Olivia Martin", rep:"Jaya", system:"Battery Only", value:11990, stage:"Follow Up", progress:72, next:"Confirm finance documents", due:"Today · 4:00 PM", proposal:"Opened", signal:"Returned twice", comms:480, priority:"hot", email:"olivia@example.com", phone:"0400 000 151", address:"8 King Road, Blacktown NSW", location:"Blacktown NSW 2148", lastConversation:"Requested finance options this morning", assessmentType:"Residential" },
-  { id:"YEG-D-1054", client:"Harbour Dental", rep:"Vick", system:"PV + Battery", value:42600, stage:"Project Assessment", progress:34, next:"Verify bill and meter evidence", due:"Tomorrow · 10:00 AM", proposal:"Not sent", signal:"Assessment incomplete", comms:1704, priority:"warm", email:"accounts@harbourdental.example", phone:"02 9000 1054", address:"14 Market Lane, Sydney NSW", location:"Sydney NSW 2000", lastConversation:"Bill received; site findings pending", assessmentType:"SME - Commercial" },
-  { id:"YEG-D-1057", client:"Noah Wilson", rep:"Charisma", system:"PV Only", value:8990, stage:"Prepare Proposal", progress:49, next:"Select proposal pages", due:"Overdue · 1h", proposal:"Ready", signal:"Client waiting", comms:360, priority:"hot", email:"noah@example.com", phone:"0400 000 157", address:"6 Park Avenue, Penrith NSW", location:"Penrith NSW 2750", lastConversation:"Client requested proposal yesterday", assessmentType:"Residential" },
-  { id:"YEG-D-1060", client:"Mia Thompson", rep:"Alex", system:"PV + EV", value:14650, stage:"New Deal", progress:18, next:"Start project assessment", due:"Tomorrow · 11:00 AM", proposal:"Not started", signal:"2 documents received", comms:586, priority:"steady", email:"mia@example.com", phone:"0400 000 160", address:"39 Station Street, Campbelltown NSW", location:"Campbelltown NSW 2560", lastConversation:"Lead converted today", assessmentType:"Residential" },
-];
-
 const money = new Intl.NumberFormat("en-AU", { style:"currency", currency:"AUD", maximumFractionDigits:0 });
 const tabs: { key: DealPage; label: string; number: number }[] = [
   { key:"summary", label:"My Deals", number:1 }, { key:"pipeline", label:"Kanban", number:2 }, { key:"space", label:"Deal Space", number:3 },
@@ -51,38 +37,24 @@ function assessmentDisclaimerFor(type: AssessmentType) {
   return "Indicative residential assessment only. Results are based on the verified bill, available interval data, tariff and site inputs recorded for this assessment. Household behaviour, appliances, tariffs, weather, shading, system operation, export limits and final design may materially change bills, savings and payback. No saving, bill amount or payback period is guaranteed.";
 }
 
-export default function DealsWorkspace({ initialView }: { initialView:"rep"|"management" }) {
+export default function DealsWorkspace({ initialView, requestedRep, requestedDealId }: { initialView:"rep"|"management"; requestedRep?: string; requestedDealId?: string }) {
+  const repName = previewRepName(requestedRep);
   const [view, setView] = useState(initialView);
   const [page, setPage] = useState<DealPage>("summary");
   const [query, setQuery] = useState("");
   const [dealRows, setDealRows] = useState<Deal[]>(initialDeals);
-  const [selected, setSelected] = useState<Deal>(initialDeals[0]);
+  const [selectedDeal, setSelected] = useState<Deal>();
   useEffect(() => {
-    const qualifiedDeals: Deal[] = loadQualifiedLeads().map((lead) => ({
-      id: `DEAL-${lead.id.match(/\d+$/)?.[0] ?? lead.id}`,
-      client: lead.clientName,
-      rep: lead.leadOwner,
-      system: "To be selected",
-      value: 0,
-      stage: "New Deal",
-      progress: 10,
-      next: "Start project assessment",
-      due: lead.contactDueAt ? new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric" }).format(new Date(lead.contactDueAt)) : "Follow-up to arrange",
-      proposal: "Not started",
-      signal: "Qualified lead",
-      comms: 0,
-      priority: "steady",
-      email: lead.email ?? "",
-      phone: lead.contact,
-      address: lead.location || "Address pending",
-      location: lead.location || "Location pending",
-      lastConversation: lead.leadNotes || "Qualification recorded",
-      assessmentType: lead.siteType === "Commercial" ? "SME - Commercial" : "Residential",
-    }));
-    setDealRows((current) => [...current.filter((deal) => !qualifiedDeals.some((qualified) => qualified.id === deal.id)), ...qualifiedDeals]);
-  }, []);
+    const current = loadPreviewDeals(loadQualifiedLeads());
+    const requested = current.find((deal) => deal.id === requestedDealId && (initialView === "management" || deal.rep === repName));
+    setDealRows(current);
+    setSelected(requested ?? current.find((deal) => initialView === "management" || deal.rep === repName));
+    if (requested) setPage("space");
+  }, [initialView, repName, requestedDealId]);
   const [proposalReview, setProposalReview] = useState<ProposalReviewData | null>(null);
-  const shown = useMemo(() => dealRows.filter((deal) => `${deal.client} ${deal.id} ${deal.rep} ${deal.system} ${deal.address} ${deal.location}`.toLowerCase().includes(query.toLowerCase())), [dealRows, query]);
+  const visibleDeals = useMemo(() => dealRows.filter((deal) => view === "management" || deal.rep === repName), [dealRows, view, repName]);
+  const shown = useMemo(() => visibleDeals.filter((deal) => `${deal.client} ${deal.id} ${deal.rep} ${deal.system} ${deal.address} ${deal.location}`.toLowerCase().includes(query.toLowerCase())), [visibleDeals, query]);
+  const selected = visibleDeals.find((deal) => deal.id === selectedDeal?.id) ?? visibleDeals[0];
   const openDeal = (deal: Deal, target: DealPage = "space") => { setSelected(deal); setPage(target); };
   const changeStage = (dealId:string, stage:DealStage) => {
     const deal = dealRows.find((row) => row.id === dealId);
@@ -96,24 +68,24 @@ export default function DealsWorkspace({ initialView }: { initialView:"rep"|"man
       }));
     }
     setDealRows((current) => current.map((row) => row.id === dealId ? { ...row, stage, managerApproval:stage === "No Response" } : row));
-    setSelected((current) => current.id === dealId ? { ...current, stage, managerApproval:stage === "No Response" } : current);
+    setSelected((current) => current?.id === dealId ? { ...current, stage, managerApproval:stage === "No Response" } : current);
   };
 
   return <main className={styles.app}>
     <aside className={styles.sidebar}><div className={styles.logo}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div><CrmSidebarNav active="deals" view={view} /></aside>
     <section className={styles.workspace}>
-      <header className={styles.topbar}><div><span>DEAL COMMAND</span><strong>{view === "rep" ? "Your next best action" : "Pipeline control tower"}</strong></div><div className={styles.switch}><button className={view === "rep" ? styles.active : ""} onClick={() => setView("rep")}>Rep view</button><button className={view === "management" ? styles.active : ""} onClick={() => setView("management")}>Management</button></div></header>
-      <nav className={styles.dealTabs} aria-label="Deal workspace pages">{tabs.map((tab) => <button key={tab.key} className={page === tab.key ? styles.activeTab : ""} onClick={() => setPage(tab.key)}><i>{tab.number}</i><span>{tab.label}</span></button>)}</nav>
+      <header className={styles.topbar}><div><span>DEAL COMMAND</span><strong>{view === "rep" ? `My Deals · ${repName}` : "Pipeline control tower"}</strong></div><div className={styles.switch}><button className={view === "rep" ? styles.active : ""} onClick={() => { setView("rep"); setPage("summary"); }}>Rep view</button><button className={view === "management" ? styles.active : ""} onClick={() => { setView("management"); setPage("summary"); }}>Management</button></div></header>
+      <nav className={styles.dealTabs} aria-label="Deal workspace pages">{tabs.map((tab) => <button key={tab.key} disabled={!selected && tab.key !== "summary" && tab.key !== "pipeline"} className={page === tab.key ? styles.activeTab : ""} onClick={() => setPage(tab.key)}><i>{tab.number}</i><span>{tab.label}</span></button>)}</nav>
       <div className={styles.content}>
-        <section className={styles.hero}><div><span>SELL WITH CLARITY</span><h1>{page === "summary" ? "Know who needs you next." : selected.client}</h1><p>{page === "summary" ? "One warm, practical view of every deal, conversation and next action." : `${selected.id} · ${selected.system} · ${selected.stage}`}</p></div><div className={styles.heroStats}><article><b>{shown.length}</b><small>Active deals</small></article><article><b>{money.format(shown.reduce((total, deal) => total + deal.value, 0))}</b><small>Pipeline</small></article><article><b>{shown.filter((deal) => deal.due.includes("Overdue")).length}</b><small>Needs action</small></article></div></section>
+        <section className={styles.hero}><div><span>SELL WITH CLARITY</span><h1>{page === "summary" ? "Know who needs you next." : selected?.client ?? "No assigned deals"}</h1><p>{page === "summary" ? "One warm, practical view of every deal, conversation and next action." : selected && `${selected.id} · ${selected.system} · ${selected.stage}${selected.relatedDealId ? ` · Previous deal ${selected.relatedDealId}` : ""}`}</p></div><div className={styles.heroStats}><article><b>{shown.length}</b><small>Active deals</small></article><article><b>{money.format(shown.reduce((total, deal) => total + deal.value, 0))}</b><small>Pipeline</small></article><article><b>{shown.filter((deal) => deal.due.includes("Overdue")).length}</b><small>Needs action</small></article></div></section>
         {(page === "summary" || page === "pipeline") && <section className={styles.searchRow}><label><span>SEARCH MY DEALS</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Client, address, deal, rep or system" /></label>{view === "management" && <b>MANAGEMENT · TEAM VISIBILITY</b>}</section>}
         {page === "summary" && <DealsSummary deals={shown} management={view === "management"} onOpen={openDeal} />}
         {page === "pipeline" && <Pipeline deals={shown} management={view === "management"} onOpen={openDeal} onStageChange={changeStage} />}
-        {(page === "space" || page === "workspace" || page === "conversation") && <DealSpace deal={selected} management={view === "management"} onNavigate={setPage} />}
-        {page === "assessment" && <Assessment deal={selected} management={view === "management"} onNavigate={setPage} />}
-        {page === "proposal" && <Proposal deal={selected} onNavigate={setPage} onGenerate={setProposalReview} />}
-        {page === "review" && <ViewProposal deal={selected} proposal={proposalReview} onNavigate={setPage} />}
-        {page === "order" && <SubmitOrder deal={selected} onNavigate={setPage} />}
+        {(page === "space" || page === "workspace" || page === "conversation") && selected && <DealSpace key={selected.id} deal={selected} management={view === "management"} onNavigate={setPage} />}
+        {page === "assessment" && selected && <Assessment deal={selected} management={view === "management"} onNavigate={setPage} />}
+        {page === "proposal" && selected && <Proposal deal={selected} onNavigate={setPage} onGenerate={setProposalReview} />}
+        {page === "review" && selected && <ViewProposal deal={selected} proposal={proposalReview} onNavigate={setPage} />}
+        {page === "order" && selected && <SubmitOrder deal={selected} onNavigate={setPage} />}
       </div>
     </section>
   </main>;
@@ -167,7 +139,7 @@ function DealSpace({ deal, management, onNavigate }: { deal:Deal; management:boo
   const [nextAction, setNextAction] = useState("");
   const [timeframeReason, setTimeframeReason] = useState("");
   const [decisionDate, setDecisionDate] = useState("");
-  const [entries, setEntries] = useState<DealNote[]>([
+  const [entries, setEntries] = useState<DealNote[]>(deal.relatedDealId ? [] : [
     { id:3, when:"Today · 10:16 AM", type:"Email, SMS or WhatsApp", text:"Client opened the proposal and returned to the options page.", next:"Call after proposal review", private:false },
     { id:2, when:"Yesterday · 3:42 PM", type:"Call / Conversation", text:"Client asked about battery warranty and finance repayments.", next:"Send finance comparison", private:false },
     { id:1, when:"29 Oct · 11:08 AM", type:"Private Rep Note", text:"Client responds best after 4 PM and prefers short explanations first.", next:"Use concise call opening", private:true },
@@ -181,13 +153,31 @@ function DealSpace({ deal, management, onNavigate }: { deal:Deal; management:boo
     setNote(""); setNextAction(""); setTimeframeReason(""); setDecisionDate("");
   };
   const privateNotes = entries.filter((entry) => entry.private);
+  const [assignmentHistory, setAssignmentHistory] = useState<DealNote[]>([]);
+  useEffect(() => {
+    const formatDate = new Intl.DateTimeFormat("en-AU", {
+      timeZone: "Australia/Sydney", dateStyle: "medium", timeStyle: "short",
+    });
+    const relevant = loadReactivationEvents().filter((event) =>
+      event.record.kind === "Deal" && event.resultId === deal.id && (management || event.assignedTo === deal.rep),
+    );
+    setAssignmentHistory(relevant.map((event, index) => ({
+      id: -1 - index,
+      when: formatDate.format(new Date(event.at)),
+      type: event.action === "New Deal" ? "Follow-up deal" : event.action === "Reopen" ? "Deal reopened" : "Deal reassigned",
+      text: `Previous deal stage: ${event.record.stage}`,
+      next: event.note,
+      private: false,
+    })));
+  }, [deal.id, deal.rep, management]);
+  const activityEntries = [...entries.filter((entry) => entry.id > 3), ...assignmentHistory, ...entries.filter((entry) => entry.id <= 3)];
   return <section className={styles.dealSpace}>
     <header className={styles.dealStrip}><div><span>{deal.id} · {deal.stage}</span><h2>{deal.client}</h2><p>{deal.location} · {deal.address}</p></div><QuickActions /><aside><span>NEXT ACTION</span><strong>{deal.next}</strong><small>{deal.due}</small></aside></header>
     {deal.managerApproval && <div className={styles.managerApproval}><strong>SALES MANAGER APPROVAL REQUESTED</strong><span>No Response cannot be closed by the rep. Management must review the contact history and contact the client.</span></div>}
     <div className={styles.dealSpaceGrid}><section className={styles.noteComposer}><header><span>ADD DEAL NOTE</span><h3>Record what happened and what happens next.</h3></header><div className={styles.noteFields}><label><span>Note Type</span><select value={noteType} onChange={(event) => setNoteType(event.target.value)}>{noteTypes.map((item) => <option key={item}>{item}</option>)}</select></label><label className={styles.noteText}><span>{noteType === "Private Rep Note" ? "Self Note" : "Deal Note"}</span><textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Keep it factual, short and useful for the next conversation." /></label>{timeframe && <><label><span>Timeframe Reason</span><input value={timeframeReason} onChange={(event) => setTimeframeReason(event.target.value)} placeholder="Why is the client waiting?" /></label><label><span>Expected Decision Date</span><input type="date" value={decisionDate} onChange={(event) => setDecisionDate(event.target.value)} /></label></>}<label><span>Next Action</span><input value={nextAction} onChange={(event) => setNextAction(event.target.value)} placeholder={noteType === "Private Rep Note" ? "Optional for a private note" : "Who will do what next?"} /></label></div><button className={styles.addDealNote} disabled={!ready} onClick={addNote}>Add to Deal Activity</button></section>
       <aside className={styles.clientSnapshot}><header><span>CLIENT SNAPSHOT</span><h3>{deal.client}</h3></header><dl><div><dt>Location</dt><dd>{deal.location}</dd></div><div><dt>Project</dt><dd>{deal.system}</dd></div><div><dt>Assessment</dt><dd>{deal.assessmentType}</dd></div><div><dt>Proposal</dt><dd>{deal.proposal} · {deal.signal}</dd></div>{!management && <div><dt>Estimated Comms</dt><dd>{money.format(deal.comms)}</dd></div>}</dl><section><span>SELF NOTES</span>{privateNotes.length ? privateNotes.map((item) => <p key={item.id}>{item.text}</p>) : <p>No private rep notes yet.</p>}</section><nav><button onClick={() => onNavigate("assessment")}>Open Assessment</button><button onClick={() => onNavigate("proposal")}>Build Proposal</button></nav></aside>
     </div>
-    <section className={styles.dealActivity}><header><div><span>DEAL ACTIVITY LOG</span><h3>Full history · latest to oldest</h3></div><b>{entries.length} EVENTS</b></header>{entries.map((entry) => <article key={entry.id}><time>{entry.when}</time><span>{entry.type}</span><p>{entry.text}</p><strong>Next: {entry.next}</strong>{entry.private && <em>REP SELF NOTE</em>}</article>)}</section>
+    <section className={styles.dealActivity}><header><div><span>DEAL ACTIVITY LOG</span><h3>Full history · latest to oldest</h3></div><b>{activityEntries.length} EVENTS</b></header>{activityEntries.map((entry) => <article key={entry.id}><time>{entry.when}</time><span>{entry.type}</span><p>{entry.text}</p><strong>Next: {entry.next}</strong>{entry.private && <em>REP SELF NOTE</em>}</article>)}</section>
   </section>;
 }
 

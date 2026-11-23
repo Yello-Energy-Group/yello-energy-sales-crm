@@ -1,0 +1,52 @@
+.workspace {
+  min-width: 0;
+  padding: 26px;
+  background: #f1f5f8;
+  color: #172a39;
+}
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 24px;
+  background: #fff;
+  color: #172a39;
+  border: 1px solid #d5e1e8;
+}
+.header h1 { margin: 0 0 6px; font-size: 32px; }
+.header p { margin: 0; color: #4c6171; }
+.header > span { font-size: 12px; color: #4c6171; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 310px); gap: 16px; margin-bottom: 16px; }
+.panel { min-width: 0; padding: 16px; background: #fff; border: 1px solid #d5e1e8; }
+.panel h2 { margin: 0 0 12px; font-size: 18px; }
+.panel p { line-height: 1.45; }
+.filters { display: grid; grid-template-columns: minmax(140px, 1.5fr) repeat(3, minmax(95px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.filters label, .form label { display: grid; gap: 5px; font-size: 12px; font-weight: 700; color: #294456; }
+.filters input, .filters select, .form select, .form textarea { width: 100%; min-width: 0; padding: 8px; font: inherit; font-size: 13px; border: 1px solid #b9cbd8; border-radius: 3px; color: #172a39; background: #fff; }
+.form textarea { resize: vertical; }
+.form { display: grid; gap: 12px; }
+.form p { margin: 0; }
+.scroll { overflow: auto; max-height: 440px; }
+.scroll table { border-collapse: separate; border-spacing: 0; width: 100%; text-align: left; font-size: 13px; }
+.scroll th { position: sticky; top: 0; background: #e6eef4; color: #183748; }
+.scroll th, .scroll td { padding: 10px; border-bottom: 1px solid #e3eaf0; vertical-align: top; }
+.scroll td { overflow-wrap: anywhere; }
+.scroll small, .client small { display: block; margin-top: 3px; color: #4c6171; }
+.selected td { background: #fff8d7; }
+.review, .primary { font: inherit; font-weight: 700; padding: 7px 10px; border: 1px solid #a7becc; border-radius: 3px; color: #16394a; background: #f4f8fb; cursor: pointer; }
+.primary { justify-self: start; border-color: #b78d03; background: #ffd53f; }
+.primary:disabled { cursor: default; opacity: .55; }
+.count { margin: 8px 0 0; font-size: 12px; color: #4c6171; }
+.saved { margin: 0 0 16px; padding: 12px 16px; background: #e4f3ec; border: 1px solid #9cc7ae; }
+.saved a { font-weight: 700; text-decoration: underline; }
+.error { color: #9b2525; }
+@media (max-width: 1100px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .workspace { padding: 12px; }
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

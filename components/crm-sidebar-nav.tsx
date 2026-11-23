@@ -9,6 +9,7 @@ export type CrmNavPage =
   | "client-profile"
   | "sales-submission"
   | "deals"
+  | "reactivation"
   | "proposal-templates"
   | "activity"
   | "pricing"
@@ -66,6 +67,7 @@ const managementItems: NavGroup[] = [
     items: [
       { id: "m-lead-form", key: "lead-creation", href: "/lead-creation", icon: "+", label: "Lead Form" },
       { id: "m-yeg-leads", key: "lead-management", href: "/lead-management", icon: "●", label: "YEG Lead Management" },
+      { id: "m-lead-reactivation", key: "reactivation", href: "/reactivation", icon: "↻", label: "Reactivation" },
       { id: "m-rep-leads", key: "rep-leads", href: "/rep-leads", icon: "▶", label: "Rep Lead View" },
     ],
   },
@@ -73,6 +75,7 @@ const managementItems: NavGroup[] = [
     label: "4 · DEAL MANAGEMENT",
     items: [
       { id: "m-deals", key: "deals", href: "/deals?view=management", icon: "◇", label: "YEG Deal Management" },
+      { id: "m-deal-reactivation", key: "reactivation", href: "/reactivation", icon: "↻", label: "Reactivation" },
       { id: "m-deal-flow", icon: "└", label: "Deal Board · Follow-ups", status: "inside" },
       { id: "m-deal-proposal", icon: "└", label: "Signals · Proposal · Email", status: "inside" },
       { id: "m-proposal-templates", key: "proposal-templates", href: "/proposal-templates?view=management", icon: "▤", label: "Proposal Templates" },
