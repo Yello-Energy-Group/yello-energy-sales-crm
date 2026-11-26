@@ -8,7 +8,7 @@ export default async function RepLeadsPage() {
   const leads = result.kind === "ok" ? result.leads : undefined;
 
   return (
-    <SalesShell name={result.name}>
+    <SalesShell name={result.name} canSignOut={result.canSignOut}>
       <header className="workspace-heading">
         <div><h1>My Lead Management</h1><p>Leads assigned to you</p></div>
         {leads && <div className="lead-count"><strong>{leads.length}</strong><span>Assigned leads</span></div>}

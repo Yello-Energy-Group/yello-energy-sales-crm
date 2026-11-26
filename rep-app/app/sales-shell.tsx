@@ -20,12 +20,17 @@ export function SignOut({ retry = false }: { retry?: boolean }) {
   );
 }
 
-export function SalesShell({ name, children }: { name?: string; children: React.ReactNode }) {
+export function SalesShell({ name, canSignOut, children }: { name?: string; canSignOut: boolean; children: React.ReactNode }) {
   return (
     <>
       <header className="masthead">
         <Brand />
-        {name && <div className="account"><div><strong>{name}</strong><span>Sales Rep</span></div><SignOut /></div>}
+        {(name || canSignOut) && (
+          <div className="account">
+            {name && <div><strong>{name}</strong><span>Sales Rep</span></div>}
+            {canSignOut && <SignOut />}
+          </div>
+        )}
       </header>
       <div className="sales-layout">
         <nav aria-label="Sales"><a href="/rep-leads" aria-current="location">My Leads</a></nav>

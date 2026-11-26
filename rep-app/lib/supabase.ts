@@ -52,6 +52,15 @@ export function accessExpiry(token: string) {
   }
 }
 
+async function authErrorCode(response: Response) {
+  const header = response.headers.get("x-sb-error-code");
+  if (header) return header;
+  const body = await response.json().catch(() => null);
+  if (typeof body?.code === "string") return body.code;
+  if (typeof body?.error_code === "string") return body.error_code;
+  return undefined;
+}
+
 export async function passwordGrant(email: string, password: string): Promise<Result<string>> {
   try {
     const response = await providerFetch("/auth/v1/token?grant_type=password", {
@@ -59,12 +68,13 @@ export async function passwordGrant(email: string, password: string): Promise<Re
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     });
-    const body = await response.json();
     if (!response.ok) {
-      return ["invalid_credentials", "email_not_confirmed", "user_banned"].includes(body?.error_code)
+      const code = await authErrorCode(response);
+      return code && ["invalid_credentials", "email_not_confirmed", "user_banned"].includes(code)
         ? { kind: "denied" }
         : { kind: "unavailable" };
     }
+    const body = await response.json();
     const token: unknown = body?.access_token;
     if (typeof token !== "string" || (accessExpiry(token) ?? 0) <= Date.now()) return { kind: "unavailable" };
     return { kind: "ok", value: token };
@@ -73,12 +83,17 @@ export async function passwordGrant(email: string, password: string): Promise<Re
   }
 }
 
-export async function revokeCurrentSession(accessToken: string) {
+export async function revokeCurrentSession(accessToken: string): Promise<"confirmed" | "gone" | "unavailable"> {
   try {
     const response = await providerFetch("/auth/v1/logout?scope=local", { method: "POST" }, accessToken);
-    return response.status === 204;
+    if (response.status === 204) return "confirmed";
+    if (response.status >= 400 && response.status < 500) {
+      const code = await authErrorCode(response);
+      if (code === "session_not_found" || code === "session_expired") return "gone";
+    }
+    return "unavailable";
   } catch {
-    return false;
+    return "unavailable";
   }
 }
 

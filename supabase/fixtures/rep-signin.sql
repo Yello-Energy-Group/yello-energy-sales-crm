@@ -15,6 +15,11 @@ begin
     raise exception 'Verify the yello-crm-test project URL before inserting fixtures';
   end if;
 
+  if (select system_identifier from pg_catalog.pg_control_system())
+     is distinct from 7707768362984748398::bigint then
+    raise exception 'Database cluster does not match the approved yello-crm-test project';
+  end if;
+
   if active_rep_id is null or second_rep_id is null or active_rep_id = second_rep_id then
     raise exception 'Provide the two distinct Auth IDs verified by the operator';
   end if;

@@ -13,6 +13,8 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const build = join(root, "rep-app", ".next");
 const maxStartupMs = 12_000;
 const runBrowser = process.argv.includes("--browser");
+const accessCookieName = "yello_rep_session";
+const markerCookieName = "yello_rep_session_seen";
 const forbiddenText = /Demo Residential|repPreviewLeads|Direct Supplier Cost|Full GP Price|Rep GP Price|Minimum GP Price|MOCK_REFRESH_DO_NOT_RETAIN|MOCK_FORBIDDEN/;
 
 async function withNext(key, check, https = false) {
@@ -58,7 +60,7 @@ function noStore(response) {
 }
 
 function sessionCookie(response) {
-  const header = response.headers.get("set-cookie") ?? "";
+  const header = response.headers.getSetCookie().find((value) => value.startsWith(`${accessCookieName}=`)) ?? "";
   assert.match(header, /^yello_rep_session=[^;]+/);
   assert.match(header, /HttpOnly/i);
   assert.match(header, /SameSite=Lax/i);
@@ -66,6 +68,23 @@ function sessionCookie(response) {
   assert.match(header, /Max-Age=[1-9]\d*/i);
   assert.doesNotMatch(header, forbiddenText);
   return header.split(";")[0];
+}
+
+function sessionMarker(response) {
+  const header = response.headers.getSetCookie().find((value) => value.startsWith(`${markerCookieName}=`)) ?? "";
+  assert.match(header, /^yello_rep_session_seen=1;/);
+  assert.match(header, /HttpOnly/i);
+  assert.match(header, /SameSite=Lax/i);
+  assert.match(header, /Path=\//i);
+  assert.match(header, /Max-Age=[1-9]\d*/i);
+  return header.split(";")[0];
+}
+
+function clearsSession(response) {
+  for (const name of [accessCookieName, markerCookieName]) {
+    const cookie = response.headers.getSetCookie().find((value) => value.startsWith(`${name}=`));
+    assert.match(cookie ?? "", /Max-Age=0/i);
+  }
 }
 
 function credentials(user, password = "mock password") {
@@ -102,6 +121,16 @@ const prerender = JSON.parse(await readFile(join(build, "prerender-manifest.json
 assert.equal(prerender.routes["/rep-leads"], undefined, "Lead pages must read runtime configuration and cookies");
 assert.deepEqual(await readdir(join(root, "rep-app", "public")), ["yello-energy-group-logo.jpg"]);
 await scanAssets(join(build, "static"));
+
+for (const [path, firstWriteOrAuthRead] of [
+  ["supabase/migrations/20261126160000_rep_signin.sql", /\bcreate schema\b/i],
+  ["supabase/fixtures/rep-signin.sql", /\bfrom auth\.users\b/i],
+  ["supabase/tests/rep-signin-inactive.sql", /\bfrom public\.yello_rep_memberships\b/i],
+]) {
+  const sql = await readFile(join(root, path), "utf8");
+  const guard = sql.search(/\(select system_identifier from pg_catalog\.pg_control_system\(\)\)\s+is distinct from 7707768362984748398::bigint/i);
+  assert.ok(guard >= 0 && guard < sql.search(firstWriteOrAuthRead), `${path} must check the database cluster before using project data`);
+}
 
 await withNext("sb_publishable_http_test", async ({ origin, request }) => {
   const post = (path, options = {}) => request(`/api/session/${path}`, { method: "POST", headers: { origin }, ...options });
@@ -152,12 +181,20 @@ await withNext("sb_publishable_http_test", async ({ origin, request }) => {
   assert.match(unavailableBody, /Assigned leads are temporarily unavailable/);
   assert.doesNotMatch(unavailableBody, /You have no assigned leads/);
 
+  const membershipOutage = sessionCookie(await signIn("membershipoutage"));
+  for (const path of ["/", "/rep-leads", "/rep-leads/PL-TEST-001"]) {
+    const body = await (await record(path, membershipOutage)).text();
+    assert.match(body, /action="\/api\/session\/sign-out"/, `Sign-out remains available on ${path}`);
+    assert.doesNotMatch(body, /Test Sales Rep Membership Outage|Test Client A/);
+  }
+  assert.equal((await signOut(membershipOutage)).headers.get("location"), "/");
+
   assert.equal((await post("sign-out", { headers: { origin: "https://preview.test", cookie } })).status, 403);
   assert.equal((await record("/rep-leads", cookie)).status, 200);
   const logout = noStore(await signOut(cookie));
   assert.equal(logout.status, 303);
   assert.equal(logout.headers.get("location"), "/");
-  assert.match(logout.headers.get("set-cookie"), /Max-Age=0/i);
+  clearsSession(logout);
   assert.equal((await record("/rep-leads/PL-TEST-001", cookie)).headers.get("location"), "/?session=expired");
   assert.equal((await record("/rep-leads", other)).status, 200);
 
@@ -168,16 +205,33 @@ await withNext("sb_publishable_http_test", async ({ origin, request }) => {
   assert.match(await (await record("/?session=sign-out-unavailable", retry)).text(), /Retry sign-out/);
   assert.equal((await signOut(retry)).headers.get("location"), "/");
 
-  const expiring = sessionCookie(await signIn("expiry"));
+  const lostLogout = sessionCookie(await signIn("lostlogout"));
+  const lost = await signOut(lostLogout);
+  assert.equal(lost.headers.get("location"), "/?session=sign-out-unavailable");
+  assert.equal(lost.headers.get("set-cookie"), null);
+  for (const gone of [lostLogout, sessionCookie(await signIn("providerexpired"))]) {
+    const terminal = await signOut(gone);
+    assert.equal(terminal.headers.get("location"), "/?session=expired");
+    clearsSession(terminal);
+  }
+
+  const expiringLogin = await signIn("expiry");
+  const expiring = sessionCookie(expiringLogin);
+  const marker = sessionMarker(expiringLogin);
+  assert.ok(expiringLogin.headers.getSetCookie().some((value) => value.startsWith(`${marker};`) &&
+    Number(value.match(/Max-Age=(\d+)/i)?.[1]) > 5));
   assert.equal((await signOut(expiring)).headers.get("location"), "/?session=sign-out-unavailable");
   await delay(5_100);
-  for (const staleCookie of [expiring, ""]) {
+  for (const staleCookie of [expiring, marker, ""]) {
     const expiredLogout = await signOut(staleCookie);
     assert.equal(expiredLogout.headers.get("location"), "/?session=expired");
-    assert.match(expiredLogout.headers.get("set-cookie"), /Max-Age=0/i);
+    clearsSession(expiredLogout);
   }
   assert.match(await (await record("/?session=expired")).text(), /Session expired\. Sign in again\./);
   assert.equal((await record("/rep-leads", expiring)).headers.get("location"), "/?session=expired");
+  assert.equal((await record("/rep-leads", marker)).headers.get("location"), "/?session=expired");
+  assert.equal((await record("/rep-leads/PL-TEST-001", marker)).headers.get("location"), "/?session=expired");
+  assert.match(await (await record("/", marker)).text(), /Session expired\. Sign in again\./);
 
   if (runBrowser) await checkBrowser(origin);
 });
@@ -198,7 +252,8 @@ await withNext("sb_publishable_http_test", async ({ publicOrigin, request }) => 
   }));
   assert.equal(login.status, 303);
   sessionCookie(login);
-  assert.match(login.headers.get("set-cookie"), /;\s*Secure/i);
+  sessionMarker(login);
+  assert.ok(login.headers.getSetCookie().every((value) => /;\s*Secure/i.test(value)));
 }, true);
 
 async function checkBrowser(origin) {
@@ -231,7 +286,7 @@ async function checkBrowser(origin) {
     await page.getByLabel("Password").fill("mock password");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.getByRole("heading", { name: "My Lead Management" }).waitFor();
-    assert.ok((await context.cookies()).find((cookie) => cookie.name === "yello_rep_session")?.expires > Date.now() / 1_000);
+    assert.ok((await context.cookies()).find((cookie) => cookie.name === accessCookieName)?.expires > Date.now() / 1_000);
     await context.close();
     context = await open();
     page = context.pages()[0];
@@ -241,11 +296,24 @@ async function checkBrowser(origin) {
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await page.getByRole("heading", { name: "Sign in to Yello Sales" }).waitFor();
     assert.deepEqual(await page.evaluate(() => [Object.entries(localStorage), Object.entries(sessionStorage)]), [[[fixtureKey, "untouched fixture"]], []]);
-    assert.equal((await context.cookies()).some((cookie) => cookie.name === "yello_rep_session"), false);
+    assert.equal((await context.cookies()).some((cookie) => [accessCookieName, markerCookieName].includes(cookie.name)), false);
     await page.goBack();
     assert.equal(await page.getByRole("heading", { name: "Test Client A" }).count(), 0);
     await page.goto(`${origin}/rep-leads/PL-TEST-001`);
     await page.getByRole("heading", { name: "Sign in to Yello Sales" }).waitFor();
+
+    await page.getByLabel("Email").fill("expiry@example.invalid");
+    await page.getByLabel("Password").fill("mock password");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.getByRole("heading", { name: "My Lead Management" }).waitFor();
+    const deadline = Date.now() + 8_000;
+    while ((await context.cookies()).some((cookie) => cookie.name === accessCookieName)) {
+      assert.ok(Date.now() < deadline, "The browser did not expire the access cookie");
+      await delay(100);
+    }
+    assert.ok((await context.cookies()).some((cookie) => cookie.name === markerCookieName));
+    await page.goto(`${origin}/rep-leads`);
+    assert.equal(await page.getByRole("alert").textContent(), "Session expired. Sign in again.");
   } finally {
     await context?.close();
     await rm(profile, { recursive: true, force: true });

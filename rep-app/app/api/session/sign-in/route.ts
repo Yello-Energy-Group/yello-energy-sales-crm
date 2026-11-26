@@ -1,4 +1,4 @@
-import { formRedirect, isSameOrigin, setSessionCookie } from "../../../../lib/session";
+import { formRedirect, isSameOrigin, setSessionCookies } from "../../../../lib/session";
 import { accessExpiry, passwordGrant, readRepIdentity, revokeCurrentSession } from "../../../../lib/supabase";
 
 export async function POST(request: Request) {
@@ -24,6 +24,6 @@ export async function POST(request: Request) {
   const maxAge = Math.floor(((accessExpiry(grant.value) ?? 0) - Date.now()) / 1_000);
   if (maxAge <= 0) return formRedirect("/?session=expired");
   const response = formRedirect("/rep-leads");
-  setSessionCookie(response, grant.value, maxAge);
+  setSessionCookies(response, grant.value, maxAge);
   return response;
 }

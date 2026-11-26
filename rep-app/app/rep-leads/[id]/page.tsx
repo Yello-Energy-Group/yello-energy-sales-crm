@@ -9,7 +9,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
   const lead = result.kind === "ok" ? result.leads[0] : undefined;
 
   return (
-    <SalesShell name={result.name}>
+    <SalesShell name={result.name} canSignOut={result.canSignOut}>
       <a className="back-link" href="/rep-leads"><span aria-hidden="true">←</span> Back to Lead Management</a>
       <header className="workspace-heading">
         <div><h1>{lead ? lead.client_display_name : "Lead details"}</h1>{lead && <p>{lead.lead_id}</p>}</div>

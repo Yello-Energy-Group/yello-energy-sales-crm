@@ -49,6 +49,8 @@ button, input { font: inherit; }
 .account span { color: #c4d6e2; font-size: 12px; }
 .sign-out { border-color: #728c9e; color: #fff; background: transparent; white-space: nowrap; }
 .sign-out:hover { background: var(--blue); }
+.auth-card .sign-out { color: var(--navy); }
+.auth-card .sign-out:hover { background: #eef4f7; }
 .masthead :focus-visible { outline-color: var(--gold); }
 .sales-layout { display: grid; min-height: calc(100vh - 82px); grid-template-columns: 190px minmax(0, 1fr); }
 .sales-layout nav { padding: 22px 14px; background: #fff; border-right: 1px solid var(--line); }

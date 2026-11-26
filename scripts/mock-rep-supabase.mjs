@@ -10,8 +10,11 @@ const cases = {
   inactive: { inactive: true },
   empty: { displayName: "Test Sales Rep Empty" },
   unavailable: { displayName: "Test Sales Rep Unavailable", readFailure: true },
+  membershipoutage: { displayName: "Test Sales Rep Membership Outage", membershipOutage: true },
   retry: { displayName: "Test Sales Rep Retry", failFirstLogout: true },
   expiry: { displayName: "Test Sales Rep Expiry", failFirstLogout: true, lifetime: 5 },
+  lostlogout: { displayName: "Test Sales Rep Lost Logout", loseLogoutResponse: true },
+  providerexpired: { displayName: "Test Sales Rep Provider Expiry", providerExpired: true },
 };
 
 globalThis.fetch = async (input, init) => {
@@ -33,7 +36,7 @@ globalThis.fetch = async (input, init) => {
     const exp = Math.floor(Date.now() / 1_000) + (scenario.lifetime ?? 3_600);
     const claim = Buffer.from(JSON.stringify({ iss: `${provider}/auth/v1`, session_id: randomUUID(), exp })).toString("base64url");
     const token = `mock.${claim}.signature`;
-    sessions.set(token, { ...scenario, exp, signOutCount: 0 });
+    sessions.set(token, { ...scenario, exp, signOutCount: 0, membershipReads: 0 });
     return Response.json({ access_token: token, refresh_token: "MOCK_REFRESH_DO_NOT_RETAIN" });
   }
 
@@ -42,10 +45,15 @@ globalThis.fetch = async (input, init) => {
   if (url.pathname === "/auth/v1/logout") {
     assert.equal(request.method, "POST");
     assert.equal(url.search, "?scope=local");
-    if (!session || session.exp <= Date.now() / 1_000) return new Response(null, { status: 401 });
+    if (!session) return Response.json({ code: "session_not_found" }, { status: 403 });
+    if (session.providerExpired || session.exp <= Date.now() / 1_000) {
+      sessions.delete(token);
+      return new Response(null, { status: 401, headers: { "x-sb-error-code": "session_expired" } });
+    }
     session.signOutCount++;
     if (session.failFirstLogout && session.signOutCount === 1) throw new TypeError("Simulated network interruption");
     sessions.delete(token);
+    if (session.loseLogoutResponse) throw new TypeError("Simulated lost response after provider logout");
     return new Response(null, { status: 204 });
   }
 
@@ -53,6 +61,7 @@ globalThis.fetch = async (input, init) => {
   if (session?.exp <= Date.now() / 1_000) return Response.json({ code: "PGRST303" }, { status: 401 });
   if (url.pathname === "/rest/v1/yello_rep_memberships") {
     assert.equal(url.searchParams.get("select"), "display_name");
+    if (session?.membershipOutage && session.membershipReads++ > 0) return Response.json({}, { status: 503 });
     return Response.json(session && !session.inactive ? [{ display_name: session.displayName, forbidden: "MOCK_FORBIDDEN" }] : []);
   }
 

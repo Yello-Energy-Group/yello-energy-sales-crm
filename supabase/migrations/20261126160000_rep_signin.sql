@@ -1,5 +1,6 @@
 -- Run only in the SQL Editor for yello-crm-test after verifying the project URL.
--- The transaction-local setting below records the operator's confirmation.
+-- The transaction-local setting records that confirmation. The database
+-- independently verifies its cluster identifier before any schema change.
 begin;
 
 -- set local yello.rep_signin_project_url = 'https://bbkgwqoigmznxirztkii.supabase.co';
@@ -9,6 +10,11 @@ begin
   if current_setting('yello.rep_signin_project_url', true)
      is distinct from 'https://bbkgwqoigmznxirztkii.supabase.co' then
     raise exception 'Verify the yello-crm-test project URL before applying rep sign-in';
+  end if;
+
+  if (select system_identifier from pg_catalog.pg_control_system())
+     is distinct from 7707768362984748398::bigint then
+    raise exception 'Database cluster does not match the approved yello-crm-test project';
   end if;
 end;
 $$;
