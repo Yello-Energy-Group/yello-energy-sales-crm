@@ -1,5 +1,5 @@
 import Image from "next/image";
-import type { Lead } from "../lib/supabase";
+import type { Lead, SalesIdentity } from "../lib/supabase";
 
 export function Brand() {
   return (
@@ -20,20 +20,30 @@ export function SignOut({ retry = false }: { retry?: boolean }) {
   );
 }
 
-export function SalesShell({ name, canSignOut, children }: { name?: string; canSignOut: boolean; children: React.ReactNode }) {
+export function SalesShell({
+  name, role = "rep", canSignOut, children,
+}: {
+  name?: string;
+  role?: SalesIdentity["role"];
+  canSignOut: boolean;
+  children: React.ReactNode;
+}) {
+  const isRep = role === "rep";
   return (
     <>
       <header className="masthead">
         <Brand />
         {(name || canSignOut) && (
           <div className="account">
-            {name && <div><strong>{name}</strong><span>Sales Rep</span></div>}
+            {name && <div><strong>{name}</strong><span>{isRep ? "Sales Rep" : "Sales Management"}</span></div>}
             {canSignOut && <SignOut />}
           </div>
         )}
       </header>
       <div className="sales-layout">
-        <nav aria-label="Sales"><a href="/rep-leads" aria-current="location">My Leads</a></nav>
+        <nav aria-label="Sales">
+          <a href={isRep ? "/rep-leads" : "/lead-management"} aria-current="location">{isRep ? "My Leads" : "Lead Management"}</a>
+        </nav>
         <main className="workspace">{children}</main>
       </div>
     </>

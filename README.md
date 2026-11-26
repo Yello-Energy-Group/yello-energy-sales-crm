@@ -17,9 +17,35 @@ The browser session survives restarts until the Supabase access token expires. A
 
 Run `pnpm test:rep-leads`, `pnpm typecheck` and `pnpm build` from the repository root. Run `node scripts/validate-rep-signin.mjs` against that build for mocked Auth, lead access, logout and route and asset checks. Add `--browser` with Playwright and Chromium installed to test a browser restart, opening an assigned lead, sign-out, browser storage, history and navigation after the browser expires the access cookie. `YELLO_TEST_CHROMIUM` may point to an existing compatible Chromium executable.
 
-For hosted verification, set `SUPABASE_PUBLISHABLE_KEY`, `YELLO_REP_QA_A_EMAIL`, `YELLO_REP_QA_A_PASSWORD`, `YELLO_REP_QA_B_EMAIL` and `YELLO_REP_QA_B_PASSWORD` in the current shell using the approved QA credentials. Run `node scripts/validate-rep-signin-live.mjs --live`. The script checks both fixtures, anonymous and other-rep access, protected columns, denied writes and access to either table using the same unexpired token after local logout. The script prints check names and results without credentials or response bodies.
+For hosted verification after applying the allocation migration below, set `SUPABASE_PUBLISHABLE_KEY`, `YELLO_REP_QA_A_EMAIL`, `YELLO_REP_QA_A_PASSWORD`, `YELLO_REP_QA_B_EMAIL` and `YELLO_REP_QA_B_PASSWORD` in the current shell using the approved QA credentials. Run `node scripts/validate-rep-signin-live.mjs --live --allocation=unassigned`. The script checks the two original fixtures by reference, the separate allocation fixture and notice, anonymous and other-rep access, protected columns, denied direct writes and revocation after local logout. After an authorised demo allocation, use `--allocation=a` or `--allocation=b` for its expected recipient. The script prints results without credentials or provider response bodies.
 
 With QA B signed in, run [`supabase/tests/rep-signin-inactive.sql`](supabase/tests/rep-signin-inactive.sql) in the verified project's SQL Editor. Enable the project confirmation and supply the approved QA B Auth ID in a local copy. The test verifies that both tables deny reads while QA B's membership is temporarily inactive, then rolls back that change. If QA B is already inactive, add `--inactive-b` to the hosted test command to check that state directly over PostgREST.
+
+## First lead allocation walkthrough
+
+The allocation branch uses the signed-in app above. Sales Management with an explicit allocator grant gets the unassigned queue. Each active Sales Rep gets their assigned leads and their own allocation notices.
+
+### Test project setup
+
+1. Verify the URL is `https://bbkgwqoigmznxirztkii.supabase.co` in the `yello-crm-test` dashboard and confirm the existing rep sign-in migration and two original QA fixtures are present. Enable the transaction-local project confirmation in each SQL file you run. The scripts check the database cluster before reading project data or making changes.
+2. Apply [`20261127010000_lead_allocation.sql`](supabase/migrations/20261127010000_lead_allocation.sql) once in that project. Run [`supabase/fixtures/lead-allocation.sql`](supabase/fixtures/lead-allocation.sql) to add `PL-TEST-ALLOC-001`, **Test Allocation Prospect**. The fixture script accepts a rerun while the exact fixture is unassigned and refuses collisions with changed or allocated records.
+3. A test-project administrator creates the dedicated synthetic Auth account `sales-allocation-manager@example.test`, confirms it in the Auth dashboard and keeps the credentials in the approved private channel. Copy the confirmed account's exact UUID into a local copy of [`supabase/fixtures/lead-allocation-manager.sql`](supabase/fixtures/lead-allocation-manager.sql) and run it as the database administrator. Keep the filled-in copy local. The grant is bound to the confirmed ID. Use separate QA Auth identities for Sales Management and Sales Rep. The script refuses anyone with a rep membership. Pilot accounts and email-pattern grants are outside this setup.
+
+### Laptop walkthrough
+
+Use the signed-in app launch steps above with this branch checked out. Sign in as the manager and open **Lead Management**. Choose **Allocate lead** for **Test Allocation Prospect**, select a QA rep and enter a short **Handover note**. For a deadline, enter the Sydney date and time and explicitly select **AEST (UTC+10)** or **AEDT (UTC+11)** for that date. On the autumn clock change, the offset identifies which occurrence of a repeated time you mean.
+
+Before allocation, both QA reps should see only their own assigned leads and receive a 404 for `/rep-leads/PL-TEST-ALLOC-001`. Submitting **Assign lead** records the first allocation and removes the lead from the queue. The selected rep sees **Assigned to you** in **My Leads** and the handover as **Next Action** in the lead detail. The contact deadline, if supplied, is shown in Sydney time. The other rep still receives a 404. The normal form commits the allocation. Leave the shared demo fixture unassigned until Patrick is ready to submit it.
+
+### Rollback-only database rehearsal
+
+Run [`supabase/tests/lead-allocation.sql`](supabase/tests/lead-allocation.sql) as the database administrator after setup and before the laptop allocation. Enable the project confirmation in a local copy. The script locates the approved synthetic accounts and fixture, creates disposable `auth.sessions` rows and sets claims only inside its transaction. It checks first and repeated assignments, a stale stage, invalid input, inactive and revoked access, the audit record and notice confidentiality, then rolls back. The rehearsal needs no QA passwords. A fresh Auth login is verified separately through the laptop form.
+
+For the simultaneous assignment check, open two independent administrator `psql` connections to the verified test database. Run [`lead-allocation-race.sql`](supabase/tests/lead-allocation-race.sql) in each connection with the project confirmation enabled. Use the same committed unassigned fixture. Each connection now has its own open transaction and disposable Auth session.
+
+1. In connection A run [`lead-allocation-race-winner.sql`](supabase/tests/lead-allocation-race-winner.sql). It assigns to QA A and verifies one private audit row inside the transaction. Keep A open.
+2. While A is open, run [`lead-allocation-race-contender.sql`](supabase/tests/lead-allocation-race-contender.sql) in connection B. It attempts to assign the same lead to QA B, expects SQLSTATE `55P03` after a short lock wait, then rolls back B.
+3. Issue `ROLLBACK;` in connection A. If a rehearsal statement fails, roll back any open test transaction. Rerun the unassigned fixture script to confirm that the exact fixture is still unassigned with no allocation record.
 
 ## Original handoff reference
 

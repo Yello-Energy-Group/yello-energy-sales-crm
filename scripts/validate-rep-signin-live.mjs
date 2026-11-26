@@ -3,6 +3,10 @@ import { randomUUID } from "node:crypto";
 const origin = "https://bbkgwqoigmznxirztkii.supabase.co";
 const membershipTable = "/rest/v1/yello_rep_memberships";
 const leadTable = "/rest/v1/yello_rep_leads";
+const workspaceRpc = "/rest/v1/rpc/yello_allocation_workspace";
+const assignRpc = "/rest/v1/rpc/yello_assign_lead";
+const noticesRpc = "/rest/v1/rpc/yello_rep_allocation_notices";
+const allocationLead = "PL-TEST-ALLOC-001";
 const membershipColumns = ["display_name"];
 const leadColumns = ["lead_id", "client_display_name", "lead_status", "next_action"];
 const sessions = new Set();
@@ -26,7 +30,6 @@ async function request(path, { method = "GET", token, body } = {}) {
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (body) {
     headers.set("Content-Type", "application/json");
-    headers.set("Prefer", "return=minimal");
   }
   return fetch(new URL(path, origin), {
     method, headers, body: body ? JSON.stringify(body) : undefined,
@@ -64,8 +67,8 @@ async function denied(response, label) {
   check(error?.code === "42501", `${label} did not fail at the database privilege boundary`);
 }
 
-async function readOwn(table, columns, rep, column, value) {
-  const response = await records(table, columns, rep.token);
+async function readOwn(table, columns, rep, column, value, filter = {}) {
+  const response = await records(table, columns, rep.token, filter);
   check(response.ok, `${rep.label} own read failed (HTTP ${response.status})`);
   const rows = await response.json();
   check(Array.isArray(rows) && rows.length === 1 && rows[0]?.[column] === value &&
@@ -75,9 +78,32 @@ async function readOwn(table, columns, rep, column, value) {
 
 async function checkActive(rep, other) {
   await readOwn(membershipTable, membershipColumns, rep, "display_name", rep.displayName);
-  await readOwn(leadTable, leadColumns, rep, "lead_id", rep.leadId);
+  await readOwn(leadTable, leadColumns, rep, "lead_id", rep.leadId, { lead_id: `eq.${rep.leadId}` });
   await noRows(await records(membershipTable, membershipColumns, rep.token, { display_name: `eq.${other.displayName}` }), `${rep.label} other membership`);
   await noRows(await records(leadTable, leadColumns, rep.token, { lead_id: `eq.${other.leadId}` }), `${rep.label} other lead`);
+}
+
+function rpc(path, token, body = {}) {
+  return request(path, { method: "POST", token, body });
+}
+
+async function checkAllocationFixture(rep, canRead) {
+  const filter = { lead_id: `eq.${allocationLead}` };
+  const notices = await rpc(noticesRpc, rep.token, { p_lead_id: allocationLead });
+  if (!canRead) {
+    await noRows(await records(leadTable, leadColumns, rep.token, filter), `${rep.label} allocation fixture`);
+    await noRows(notices, `${rep.label} allocation notice`);
+    return;
+  }
+
+  await readOwn(leadTable, leadColumns, rep, "lead_id", allocationLead, filter);
+  check(notices.ok, `${rep.label} could not read its allocation notice (HTTP ${notices.status})`);
+  const rows = await notices.json();
+  check(Array.isArray(rows) && rows.length === 1 && rows[0]?.lead_id === allocationLead &&
+    typeof rows[0]?.assigned_at === "string" && Number.isFinite(Date.parse(rows[0].assigned_at)) &&
+    (rows[0].contact_deadline === null ||
+      (typeof rows[0].contact_deadline === "string" && Number.isFinite(Date.parse(rows[0].contact_deadline)))) &&
+    Object.keys(rows[0]).length === 3, `${rep.label} did not receive exactly the minimal allocation notice`);
 }
 
 async function checkWrites(rep) {
@@ -101,6 +127,12 @@ function logout(token) {
 
 async function checkLive() {
   check(process.argv.includes("--live"), "Add --live to run this test against the approved test project");
+  const expectations = process.argv.filter((argument) => argument.startsWith("--allocation="));
+  const allocation = expectations[0]?.split("=")[1];
+  check(expectations.length === 1 && ["unassigned", "a", "b"].includes(allocation),
+    "Specify the demo fixture expectation with --allocation=unassigned, --allocation=a or --allocation=b");
+  const inactiveB = process.argv.includes("--inactive-b");
+  check(!inactiveB || allocation !== "b", "QA B must be active to verify its allocation");
   check(/^sb_publishable_[A-Za-z0-9_-]+$/.test(key ?? ""), "Supply the approved project's publishable key in SUPABASE_PUBLISHABLE_KEY");
   check(fixtures.every(({ email, password }) => email && password) && fixtures[0].email !== fixtures[1].email,
     "Supply both dedicated QA accounts through the documented environment variables");
@@ -109,12 +141,26 @@ async function checkLive() {
   const repB = await signIn(fixtures[1]);
   check(repA.userId !== repB.userId, "The approved QA accounts must be distinct");
   await checkActive(repA, repB);
-  if (process.argv.includes("--inactive-b")) {
+  await checkAllocationFixture(repA, allocation === "a");
+  if (inactiveB) {
     await noRows(await records(membershipTable, membershipColumns, repB.token), "Inactive QA B membership");
     await noRows(await records(leadTable, leadColumns, repB.token), "Inactive QA B leads");
+    await denied(await rpc(noticesRpc, repB.token, { p_lead_id: allocationLead }), "Inactive QA B notice");
   } else {
     await checkActive(repB, repA);
+    await checkAllocationFixture(repB, allocation === "b");
   }
+
+  // The absent reference keeps any unexpected write permission non-destructive.
+  const attempt = {
+    p_lead_id: `PL-TEST-PROBE-${randomUUID()}`, p_expected_status: "New Lead", p_rep_id: repA.userId,
+    p_handover_note: "Synthetic permission probe", p_contact_deadline: null,
+  };
+  for (const [label, token] of [["Anonymous", undefined], ["QA A", repA.token], ["QA B", repB.token]]) {
+    await denied(await rpc(workspaceRpc, token), `${label} allocator workspace`);
+    await denied(await rpc(assignRpc, token, attempt), `${label} assignment RPC`);
+  }
+  await denied(await rpc(noticesRpc, undefined, { p_lead_id: allocationLead }), "Anonymous allocation notice");
 
   await denied(await records(membershipTable, membershipColumns), "Anonymous membership read");
   await denied(await records(leadTable, leadColumns), "Anonymous lead read");
@@ -133,7 +179,9 @@ async function checkLive() {
     check(repA.exp > Date.now() / 1_000, "QA A token expired while the revoked session was tested");
     if (![401, 403].includes(response.status)) await noRows(response, `Revoked QA A session on ${table}`);
   }
-  if (!process.argv.includes("--inactive-b")) await checkActive(repB, repA);
+  const revokedNotice = await rpc(noticesRpc, repA.token, { p_lead_id: allocationLead });
+  check([401, 403].includes(revokedNotice.status), "Revoked QA A retained access to allocation notices");
+  if (!inactiveB) await checkActive(repB, repA);
 }
 
 try {

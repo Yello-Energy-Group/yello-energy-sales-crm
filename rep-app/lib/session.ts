@@ -2,7 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { accessExpiry, publishableKey, readRepIdentity } from "./supabase";
+import { accessExpiry, publishableKey, readSalesIdentity } from "./supabase";
 
 const cookieName = "yello_rep_session";
 const markerName = "yello_rep_session_seen";
@@ -33,7 +33,7 @@ export async function sessionCredential() {
   return (await cookies()).get(cookieName)?.value;
 }
 
-export async function repSession() {
+export async function salesSession() {
   const store = await cookies();
   const token = store.get(cookieName)?.value;
   if (!token) {
@@ -45,11 +45,11 @@ export async function repSession() {
   if (expiry <= Date.now()) return { kind: "expired" } as const;
   if (!isConfigured()) return { kind: "unavailable", canSignOut: true } as const;
 
-  const identity = await readRepIdentity(token);
+  const identity = await readSalesIdentity(token);
   if (expiry <= Date.now()) return { kind: "expired" } as const;
   if (identity.kind === "unavailable") return { kind: "unavailable", canSignOut: true } as const;
   if (identity.kind !== "ok") return { kind: "expired" } as const;
-  return { kind: "ok", token, name: identity.value } as const;
+  return { kind: "ok", token, ...identity.value } as const;
 }
 
 export function formRedirect(location: string) {

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { isConfigured, repSession, sessionCredential } from "../lib/session";
-import { accessExpiry } from "../lib/supabase";
+import { isConfigured, salesSession, sessionCredential } from "../lib/session";
+import { accessExpiry, salesLanding } from "../lib/supabase";
 import { Brand, SignOut } from "./sales-shell";
 
 const expiredMessage = "Session expired. Sign in again.";
@@ -10,14 +10,14 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const { session: notice } = await searchParams;
   const retryToken = notice === "sign-out-unavailable" ? await sessionCredential() : undefined;
   const canRetry = Boolean(retryToken && (accessExpiry(retryToken) ?? 0) > Date.now());
-  const session = canRetry ? null : await repSession();
-  if (session?.kind === "ok") redirect("/rep-leads");
+  const session = canRetry ? null : await salesSession();
+  if (session?.kind === "ok") redirect(salesLanding(session.role));
 
   const configured = isConfigured();
   const canSignOut = canRetry || (session?.kind === "unavailable" && session.canSignOut);
   let message;
   if (canRetry) message = "Sign-out could not be confirmed. Try again.";
-  else if (canSignOut) message = "Your Sales Rep details are temporarily unavailable.";
+  else if (canSignOut) message = "Your Sales account details are temporarily unavailable.";
   else if (notice === "denied") message = "Unable to sign in with those details.";
   else if (notice === "unavailable") message = signInUnavailableMessage;
   else if (notice === "expired" || notice === "sign-out-unavailable" || session?.kind === "expired") message = expiredMessage;
@@ -28,7 +28,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       <Brand />
       <section className="auth-card">
         <h1>{canSignOut ? "Yello Sales session" : "Sign in to Yello Sales"}</h1>
-        {!message && <p>Use your Yello Sales account to view your leads.</p>}
+        {!message && <p>Use your Yello Sales account to access Lead Management.</p>}
         {message && <p className="notice" role="alert">{message}</p>}
         {canSignOut ? <SignOut retry={canRetry} /> : (
           <form className="sign-in" method="post" action="/api/session/sign-in">

@@ -15,6 +15,12 @@ const maxStartupMs = 12_000;
 const runBrowser = process.argv.includes("--browser");
 const accessCookieName = "yello_rep_session";
 const markerCookieName = "yello_rep_session_seen";
+const allocationId = "PL-TEST-ALLOC-001";
+const allocationClient = "Test Allocation Prospect";
+const managerEmail = "sales-allocation-manager@example.test";
+const managerName = "Test Sales Allocation Manager";
+const repAId = "12ab1234-0001-4000-8000-000000000001";
+const inactiveRepId = "12ab1234-0003-4000-8000-000000000003";
 const forbiddenText = /Demo Residential|repPreviewLeads|Direct Supplier Cost|Full GP Price|Rep GP Price|Minimum GP Price|MOCK_REFRESH_DO_NOT_RETAIN|MOCK_FORBIDDEN/;
 
 async function withNext(key, check, https = false) {
@@ -88,7 +94,7 @@ function clearsSession(response) {
 }
 
 function credentials(user, password = "mock password") {
-  return new URLSearchParams({ email: `${user}@example.invalid`, password });
+  return new URLSearchParams({ email: user === managerEmail ? user : `${user}@example.invalid`, password });
 }
 
 async function protectedRoutes(request, cookie) {
@@ -108,17 +114,21 @@ async function scanAssets(directory) {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) await scanAssets(path);
     else if (/\.(js|css|json|map)$/.test(path)) {
-      assert.doesNotMatch(await readFile(path, "utf8"), new RegExp(`${forbiddenText.source}|PL-TEST-001|PL-TEST-002|yello_rep_memberships|sb_publishable_http_test`), path);
+      assert.doesNotMatch(await readFile(path, "utf8"), new RegExp(
+        `${forbiddenText.source}|PL-TEST-001|PL-TEST-002|${allocationId}|yello_rep_memberships|yello_assign_lead|sb_publishable_http_test`
+      ), path);
     }
   }
 }
 
 const appPaths = JSON.parse(await readFile(join(build, "server", "app-paths-manifest.json"), "utf8"));
 assert.deepEqual(Object.keys(appPaths).filter((path) => !path.startsWith("/_")).sort(), [
-  "/api/session/sign-in/route", "/api/session/sign-out/route", "/page", "/rep-leads/[id]/page", "/rep-leads/page",
+  "/api/lead-management/assign/route", "/api/session/sign-in/route", "/api/session/sign-out/route",
+  "/lead-management/page", "/page", "/rep-leads/[id]/page", "/rep-leads/page",
 ]);
 const prerender = JSON.parse(await readFile(join(build, "prerender-manifest.json"), "utf8"));
 assert.equal(prerender.routes["/rep-leads"], undefined, "Lead pages must read runtime configuration and cookies");
+assert.equal(prerender.routes["/lead-management"], undefined, "Allocator workspace must read cookies for every request");
 assert.deepEqual(await readdir(join(root, "rep-app", "public")), ["yello-energy-group-logo.jpg"]);
 await scanAssets(join(build, "static"));
 
@@ -126,6 +136,11 @@ for (const [path, firstWriteOrAuthRead] of [
   ["supabase/migrations/20261126160000_rep_signin.sql", /\bcreate schema\b/i],
   ["supabase/fixtures/rep-signin.sql", /\bfrom auth\.users\b/i],
   ["supabase/tests/rep-signin-inactive.sql", /\bfrom public\.yello_rep_memberships\b/i],
+  ["supabase/migrations/20261127010000_lead_allocation.sql", /\balter table\b/i],
+  ["supabase/fixtures/lead-allocation.sql", /\binsert into\b/i],
+  ["supabase/fixtures/lead-allocation-manager.sql", /\bfrom auth\.users\b/i],
+  ["supabase/tests/lead-allocation.sql", /\bfrom yello_rep_private\.allocator_grants\b/i],
+  ["supabase/tests/lead-allocation-race.sql", /\bfrom yello_rep_private\.allocator_grants\b/i],
 ]) {
   const sql = await readFile(join(root, path), "utf8");
   const guard = sql.search(/\(select system_identifier from pg_catalog\.pg_control_system\(\)\)\s+is distinct from 7707768362984748398::bigint/i);
@@ -173,6 +188,100 @@ await withNext("sb_publishable_http_test", async ({ origin, request }) => {
   assert.match(await (await record("/rep-leads", other)).text(), /Test Client B/);
   assert.equal((await record("/rep-leads/PL-TEST-001", other)).status, 404);
   await protectedRoutes(request, cookie);
+
+  const managerLogin = noStore(await signIn(managerEmail));
+  assert.equal(managerLogin.headers.get("location"), "/lead-management");
+  const manager = sessionCookie(managerLogin);
+  const selected = `/lead-management?lead=${allocationId}`;
+  const allocationPath = "/api/lead-management/assign";
+  const assignmentBody = (overrides = {}) => new URLSearchParams({
+    lead_id: allocationId,
+    expected_status: "New Lead",
+    rep_id: repAId,
+    handover_note: "  Call the synthetic prospect.  ",
+    contact_due: "2027-04-04T02:30",
+    sydney_offset: "+11:00",
+    ...overrides,
+  });
+  const assign = (session, body = assignmentBody(), requestOrigin = origin) => request(allocationPath, {
+    method: "POST",
+    headers: { origin: requestOrigin, ...(session ? { cookie: session } : {}) },
+    body,
+  });
+  assert.equal((await record("/lead-management")).headers.get("location"), "/");
+  assert.equal((await assign(null)).headers.get("location"), "/");
+  assert.equal((await assign(cookie)).status, 403);
+  assert.equal((await assign(manager, assignmentBody(), "https://preview.test")).status, 403);
+  assert.equal((await record("/lead-management?role=manager&preview=1", cookie)).status, 404);
+  assert.equal((await record("/", manager)).headers.get("location"), "/lead-management");
+  assert.equal((await record("/rep-leads", manager)).status, 404);
+  assert.equal((await record("/rep-leads/PL-TEST-001", manager)).status, 404);
+  const dual = await signIn("dual");
+  assert.equal(dual.headers.get("location"), "/rep-leads");
+  assert.equal((await record(selected, sessionCookie(dual))).status, 404);
+
+  const queue = await (await record("/lead-management", manager)).text();
+  for (const label of [managerName, "Unassigned leads", allocationClient, allocationId, "Awaiting assignment", "Allocate lead"]) {
+    assert.ok(queue.includes(label));
+  }
+  assert.doesNotMatch(queue, new RegExp(`${forbiddenText.source}|Test Client A|Test Client B|Assign to a rep|${repAId}|${managerEmail}`));
+  const form = await (await record(selected, manager)).text();
+  for (const label of ["Assign to a rep", "Test Sales Rep A", "Test Sales Rep B", "Handover note", "Contact deadline",
+    "AEST (UTC+10)", "AEDT (UTC+11)", 'name="expected_status" value="New Lead"']) assert.ok(form.includes(label), label);
+  assert.doesNotMatch(form, new RegExp(`${forbiddenText.source}|${inactiveRepId}|${managerEmail}`));
+  const noChoices = sessionCookie(await signIn("nochoices"));
+  const noChoicesPage = await (await record(selected, noChoices)).text();
+  assert.match(noChoicesPage, /No active reps are available/);
+  assert.doesNotMatch(noChoicesPage, /action="\/api\/lead-management\/assign"/);
+  const allocationOutage = sessionCookie(await signIn("allocationdown"));
+  assert.match(await (await record(selected, allocationOutage)).text(), /Lead Management is temporarily unavailable/);
+  assert.equal((await assign(allocationOutage)).headers.get("location"), `/lead-management?allocation=unavailable&lead=${allocationId}`);
+  const revoked = sessionCookie(await signIn("managerrevoked"));
+  assert.equal((await record(selected, revoked)).headers.get("location"), "/?session=expired");
+  assert.equal((await assign(revoked)).headers.get("location"), "/?session=expired");
+  const previousDeployment = sessionCookie(await signIn("olddeployment"));
+  assert.match(await (await record("/rep-leads", previousDeployment)).text(), /Test Client A/);
+
+  for (const rep of [cookie, other]) {
+    assert.doesNotMatch(await (await record("/rep-leads", rep)).text(), new RegExp(`${allocationId}|Assigned to you`));
+    assert.equal((await record(`/rep-leads/${allocationId}`, rep)).status, 404);
+  }
+  for (const overrides of [
+    { rep_id: "" }, { rep_id: "bad-id" }, { handover_note: " \t\r\n " }, { handover_note: "x".repeat(501) },
+    { expected_status: "Invalid" }, { contact_due: "2027-02-30T16:00" },
+    { contact_due: "2027-06-02T16:00" }, { contact_due: "2027-10-03T02:30", sydney_offset: "+10:00" },
+    { contact_due: "" }, { sydney_offset: "" }, { owner: "untrusted" },
+  ]) {
+    assert.match((await assign(manager, assignmentBody(overrides))).headers.get("location"), /allocation=invalid/);
+  }
+  const repeatedField = assignmentBody();
+  repeatedField.append("rep_id", repAId);
+  assert.match((await assign(manager, repeatedField)).headers.get("location"), /allocation=invalid/);
+  assert.match((await assign(manager, assignmentBody({ handover_note: "x".repeat(9_000) }))).headers.get("location"), /allocation=invalid/);
+  assert.match((await assign(manager, assignmentBody({ rep_id: inactiveRepId }))).headers.get("location"), /allocation=rep-unavailable/);
+  assert.equal((await assign(manager, assignmentBody({ expected_status: "Nurture" }))).headers.get("location"),
+    "/lead-management?allocation=stale");
+
+  const race = await Promise.all([assign(manager), assign(manager)]);
+  assert.deepEqual(race.map((response) => noStore(response).headers.get("location")).sort(),
+    ["/lead-management?allocation=assigned", "/lead-management?allocation=stale"]);
+  const saved = await (await record("/lead-management?allocation=assigned", manager)).text();
+  assert.match(saved, /Lead assigned to the selected rep/);
+  assert.match(saved, /There are no unassigned leads/);
+  assert.doesNotMatch(saved, new RegExp(`${allocationId}|${allocationClient}`));
+  const allocated = await (await record("/rep-leads", cookie)).text();
+  assert.match(allocated, /Assigned to you/);
+  assert.match(allocated, /Test Client A/);
+  assert.match(allocated, /Test Allocation Prospect/);
+  const allocatedDetail = await (await record(`/rep-leads/${allocationId}`, cookie)).text();
+  for (const label of ["Assigned to you on", "Call the synthetic prospect.", "New Lead", "Contact deadline",
+    "4 Apr 2027", "2:30", "2027-04-03T15:30:00+00:00"]) assert.ok(allocatedDetail.includes(label), label);
+  assert.doesNotMatch(allocatedDetail, new RegExp(`${forbiddenText.source}|${managerName}|${managerEmail}|${repAId}`));
+  assert.doesNotMatch(await (await record("/rep-leads", other)).text(), new RegExp(`${allocationId}|Assigned to you`));
+  assert.equal((await record(`/rep-leads/${allocationId}`, other)).status, 404);
+  assert.equal((await signOut(manager)).headers.get("location"), "/");
+  assert.equal((await record(selected, manager)).headers.get("location"), "/?session=expired");
+  assert.equal((await assign(manager)).headers.get("location"), "/?session=expired");
 
   const empty = sessionCookie(await signIn("empty"));
   assert.match(await (await record("/rep-leads", empty)).text(), /You have no assigned leads/);

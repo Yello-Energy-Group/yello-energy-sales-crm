@@ -12,6 +12,23 @@ export type Lead = {
 };
 
 type Result<T> = { kind: "ok"; value: T } | { kind: "denied" | "unavailable" };
+type RpcResult = Result<unknown> | { kind: "missing" | "invalid" };
+
+export type SalesIdentity = { name: string; role: "rep" | "allocator" };
+type RepChoice = { user_id: string; display_name: string };
+type AllocationWorkspace = { leads: Lead[]; reps: RepChoice[] };
+export type AllocationRequest = {
+  p_lead_id: string;
+  p_expected_status: Lead["lead_status"];
+  p_rep_id: string;
+  p_handover_note: string;
+  p_contact_deadline: string | null;
+};
+export type AllocationNotice = {
+  lead_id: string;
+  assigned_at: string;
+  contact_deadline: string | null;
+};
 
 export function publishableKey() {
   const key = process.env.SUPABASE_PUBLISHABLE_KEY?.trim();
@@ -108,7 +125,30 @@ async function readRecords(table: string, query: URLSearchParams, accessToken: s
   }
 }
 
-export async function readRepIdentity(accessToken: string): Promise<Result<string>> {
+async function callRpc(
+  operation: "yello_allocator_identity" | "yello_allocation_workspace" | "yello_assign_lead" | "yello_rep_allocation_notices",
+  accessToken: string,
+  body: { p_lead_id?: string } | AllocationRequest = {},
+): Promise<RpcResult> {
+  try {
+    const response = await providerFetch(`/rest/v1/rpc/${operation}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }, accessToken);
+    const payload = await response.json();
+    if (response.ok) return { kind: "ok", value: payload };
+    if (response.status === 401 && ["PGRST301", "PGRST303"].includes(payload?.code)) return { kind: "denied" };
+    if ((response.status === 401 || response.status === 403) && payload?.code === "42501") return { kind: "denied" };
+    if (response.status === 404 && payload?.code === "PGRST202") return { kind: "missing" };
+    if (response.status === 400 && payload?.code === "22023") return { kind: "invalid" };
+    return { kind: "unavailable" };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
+async function readRepIdentity(accessToken: string): Promise<Result<string>> {
   const result = await readRecords("yello_rep_memberships", new URLSearchParams({ select: "display_name" }), accessToken);
   if (result.kind !== "ok") return result;
   if (result.value.length === 0) return { kind: "denied" };
@@ -120,12 +160,50 @@ export async function readRepIdentity(accessToken: string): Promise<Result<strin
   return { kind: "unavailable" };
 }
 
+export async function readSalesIdentity(accessToken: string): Promise<Result<SalesIdentity>> {
+  const rep = await readRepIdentity(accessToken);
+  if (rep.kind === "ok") return { kind: "ok", value: { name: rep.value, role: "rep" } };
+  if (rep.kind !== "denied") return rep;
+
+  const allocator = await callRpc("yello_allocator_identity", accessToken);
+  if (allocator.kind === "denied" || allocator.kind === "missing") return { kind: "denied" };
+  if (allocator.kind === "ok") {
+    if (allocator.value === null) return { kind: "denied" };
+    if (typeof allocator.value === "string" && allocator.value.trim()) {
+      return { kind: "ok", value: { name: allocator.value, role: "allocator" } };
+    }
+  }
+  return { kind: "unavailable" };
+}
+
+export function salesLanding(role: SalesIdentity["role"]) {
+  return role === "rep" ? "/rep-leads" : "/lead-management";
+}
+
 export function isLeadId(id: string) {
   return /^[A-Za-z0-9][A-Za-z0-9-]{0,79}$/.test(id);
 }
 
-function isLeadStatus(value: unknown): value is Lead["lead_status"] {
+export function isLeadStatus(value: unknown): value is Lead["lead_status"] {
   return leadStatuses.some((status) => value === status);
+}
+
+function parseLeads(rows: unknown[]) {
+  const leads: Lead[] = [];
+  for (const row of rows) {
+    if (!row || typeof row !== "object" ||
+        !("lead_id" in row) || typeof row.lead_id !== "string" || !isLeadId(row.lead_id) ||
+        !("client_display_name" in row) || typeof row.client_display_name !== "string" ||
+        !("lead_status" in row) || !isLeadStatus(row.lead_status) ||
+        !("next_action" in row) || typeof row.next_action !== "string") return null;
+    leads.push({
+      lead_id: row.lead_id,
+      client_display_name: row.client_display_name,
+      lead_status: row.lead_status,
+      next_action: row.next_action,
+    });
+  }
+  return leads;
 }
 
 export async function readAssignedLeads(accessToken: string, leadId?: string): Promise<Result<Lead[]>> {
@@ -134,21 +212,63 @@ export async function readAssignedLeads(accessToken: string, leadId?: string): P
   const result = await readRecords("yello_rep_leads", query, accessToken);
   if (result.kind !== "ok") return result;
 
-  const leads: Lead[] = [];
-  for (const row of result.value) {
-    if (!row || typeof row !== "object" ||
-        !("lead_id" in row) || typeof row.lead_id !== "string" || !isLeadId(row.lead_id) ||
-        !("client_display_name" in row) || typeof row.client_display_name !== "string" ||
-        !("lead_status" in row) || !isLeadStatus(row.lead_status) ||
-        !("next_action" in row) || typeof row.next_action !== "string") return { kind: "unavailable" };
-    leads.push({
-      lead_id: row.lead_id,
-      client_display_name: row.client_display_name,
-      lead_status: row.lead_status,
-      next_action: row.next_action,
-    });
+  const leads = parseLeads(result.value);
+  if (!leads || (leadId && (leads.length > 1 || leads.some((lead) => lead.lead_id !== leadId)))) {
+    return { kind: "unavailable" };
   }
-
-  if (leadId && (leads.length > 1 || leads.some((lead) => lead.lead_id !== leadId))) return { kind: "unavailable" };
   return { kind: "ok", value: leads };
+}
+
+export function isRepId(value: string) {
+  return /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value);
+}
+
+export async function readAllocationWorkspace(accessToken: string): Promise<Result<AllocationWorkspace>> {
+  const result = await callRpc("yello_allocation_workspace", accessToken);
+  if (result.kind === "denied") return { kind: "denied" };
+  if (result.kind !== "ok" || !result.value || typeof result.value !== "object" ||
+      !("leads" in result.value) || !Array.isArray(result.value.leads) ||
+      !("reps" in result.value) || !Array.isArray(result.value.reps)) return { kind: "unavailable" };
+
+  const leads = parseLeads(result.value.leads);
+  if (!leads) return { kind: "unavailable" };
+  const reps: RepChoice[] = [];
+  for (const row of result.value.reps) {
+    if (!row || typeof row.user_id !== "string" || !isRepId(row.user_id) ||
+        typeof row.display_name !== "string" || !row.display_name.trim()) return { kind: "unavailable" };
+    reps.push({ user_id: row.user_id, display_name: row.display_name });
+  }
+  return { kind: "ok", value: { leads, reps } };
+}
+
+export async function assignLead(accessToken: string, allocation: AllocationRequest) {
+  const result = await callRpc("yello_assign_lead", accessToken, allocation);
+  if (result.kind === "ok" &&
+      (result.value === "assigned" || result.value === "stale" || result.value === "rep-unavailable")) return result.value;
+  if (result.kind === "denied" || result.kind === "invalid") return result.kind;
+  return "unavailable";
+}
+
+function isTimestamp(value: unknown): value is string {
+  return typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
+    Number.isFinite(Date.parse(value));
+}
+
+export async function readAllocationNotices(accessToken: string, leadId?: string): Promise<Result<AllocationNotice[]>> {
+  const result = await callRpc("yello_rep_allocation_notices", accessToken, leadId ? { p_lead_id: leadId } : {});
+  // Existing test deployments can serve rep leads before the additive migration is applied.
+  if (result.kind === "missing") return { kind: "ok", value: [] };
+  if (result.kind === "denied") return { kind: "denied" };
+  if (result.kind !== "ok" || !Array.isArray(result.value)) return { kind: "unavailable" };
+
+  const notices: AllocationNotice[] = [];
+  for (const row of result.value) {
+    if (!row || typeof row.lead_id !== "string" || !isLeadId(row.lead_id) ||
+        (leadId && row.lead_id !== leadId) || !isTimestamp(row.assigned_at) ||
+        (row.contact_deadline !== null && !isTimestamp(row.contact_deadline))) return { kind: "unavailable" };
+    notices.push({ lead_id: row.lead_id, assigned_at: row.assigned_at, contact_deadline: row.contact_deadline });
+  }
+  if (leadId && notices.length > 1) return { kind: "unavailable" };
+  return { kind: "ok", value: notices };
 }

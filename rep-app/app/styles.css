@@ -17,7 +17,7 @@ body { margin: 0; }
 h1, h2 { margin: 0; font-family: "Segoe UI", Arial, sans-serif; }
 p { margin: 0; }
 a { color: var(--blue); }
-button, input { font: inherit; }
+button, input, select, textarea { font: inherit; }
 :focus-visible { outline: 3px solid #2176a3; outline-offset: 3px; }
 
 .brand { display: inline-flex; width: fit-content; align-items: center; gap: 13px; color: var(--navy); }
@@ -77,6 +77,7 @@ button, input { font: inherit; }
 .client strong, .client span { display: block; overflow-wrap: anywhere; }
 .client strong { margin-bottom: 3px; }
 .client span { color: var(--muted); font-size: 12px; font-weight: 400; }
+.client .assignment-marker { margin-top: 6px; color: #1a5446; font-weight: 750; }
 .view-lead { color: #fff; background: #265d7d; white-space: nowrap; }
 .view-lead:hover { background: var(--navy); }
 .lead-status { display: inline-flex; align-items: center; min-height: 30px; padding: 4px 8px; border: 1px solid #b8ceda; border-radius: 4px; color: #153b54; background: #eaf2f6; font-size: 12px; font-weight: 800; text-transform: uppercase; }
@@ -92,11 +93,25 @@ button, input { font: inherit; }
 .detail-card dl > div { padding: 15px; border: 1px solid #dce6ec; border-radius: 4px; background: #f7fafb; }
 .detail-card dt { color: var(--muted); font-size: 13px; font-weight: 750; }
 .detail-card dd { margin: 8px 0 0; overflow-wrap: anywhere; }
+.workspace .notice { margin-top: 20px; padding: 12px 15px; border-left: 3px solid #bd692e; background: #fff5eb; color: #783b14; }
+.workspace .success { border-color: #4e8c74; background: #e4f3eb; color: #1a5446; }
+.allocation-card { max-width: 720px; }
+.allocation-card > p { margin-top: 10px; }
+.assignment-client { overflow-wrap: anywhere; }
+.allocation-form { display: grid; gap: 17px; margin-top: 18px; }
+.allocation-form label { display: grid; gap: 7px; font-size: 14px; font-weight: 700; }
+.allocation-form input, .allocation-form select, .allocation-form textarea { min-height: 44px; width: 100%; padding: 8px 11px; border: 1px solid #a8bdca; border-radius: 4px; color: var(--navy); background: #fcfdfe; }
+.allocation-form textarea { resize: vertical; }
+.allocation-form fieldset { min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--line); }
+.allocation-form legend { padding: 0 5px; font-size: 14px; font-weight: 750; }
+.allocation-form fieldset p { margin-top: 8px; color: var(--muted); font-size: 13px; }
+.allocation-form button { justify-self: start; }
+.deadline-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 700px) {
   .sales-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .sales-layout nav { padding: 9px 18px; border-right: 0; border-bottom: 1px solid var(--line); }
   .sales-layout nav a { display: inline-block; }
-  .detail-card dl { grid-template-columns: 1fr; gap: 10px; }
+  .detail-card dl, .deadline-fields { grid-template-columns: 1fr; gap: 10px; }
 }
