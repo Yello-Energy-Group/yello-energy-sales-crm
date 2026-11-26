@@ -8,6 +8,7 @@ const cases = {
   a: { displayName: "Test Sales Rep A", leadId: "PL-TEST-001", client: "Test Client A" },
   b: { displayName: "Test Sales Rep B", leadId: "PL-TEST-002", client: "Test Client B" },
   inactive: { inactive: true },
+  grantoutage: { grantOutage: true },
   empty: { displayName: "Test Sales Rep Empty" },
   unavailable: { displayName: "Test Sales Rep Unavailable", readFailure: true },
   membershipoutage: { displayName: "Test Sales Rep Membership Outage", membershipOutage: true },
@@ -33,6 +34,7 @@ globalThis.fetch = async (input, init) => {
     const { email, password } = await request.json();
     const scenario = cases[email.replace(/@example\.invalid$/, "")];
     if (!scenario || password !== "mock password") return Response.json({ error_code: "invalid_credentials" }, { status: 400 });
+    if (scenario.grantOutage) return Response.json({ error_code: "unexpected_failure" }, { status: 503 });
     const exp = Math.floor(Date.now() / 1_000) + (scenario.lifetime ?? 3_600);
     const claim = Buffer.from(JSON.stringify({ iss: `${provider}/auth/v1`, session_id: randomUUID(), exp })).toString("base64url");
     const token = `mock.${claim}.signature`;

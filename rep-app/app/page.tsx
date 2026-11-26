@@ -4,6 +4,7 @@ import { accessExpiry } from "../lib/supabase";
 import { Brand, SignOut } from "./sales-shell";
 
 const expiredMessage = "Session expired. Sign in again.";
+const signInUnavailableMessage = "Sign-in is temporarily unavailable.";
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ session?: string | string[] }> }) {
   const { session: notice } = await searchParams;
@@ -13,14 +14,14 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   if (session?.kind === "ok") redirect("/rep-leads");
 
   const configured = isConfigured();
-  const unavailable = !configured || notice === "unavailable" || session?.kind === "unavailable";
   const canSignOut = canRetry || (session?.kind === "unavailable" && session.canSignOut);
   let message;
   if (canRetry) message = "Sign-out could not be confirmed. Try again.";
   else if (canSignOut) message = "Your Sales Rep details are temporarily unavailable.";
-  else if (notice === "expired" || notice === "sign-out-unavailable" || session?.kind === "expired") message = expiredMessage;
-  else if (unavailable) message = "Sign-in is temporarily unavailable.";
   else if (notice === "denied") message = "Unable to sign in with those details.";
+  else if (notice === "unavailable") message = signInUnavailableMessage;
+  else if (notice === "expired" || notice === "sign-out-unavailable" || session?.kind === "expired") message = expiredMessage;
+  else if (!configured || session?.kind === "unavailable") message = signInUnavailableMessage;
 
   return (
     <main className="auth-page">

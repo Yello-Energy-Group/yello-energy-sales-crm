@@ -233,6 +233,22 @@ await withNext("sb_publishable_http_test", async ({ origin, request }) => {
   assert.equal((await record("/rep-leads/PL-TEST-001", marker)).headers.get("location"), "/?session=expired");
   assert.match(await (await record("/", marker)).text(), /Session expired\. Sign in again\./);
 
+  const failedSignInNotices = await Promise.all([
+    ["a", "wrong password", "denied"],
+    ["grantoutage", "mock password", "unavailable"],
+  ].map(async ([user, password, notice]) => {
+    const attempt = await post("sign-in", { body: credentials(user, password), headers: { origin, cookie: marker } });
+    const location = attempt.headers.get("location");
+    assert.equal(location, `/?session=${notice}`);
+    assert.equal(attempt.headers.get("set-cookie"), null);
+    const html = await (await record(location, marker)).text();
+    return html.match(/role="alert">([^<]*)<\/p>/)?.[1];
+  }));
+  assert.deepEqual(failedSignInNotices, [
+    "Unable to sign in with those details.",
+    "Sign-in is temporarily unavailable.",
+  ]);
+
   if (runBrowser) await checkBrowser(origin);
 });
 
