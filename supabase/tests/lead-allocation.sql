@@ -170,7 +170,10 @@ begin
   perform set_config('role', editor_role, true);
   update public.yello_rep_memberships set active = false where user_id = rep_b;
   perform set_config('role', 'authenticated', true);
-  if public.yello_allocation_workspace() -> 'reps' @> jsonb_build_array(jsonb_build_object('user_id', rep_b))
+  workspace := public.yello_allocation_workspace();
+  if jsonb_typeof(workspace -> 'leads') is distinct from 'array'
+     or jsonb_typeof(workspace -> 'reps') is distinct from 'array'
+     or (workspace -> 'reps' @> jsonb_build_array(jsonb_build_object('user_id', rep_b))) is distinct from false
      or public.yello_assign_lead(demo, 'New Lead', rep_b, 'Do not assign', null) is distinct from 'rep-unavailable' then
     raise exception 'Inactive target was listed or accepted';
   end if;
@@ -263,6 +266,7 @@ begin
   end if;
   workspace := public.yello_allocation_workspace();
   if jsonb_typeof(workspace -> 'leads') is distinct from 'array'
+     or jsonb_typeof(workspace -> 'reps') is distinct from 'array'
      or (workspace -> 'leads' @> jsonb_build_array(jsonb_build_object('lead_id', demo))) is distinct from false then
     raise exception 'Assigned lead is still in the queue';
   end if;

@@ -283,6 +283,31 @@ await withNext("sb_publishable_http_test", async ({ origin, request }) => {
   assert.equal(fieldError.field, "sydney_offset");
   assert.match(fieldError.message, /Sydney time zone/);
 
+  const correctionNote = 'Call <QA> & confirm.';
+  const retryForm = noStore(await request(allocationPath, {
+    method: "POST", headers: { origin, cookie: manager, accept: "text/html" },
+    body: assignmentBody({ handover_note: correctionNote, contact_due: "2027-06-10T13:00" }),
+  }));
+  assert.equal(retryForm.status, 422);
+  assert.equal(retryForm.headers.get("location"), null);
+  const html = await retryForm.text();
+  assert.ok(html.includes("Call &lt;QA&gt; &amp; confirm."));
+  assert.ok(html.includes(`value="${repAId}" selected`));
+  assert.ok(html.includes('name="sydney_offset" aria-invalid="true"'));
+  assert.ok(html.includes('value="2027-06-10T13:00"'));
+  for (const [cookie, expectedCount] of [[manager, 2], [noChoices, 0]]) {
+    const refreshed = await request(allocationPath, {
+      method: "POST", headers: { origin, cookie, accept: "application/json" },
+      body: assignmentBody({ rep_id: inactiveRepId }),
+    });
+    assert.equal(refreshed.status, 422);
+    const feedback = await refreshed.json();
+    assert.equal(feedback.field, "rep_id");
+    assert.equal(feedback.reps.length, expectedCount);
+    assert.ok(feedback.reps.every((rep) => rep.user_id !== inactiveRepId));
+    assert.doesNotMatch(JSON.stringify(feedback), forbiddenText);
+  }
+
   const race = await Promise.all([assign(manager), assign(manager)]);
   assert.deepEqual(race.map((response) => noStore(response).headers.get("location")).sort(),
     ["/lead-management?allocation=assigned", "/lead-management?allocation=stale"]);
@@ -427,7 +452,7 @@ await withNext("sb_publishable_http_test", async ({ publicOrigin, request }) => 
   assert.ok(login.headers.getSetCookie().every((value) => /;\s*Secure/i.test(value)));
 }, true);
 
-async function checkBrowser(origin, allocationOrigin) {
+async function checkBrowser(origin, allocationOrigin, nativeOrigin) {
   const require = createRequire(import.meta.url);
   const candidates = ["playwright", "playwright-core"];
   if (process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES) {
@@ -440,7 +465,8 @@ async function checkBrowser(origin, allocationOrigin) {
   const bundledChromium = await access(playwright.chromium.executablePath()).then(() => true, () => false);
   const systemChromium = bundledChromium ? undefined : await access("/usr/lib/chromium/chromium").then(() => "/usr/bin/chromium", () => undefined);
   const profile = await mkdtemp(join(tmpdir(), "yello-rep-browser-"));
-  const open = () => playwright.chromium.launchPersistentContext(profile, {
+  const open = (javaScriptEnabled = true) => playwright.chromium.launchPersistentContext(profile, {
+    javaScriptEnabled,
     executablePath: process.env.YELLO_TEST_CHROMIUM ?? systemChromium,
     headless: true,
     ignoreDefaultArgs: ["--disable-back-forward-cache"],
@@ -486,6 +512,10 @@ async function checkBrowser(origin, allocationOrigin) {
     await page.goto(`${origin}/rep-leads`);
     assert.equal(await page.getByRole("alert").textContent(), "Session expired. Sign in again.");
     await checkAllocationBrowser(page, allocationOrigin);
+    await context.clearCookies();
+    await context.close();
+    context = await open(false);
+    await checkAllocationBrowser(context.pages()[0], nativeOrigin);
   } finally {
     await context?.close();
     await rm(profile, { recursive: true, force: true });
@@ -543,7 +573,8 @@ async function checkAllocationBrowser(page, origin) {
 
 if (runBrowser) {
   await withNext("sb_publishable_http_test", ({ origin }) =>
-    withNext("sb_publishable_http_test", ({ origin: allocationOrigin }) => checkBrowser(origin, allocationOrigin)));
+    withNext("sb_publishable_http_test", ({ origin: allocationOrigin }) =>
+      withNext("sb_publishable_http_test", ({ origin: nativeOrigin }) => checkBrowser(origin, allocationOrigin, nativeOrigin))));
 }
 
 console.log("Restricted production routes, assets and mock sessions passed.");

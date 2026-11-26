@@ -1,6 +1,8 @@
 import { formRedirect, isSameOrigin, salesSession } from "../../../../lib/session";
-import { accessExpiry, assignLead, isLeadId, isLeadStatus, isRepId } from "../../../../lib/supabase";
+import { accessExpiry, assignLead, readAllocationWorkspace, isLeadId, isLeadStatus, isRepId } from "../../../../lib/supabase";
 import { parseSydneyDeadline } from "../../../../lib/sydney-time";
+
+import { correctionForm } from "./correction-form";
 
 const allocationFields = ["lead_id", "expected_status", "rep_id", "handover_note", "contact_due", "sydney_offset"];
 const maxBodyBytes = 8_192;
@@ -52,6 +54,7 @@ export async function POST(request: Request) {
   if (session.kind === "unavailable") return next("/lead-management?allocation=unavailable");
   if (session.role !== "allocator") return new Response(null, { status: 403 });
 
+  const sessionToken = session.token;
   const form = await readAllocationForm(request);
   const leadId = form?.get("lead_id");
   const status = form?.get("expected_status");
@@ -61,9 +64,20 @@ export async function POST(request: Request) {
   const offset = form?.get("sydney_offset") ?? "";
   const selected = leadId && isLeadId(leadId) ? `&lead=${leadId}` : "";
 
-  function invalid(message: string, field?: string, result = "invalid") {
-    return json ? Response.json({ message, field }, { status: 422 })
-      : formRedirect(`/lead-management?allocation=${result}${selected}`);
+  async function invalid(message: string, field?: string, result = "invalid") {
+    const html = request.headers.get("accept")?.includes("text/html");
+    if (json && result !== "rep-unavailable") return Response.json({ message, field }, { status: 422 });
+    if ((!html && !json) || !form || !leadId || !isLeadStatus(status)) {
+      return formRedirect(`/lead-management?allocation=${result}${selected}`);
+    }
+    const workspace = await readAllocationWorkspace(sessionToken);
+    if (workspace.kind === "denied" || (accessExpiry(sessionToken) ?? 0) <= Date.now()) return next("/?session=expired");
+    if (workspace.kind !== "ok") return next("/lead-management?allocation=unavailable");
+    const lead = workspace.value.leads.find((item) => item.lead_id === leadId);
+    if (!lead || lead.lead_status !== status) return next("/lead-management?allocation=stale");
+    const reps = workspace.value.reps;
+    if (json) return Response.json({ message, field, reps }, { status: 422 });
+    return correctionForm(form, lead.client_display_name, reps, message, field, result === "rep-unavailable");
   }
 
   if (!leadId || !isLeadId(leadId) || !isLeadStatus(status)) {

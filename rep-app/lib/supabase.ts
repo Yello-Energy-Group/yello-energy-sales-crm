@@ -15,7 +15,7 @@ type Result<T> = { kind: "ok"; value: T } | { kind: "denied" | "unavailable" };
 type RpcResult = Result<unknown> | { kind: "missing" | "invalid" };
 
 export type SalesIdentity = { name: string; role: "rep" | "allocator" };
-type RepChoice = { user_id: string; display_name: string };
+export type RepChoice = { user_id: string; display_name: string };
 type AllocationWorkspace = { leads: Lead[]; reps: RepChoice[] };
 export type AllocationRequest = {
   p_lead_id: string;

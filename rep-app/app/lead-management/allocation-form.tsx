@@ -13,6 +13,7 @@ export function AllocationForm({ lead, reps }: {
   reps: { user_id: string; display_name: string }[];
 }) {
   const [error, setError] = useState<Feedback>();
+  const [choices, setChoices] = useState(reps);
   const [pending, setPending] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -29,6 +30,11 @@ export function AllocationForm({ lead, reps }: {
       const response = await fetch(form.action, { method: "POST", headers: { Accept: "application/json" }, body });
       const data = await response.json();
       if (response.status === 422 && typeof data.message === "string") {
+        if (Array.isArray(data.reps)) {
+          setChoices(data.reps);
+          const selection = form.elements.namedItem("rep_id");
+          if (selection instanceof HTMLSelectElement) selection.value = "";
+        }
         setError({ message: data.message, field: data.field });
       } else if (response.ok && typeof data.location === "string") {
         window.location.assign(data.location);
@@ -50,10 +56,11 @@ export function AllocationForm({ lead, reps }: {
       <input type="hidden" name="lead_id" value={lead.lead_id} />
       <input type="hidden" name="expected_status" value={lead.lead_status} />
       {error && <p id="allocation-error" className="notice" role="alert">{error.message}</p>}
+      {!choices.length && <p>No active reps are available.</p>}
       <label>Assign to
         <select name="rep_id" defaultValue="" required {...fieldFeedback("rep_id")}>
           <option value="">Select a rep</option>
-          {reps.map((rep) => <option key={rep.user_id} value={rep.user_id}>{rep.display_name}</option>)}
+          {choices.map((rep) => <option key={rep.user_id} value={rep.user_id}>{rep.display_name}</option>)}
         </select>
       </label>
       <label>Handover note
@@ -75,7 +82,7 @@ export function AllocationForm({ lead, reps }: {
         </div>
         <p>Choose the Sydney offset in effect at the deadline.</p>
       </fieldset>
-      <button className="button primary" type="submit" disabled={pending}>Assign lead</button>
+      <button className="button primary" type="submit" disabled={pending || !choices.length}>Assign lead</button>
     </form>
   );
 }
