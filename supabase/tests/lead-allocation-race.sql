@@ -45,7 +45,8 @@ begin
   insert into auth.sessions (id, user_id, created_at, updated_at, not_after)
   values (manager_session, manager_id, now(), now(), now() + interval '30 minutes');
   perform set_config('request.jwt.claims', jsonb_build_object(
-    'sub', manager_id, 'session_id', manager_session, 'role', 'authenticated'
+    'sub', manager_id, 'session_id', manager_session, 'role', 'authenticated',
+    'exp', extract(epoch from now() + interval '30 minutes')::bigint
   )::text, true);
   perform set_config('yello.race_rep_a', rep_a::text, true);
   perform set_config('yello.race_rep_b', rep_b::text, true);

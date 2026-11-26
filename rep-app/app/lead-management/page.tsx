@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { salesSession } from "../../lib/session";
 import { accessExpiry, isLeadId, readAllocationWorkspace } from "../../lib/supabase";
 import { LeadStatus, SalesShell } from "../sales-shell";
+import { AllocationForm } from "./allocation-form";
 
 export const dynamic = "force-dynamic";
 
@@ -71,32 +72,7 @@ export default async function LeadManagementPage({
               <h2 id="assignment-heading">Assign to a rep</h2>
               <p className="assignment-client"><strong>{selected.client_display_name}</strong> · {selected.lead_id}</p>
               {workspace.reps.length ? (
-                <form className="allocation-form" method="post" action="/api/lead-management/assign">
-                  <input type="hidden" name="lead_id" value={selected.lead_id} />
-                  <input type="hidden" name="expected_status" value={selected.lead_status} />
-                  <label>Assign to
-                    <select name="rep_id" defaultValue="" required>
-                      <option value="">Select a rep</option>
-                      {workspace.reps.map((rep) => <option key={rep.user_id} value={rep.user_id}>{rep.display_name}</option>)}
-                    </select>
-                  </label>
-                  <label>Handover note<textarea name="handover_note" required maxLength={500} rows={4} /></label>
-                  <fieldset>
-                    <legend>Contact deadline (optional)</legend>
-                    <div className="deadline-fields">
-                      <label>Sydney date and time<input type="datetime-local" name="contact_due" /></label>
-                      <label>Sydney time zone
-                        <select name="sydney_offset" defaultValue="">
-                          <option value="">Select an offset</option>
-                          <option value="+10:00">AEST (UTC+10)</option>
-                          <option value="+11:00">AEDT (UTC+11)</option>
-                        </select>
-                      </label>
-                    </div>
-                    <p>Choose the Sydney offset in effect at the deadline.</p>
-                  </fieldset>
-                  <button className="button primary" type="submit">Assign lead</button>
-                </form>
+                <AllocationForm lead={{ lead_id: selected.lead_id, lead_status: selected.lead_status }} reps={workspace.reps} />
               ) : <p>No active reps are available.</p>}
             </section>
           )}

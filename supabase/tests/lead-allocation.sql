@@ -16,6 +16,7 @@ declare
   manager_claims text;
   a_claims text;
   b_claims text;
+  claim_expiry bigint := extract(epoch from now() + interval '30 minutes')::bigint;
   editor_role name := current_user;
   workspace jsonb;
   allocation record;
@@ -59,9 +60,9 @@ begin
   values (manager_session, manager_id, now(), now(), now() + interval '30 minutes'),
          (a_session, rep_a, now(), now(), now() + interval '30 minutes'),
          (b_session, rep_b, now(), now(), now() + interval '30 minutes');
-  manager_claims := jsonb_build_object('sub', manager_id, 'session_id', manager_session, 'role', 'authenticated')::text;
-  a_claims := jsonb_build_object('sub', rep_a, 'session_id', a_session, 'role', 'authenticated')::text;
-  b_claims := jsonb_build_object('sub', rep_b, 'session_id', b_session, 'role', 'authenticated')::text;
+  manager_claims := jsonb_build_object('sub', manager_id, 'session_id', manager_session, 'role', 'authenticated', 'exp', claim_expiry)::text;
+  a_claims := jsonb_build_object('sub', rep_a, 'session_id', a_session, 'role', 'authenticated', 'exp', claim_expiry)::text;
+  b_claims := jsonb_build_object('sub', rep_b, 'session_id', b_session, 'role', 'authenticated', 'exp', claim_expiry)::text;
 
   perform set_config('role', 'anon', true);
   perform set_config('request.jwt.claims', '{}', true);
@@ -110,16 +111,18 @@ begin
   perform set_config('request.jwt.claims', manager_claims, true);
   workspace := public.yello_allocation_workspace();
   if public.yello_allocator_identity() is distinct from 'Test Sales Allocation Manager'
-     or not (workspace -> 'leads' @> jsonb_build_array(jsonb_build_object(
+     or jsonb_typeof(workspace -> 'leads') is distinct from 'array'
+     or jsonb_typeof(workspace -> 'reps') is distinct from 'array'
+     or (workspace -> 'leads' @> jsonb_build_array(jsonb_build_object(
        'lead_id', demo, 'client_display_name', 'Test Allocation Prospect',
        'lead_status', 'New Lead', 'next_action', 'Awaiting assignment'
-     )))
+     ))) is distinct from true
      or workspace -> 'leads' @> '[{"lead_id":"PL-TEST-001"}]'
      or workspace -> 'leads' @> '[{"lead_id":"PL-TEST-002"}]'
-     or not (workspace -> 'reps' @> jsonb_build_array(
+     or (workspace -> 'reps' @> jsonb_build_array(
        jsonb_build_object('user_id', rep_a, 'display_name', 'Test Sales Rep A'),
        jsonb_build_object('user_id', rep_b, 'display_name', 'Test Sales Rep B')
-     ))
+     )) is distinct from true
      or exists (select lead_id from public.yello_rep_leads)
      or exists (select display_name from public.yello_rep_memberships) then
     raise exception 'Manager workspace, target options or restricted rep access failed';
@@ -216,6 +219,40 @@ begin
   end loop;
 
   perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', jsonb_set(manager_claims::jsonb, '{exp}', '0'::jsonb)::text, true);
+  begin
+    perform public.yello_assign_lead(demo, 'New Lead', rep_a, 'Do not assign', null);
+    raise exception 'A live database session with an expired JWT was able to assign';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Roll back each successful AEST allocation before the final AEDT allocation.
+  for test_case in
+    select * from (values
+      ('2027-06-10T13:00+10:00', timestamptz '2027-06-10 03:00:00+00'),
+      ('2027-04-04T02:30+10:00', timestamptz '2027-04-03 16:30:00+00')
+    ) as aest(deadline, instant)
+  loop
+    begin
+      perform set_config('role', 'authenticated', true);
+      perform set_config('request.jwt.claims', manager_claims, true);
+      if public.yello_assign_lead(
+        demo, 'New Lead', rep_a, repeat('a', 250) || E'\r\n' || repeat('b', 249), test_case.deadline
+      ) is distinct from 'assigned' then
+        raise exception 'Valid AEST deadline or 500-character multiline note was rejected';
+      end if;
+      perform set_config('role', editor_role, true);
+      select * into strict allocation from yello_rep_private.first_allocations where lead_id = demo;
+      if allocation.contact_deadline is distinct from test_case.instant
+         or allocation.handover_note is distinct from repeat('a', 250) || E'\n' || repeat('b', 249) then
+        raise exception 'Incorrect AEST instant or normalized handover note';
+      end if;
+      raise exception using errcode = 'P0999';
+    exception when sqlstate 'P0999' then null;
+    end;
+  end loop;
+
+  perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims', manager_claims, true);
   if public.yello_assign_lead(
     demo, 'New Lead', rep_a, '  Please call about the synthetic enquiry.  ', '2027-04-04T02:30+11:00'
@@ -224,7 +261,9 @@ begin
      or public.yello_assign_lead('PL-TEST-001', 'New Lead', rep_b, 'Original fixture', null) is distinct from 'stale' then
     raise exception 'First assignment or repeated/previously owned lead check failed';
   end if;
-  if public.yello_allocation_workspace() -> 'leads' @> jsonb_build_array(jsonb_build_object('lead_id', demo)) then
+  workspace := public.yello_allocation_workspace();
+  if jsonb_typeof(workspace -> 'leads') is distinct from 'array'
+     or (workspace -> 'leads' @> jsonb_build_array(jsonb_build_object('lead_id', demo))) is distinct from false then
     raise exception 'Assigned lead is still in the queue';
   end if;
 

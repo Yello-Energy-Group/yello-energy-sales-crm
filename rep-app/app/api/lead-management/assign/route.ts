@@ -41,24 +41,46 @@ async function readAllocationForm(request: Request) {
 export async function POST(request: Request) {
   if (!isSameOrigin(request)) return new Response(null, { status: 403 });
 
+  const json = request.headers.get("accept") === "application/json";
+  function next(location: string) {
+    return json ? Response.json({ location }) : formRedirect(location);
+  }
+
   const session = await salesSession();
-  if (session.kind === "missing") return formRedirect("/");
-  if (session.kind === "expired") return formRedirect("/?session=expired");
-  if (session.kind === "unavailable") return formRedirect("/lead-management?allocation=unavailable");
+  if (session.kind === "missing") return next("/");
+  if (session.kind === "expired") return next("/?session=expired");
+  if (session.kind === "unavailable") return next("/lead-management?allocation=unavailable");
   if (session.role !== "allocator") return new Response(null, { status: 403 });
 
   const form = await readAllocationForm(request);
   const leadId = form?.get("lead_id");
   const status = form?.get("expected_status");
   const repId = form?.get("rep_id");
-  const note = form?.get("handover_note");
-  const deadline = form ? parseSydneyDeadline(form.get("contact_due") ?? "", form.get("sydney_offset") ?? "") : undefined;
+  const note = form?.get("handover_note")?.replace(/\r\n?/g, "\n");
+  const date = form?.get("contact_due") ?? "";
+  const offset = form?.get("sydney_offset") ?? "";
   const selected = leadId && isLeadId(leadId) ? `&lead=${leadId}` : "";
-  if (!leadId || !isLeadId(leadId) || !isLeadStatus(status) || !repId || !isRepId(repId) ||
-      !note?.trim() || note.length > 500 || note.includes("\0") || deadline === undefined) {
-    return formRedirect(`/lead-management?allocation=invalid${selected}`);
+
+  function invalid(message: string, field?: string, result = "invalid") {
+    return json ? Response.json({ message, field }, { status: 422 })
+      : formRedirect(`/lead-management?allocation=${result}${selected}`);
   }
-  if ((accessExpiry(session.token) ?? 0) <= Date.now()) return formRedirect("/?session=expired");
+
+  if (!leadId || !isLeadId(leadId) || !isLeadStatus(status)) {
+    return invalid("Reload Lead Management before submitting this assignment.");
+  }
+  if (!repId || !isRepId(repId)) return invalid("Assign to an active rep.", "rep_id");
+  if (!note?.trim() || note.length > 500 || note.includes("\0")) {
+    return invalid("Enter a handover note of 500 characters or fewer.", "handover_note");
+  }
+  const deadline = parseSydneyDeadline(date, offset);
+  if (deadline === undefined) {
+    if (!date || (!parseSydneyDeadline(date, "+10:00") && !parseSydneyDeadline(date, "+11:00"))) {
+      return invalid("Enter a valid Sydney date and time or clear the contact deadline.", "contact_due");
+    }
+    return invalid("Choose the Sydney time zone in effect at the deadline.", "sydney_offset");
+  }
+  if ((accessExpiry(session.token) ?? 0) <= Date.now()) return next("/?session=expired");
 
   const result = await assignLead(session.token, {
     p_lead_id: leadId,
@@ -67,7 +89,11 @@ export async function POST(request: Request) {
     p_handover_note: note.trim(),
     p_contact_deadline: deadline,
   });
-  if (result === "denied") return formRedirect("/?session=expired");
+  if (result === "denied") return next("/?session=expired");
+  if (result === "invalid") return invalid("Check the rep, handover note and Sydney contact deadline.");
+  if (result === "rep-unavailable") {
+    return invalid("This rep is no longer available. Select an active rep.", "rep_id", result);
+  }
   const retainSelection = result !== "assigned" && result !== "stale";
-  return formRedirect(`/lead-management?allocation=${result}${retainSelection ? selected : ""}`);
+  return next(`/lead-management?allocation=${result}${retainSelection ? selected : ""}`);
 }

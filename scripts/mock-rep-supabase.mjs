@@ -111,9 +111,14 @@ globalThis.fetch = async (input, init) => {
         if (allocation || payload.p_lead_id !== demo.lead_id || payload.p_expected_status !== demo.lead_status) {
           return Response.json("stale");
         }
-        assert.equal(payload.p_handover_note, "Call the synthetic prospect.");
-        assert.equal(payload.p_contact_deadline, "2027-04-04T02:30+11:00");
-        allocation = { rep: payload.p_rep_id, note: payload.p_handover_note };
+        assert.doesNotMatch(payload.p_handover_note, /\r/);
+        assert.ok(payload.p_handover_note.length <= 500 && payload.p_handover_note === payload.p_handover_note.trim());
+        allocation = {
+          rep: payload.p_rep_id,
+          note: payload.p_handover_note,
+          deadline: payload.p_contact_deadline === null ? null
+            : new Date(payload.p_contact_deadline).toISOString().replace(".000Z", "+00:00"),
+        };
         return Response.json("assigned");
       case "yello_rep_allocation_notices":
         if (session?.oldDeployment) return Response.json({ code: "PGRST202" }, { status: 404 });
@@ -123,7 +128,7 @@ globalThis.fetch = async (input, init) => {
           (!payload.p_lead_id || payload.p_lead_id === demo.lead_id) ? [{
             lead_id: demo.lead_id,
             assigned_at: "2026-11-26T23:00:00.123456+00:00",
-            contact_deadline: "2027-04-03T15:30:00+00:00",
+            contact_deadline: allocation.deadline,
             manager_id: "MOCK_FORBIDDEN",
           }] : []);
       default:

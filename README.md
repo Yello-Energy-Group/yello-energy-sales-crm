@@ -15,7 +15,7 @@ The browser session survives restarts until the Supabase access token expires. A
 
 ### Verification
 
-Run `pnpm test:rep-leads`, `pnpm typecheck` and `pnpm build` from the repository root. Run `node scripts/validate-rep-signin.mjs` against that build for mocked Auth, lead access, logout and route and asset checks. Add `--browser` with Playwright and Chromium installed to test a browser restart, opening an assigned lead, sign-out, browser storage, history and navigation after the browser expires the access cookie. `YELLO_TEST_CHROMIUM` may point to an existing compatible Chromium executable.
+Run `pnpm test:rep-leads`, `pnpm typecheck` and `pnpm build` from the repository root. Run `node scripts/validate-rep-signin.mjs` against that build for mocked Auth, lead access, logout and route and asset checks. Add `--browser` with Playwright and Chromium installed to test a browser restart, the manager's allocation form and both reps' views through mock Auth. `YELLO_TEST_CHROMIUM` may point to an existing compatible Chromium executable.
 
 For hosted verification after applying the allocation migration below, set `SUPABASE_PUBLISHABLE_KEY`, `YELLO_REP_QA_A_EMAIL`, `YELLO_REP_QA_A_PASSWORD`, `YELLO_REP_QA_B_EMAIL` and `YELLO_REP_QA_B_PASSWORD` in the current shell using the approved QA credentials. Run `node scripts/validate-rep-signin-live.mjs --live --allocation=unassigned`. The script checks the two original fixtures by reference, the separate allocation fixture and notice, anonymous and other-rep access, protected columns, denied direct writes and revocation after local logout. After an authorised demo allocation, use `--allocation=a` or `--allocation=b` for its expected recipient. The script prints results without credentials or provider response bodies.
 
@@ -46,6 +46,10 @@ For the simultaneous assignment check, open two independent administrator `psql`
 1. In connection A run [`lead-allocation-race-winner.sql`](supabase/tests/lead-allocation-race-winner.sql). It assigns to QA A and verifies one private audit row inside the transaction. Keep A open.
 2. While A is open, run [`lead-allocation-race-contender.sql`](supabase/tests/lead-allocation-race-contender.sql) in connection B. It attempts to assign the same lead to QA B, expects SQLSTATE `55P03` after a short lock wait, then rolls back B.
 3. Issue `ROLLBACK;` in connection A. If a rehearsal statement fails, roll back any open test transaction. Rerun the unassigned fixture script to confirm that the exact fixture is still unassigned with no allocation record.
+
+To rehearse a stage change holding the same row lock, repeat the race setup. In A's open administrator transaction run `UPDATE public.yello_rep_leads SET lead_status = 'Working On It' WHERE lead_id = 'PL-TEST-ALLOC-001';` in place of the winner file. Run the same contender in B, then roll back A after B rolls back. The single-transaction rehearsal separately verifies the stale result against the changed stage.
+
+To rehearse expiry while waiting, repeat the setup and run the winner in A. In B run [`lead-allocation-expiry-wait.sql`](supabase/tests/lead-allocation-expiry-wait.sql). Leave A open for at least three seconds after B starts waiting, then roll back A before B's 15-second lock timeout. B verifies the denial and checks that both ownership and audit history remain unchanged before rolling back. Repeat with `SET LOCAL yello.race_expiry_source = 'jwt';` in B before running the expiry script to exercise the access token's expiry independently of the database session.
 
 ## Original handoff reference
 

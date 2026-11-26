@@ -21,6 +21,7 @@ const managerEmail = "sales-allocation-manager@example.test";
 const managerName = "Test Sales Allocation Manager";
 const repAId = "12ab1234-0001-4000-8000-000000000001";
 const inactiveRepId = "12ab1234-0003-4000-8000-000000000003";
+const allocationPath = "/api/lead-management/assign";
 const forbiddenText = /Demo Residential|repPreviewLeads|Direct Supplier Cost|Full GP Price|Rep GP Price|Minimum GP Price|MOCK_REFRESH_DO_NOT_RETAIN|MOCK_FORBIDDEN/;
 
 async function withNext(key, check, https = false) {
@@ -95,6 +96,24 @@ function clearsSession(response) {
 
 function credentials(user, password = "mock password") {
   return new URLSearchParams({ email: user === managerEmail ? user : `${user}@example.invalid`, password });
+}
+
+function assignmentBody(overrides = {}) {
+  return new URLSearchParams({
+    lead_id: allocationId,
+    expected_status: "New Lead",
+    rep_id: repAId,
+    handover_note: "  Call the synthetic prospect.  ",
+    contact_due: "2027-04-04T02:30",
+    sydney_offset: "+11:00",
+    ...overrides,
+  });
+}
+
+function deadlineLabel(html, instant) {
+  const time = html.split(`<time dateTime="${instant}">`)[1];
+  assert.ok(time, `Expected a rendered deadline for ${instant}`);
+  return time.split("</time>")[0];
 }
 
 async function protectedRoutes(request, cookie) {
@@ -193,16 +212,6 @@ await withNext("sb_publishable_http_test", async ({ origin, request }) => {
   assert.equal(managerLogin.headers.get("location"), "/lead-management");
   const manager = sessionCookie(managerLogin);
   const selected = `/lead-management?lead=${allocationId}`;
-  const allocationPath = "/api/lead-management/assign";
-  const assignmentBody = (overrides = {}) => new URLSearchParams({
-    lead_id: allocationId,
-    expected_status: "New Lead",
-    rep_id: repAId,
-    handover_note: "  Call the synthetic prospect.  ",
-    contact_due: "2027-04-04T02:30",
-    sydney_offset: "+11:00",
-    ...overrides,
-  });
   const assign = (session, body = assignmentBody(), requestOrigin = origin) => request(allocationPath, {
     method: "POST",
     headers: { origin: requestOrigin, ...(session ? { cookie: session } : {}) },
@@ -262,6 +271,18 @@ await withNext("sb_publishable_http_test", async ({ origin, request }) => {
   assert.equal((await assign(manager, assignmentBody({ expected_status: "Nurture" }))).headers.get("location"),
     "/lead-management?allocation=stale");
 
+  const invalidDeadline = noStore(await request(allocationPath, {
+    method: "POST",
+    headers: { origin, cookie: manager, accept: "application/json" },
+    body: assignmentBody({ contact_due: "2027-06-10T13:00" }),
+  }));
+  assert.equal(invalidDeadline.status, 422);
+  assert.equal(invalidDeadline.headers.get("location"), null);
+  const fieldError = await invalidDeadline.json();
+  assert.deepEqual(Object.keys(fieldError).sort(), ["field", "message"]);
+  assert.equal(fieldError.field, "sydney_offset");
+  assert.match(fieldError.message, /Sydney time zone/);
+
   const race = await Promise.all([assign(manager), assign(manager)]);
   assert.deepEqual(race.map((response) => noStore(response).headers.get("location")).sort(),
     ["/lead-management?allocation=assigned", "/lead-management?allocation=stale"]);
@@ -274,8 +295,11 @@ await withNext("sb_publishable_http_test", async ({ origin, request }) => {
   assert.match(allocated, /Test Client A/);
   assert.match(allocated, /Test Allocation Prospect/);
   const allocatedDetail = await (await record(`/rep-leads/${allocationId}`, cookie)).text();
-  for (const label of ["Assigned to you on", "Call the synthetic prospect.", "New Lead", "Contact deadline",
-    "4 Apr 2027", "2:30", "2027-04-03T15:30:00+00:00"]) assert.ok(allocatedDetail.includes(label), label);
+  for (const label of ["Assigned to you on", "Call the synthetic prospect.", "New Lead", "Contact deadline"]) {
+    assert.ok(allocatedDetail.includes(label), label);
+  }
+  const autumnDeadline = deadlineLabel(allocatedDetail, "2027-04-03T15:30:00+00:00");
+  for (const label of ["4 Apr 2027", "2:30", "AEDT"]) assert.ok(autumnDeadline.includes(label), label);
   assert.doesNotMatch(allocatedDetail, new RegExp(`${forbiddenText.source}|${managerName}|${managerEmail}|${repAId}`));
   assert.doesNotMatch(await (await record("/rep-leads", other)).text(), new RegExp(`${allocationId}|Assigned to you`));
   assert.equal((await record(`/rep-leads/${allocationId}`, other)).status, 404);
@@ -358,8 +382,30 @@ await withNext("sb_publishable_http_test", async ({ origin, request }) => {
     "Sign-in is temporarily unavailable.",
   ]);
 
-  if (runBrowser) await checkBrowser(origin);
 });
+
+for (const [wallTime, instant, display] of [
+  ["2027-06-10T13:00", "2027-06-10T03:00:00+00:00", /10 Jun(?:e)? 2027/],
+  ["2027-04-04T02:30", "2027-04-03T16:30:00+00:00", /4 Apr 2027/],
+]) {
+  await withNext("sb_publishable_http_test", async ({ origin, request }) => {
+    const signIn = (user) => request("/api/session/sign-in", { method: "POST", headers: { origin }, body: credentials(user) });
+    const manager = sessionCookie(await signIn(managerEmail));
+    const rep = sessionCookie(await signIn("a"));
+    const note = `${"a".repeat(250)}\n${"b".repeat(249)}`;
+    const response = await request(allocationPath, {
+      method: "POST",
+      headers: { origin, cookie: manager },
+      body: assignmentBody({ handover_note: note.replace("\n", "\r\n"), contact_due: wallTime, sydney_offset: "+10:00" }),
+    });
+    assert.equal(response.headers.get("location"), "/lead-management?allocation=assigned");
+    const details = await (await request(`/rep-leads/${allocationId}`, { headers: { cookie: rep } })).text();
+    const deadline = deadlineLabel(details, instant);
+    assert.match(deadline, /AEST/);
+    assert.match(deadline, display);
+    assert.ok(details.includes(note));
+  });
+}
 
 await withNext("sb_secret_mock_rejected", async ({ origin, request }) => {
   assert.match(await (await request("/?preview=1")).text(), /Sign-in is temporarily unavailable/);
@@ -381,7 +427,7 @@ await withNext("sb_publishable_http_test", async ({ publicOrigin, request }) => 
   assert.ok(login.headers.getSetCookie().every((value) => /;\s*Secure/i.test(value)));
 }, true);
 
-async function checkBrowser(origin) {
+async function checkBrowser(origin, allocationOrigin) {
   const require = createRequire(import.meta.url);
   const candidates = ["playwright", "playwright-core"];
   if (process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES) {
@@ -439,10 +485,65 @@ async function checkBrowser(origin) {
     assert.ok((await context.cookies()).some((cookie) => cookie.name === markerCookieName));
     await page.goto(`${origin}/rep-leads`);
     assert.equal(await page.getByRole("alert").textContent(), "Session expired. Sign in again.");
+    await checkAllocationBrowser(page, allocationOrigin);
   } finally {
     await context?.close();
     await rm(profile, { recursive: true, force: true });
   }
+}
+
+async function checkAllocationBrowser(page, origin) {
+  const signIn = async (email, heading) => {
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password").fill("mock password");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.getByRole("heading", { name: heading, exact: true }).waitFor();
+  };
+  const signOut = async () => {
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await page.getByRole("heading", { name: "Sign in to Yello Sales" }).waitFor();
+  };
+  await page.goto(origin);
+  await signIn(managerEmail, "Lead Management");
+  await page.getByRole("link", { name: `Allocate lead for ${allocationClient}` }).click();
+  await page.getByRole("heading", { name: "Assign to a rep" }).waitFor();
+  const rep = page.getByLabel("Assign to", { exact: true });
+  const note = page.getByLabel("Handover note");
+  const date = page.getByLabel("Sydney date and time");
+  const offset = page.getByLabel("Sydney time zone");
+  await rep.selectOption({ label: "Test Sales Rep A" });
+  await note.fill("Call the synthetic prospect.");
+  await date.fill("2027-06-10T13:00");
+  await offset.selectOption("+11:00");
+  await page.getByRole("button", { name: "Assign lead" }).click();
+  await page.getByRole("alert").filter({ hasText: /Sydney time zone/ }).waitFor();
+  assert.equal(await offset.getAttribute("aria-invalid"), "true");
+  assert.equal(await rep.inputValue(), repAId);
+  assert.equal(await note.inputValue(), "Call the synthetic prospect.");
+  assert.equal(await date.inputValue(), "2027-06-10T13:00");
+  assert.equal(await offset.inputValue(), "+11:00");
+  assert.doesNotMatch(page.url(), new RegExp(`${repAId}|handover_note|Call`));
+  await offset.selectOption("+10:00");
+  await page.getByRole("button", { name: "Assign lead" }).click();
+  await page.getByText("Lead assigned to the selected rep.").waitFor();
+  await page.getByText("There are no unassigned leads.").waitFor();
+  await signOut();
+
+  await signIn("a@example.invalid", "My Lead Management");
+  await page.getByRole("link", { name: `View lead for ${allocationClient}` }).click();
+  await page.getByText("Call the synthetic prospect.").waitFor();
+  await page.getByText("Assigned to you on", { exact: false }).waitFor();
+  assert.match(await page.locator('time[datetime="2027-06-10T03:00:00+00:00"]').textContent(), /AEST/);
+  await signOut();
+
+  await signIn("b@example.invalid", "My Lead Management");
+  assert.equal(await page.getByText(allocationClient).count(), 0);
+  assert.equal((await page.goto(`${origin}/rep-leads/${allocationId}`)).status(), 404);
+}
+
+if (runBrowser) {
+  await withNext("sb_publishable_http_test", ({ origin }) =>
+    withNext("sb_publishable_http_test", ({ origin: allocationOrigin }) => checkBrowser(origin, allocationOrigin)));
 }
 
 console.log("Restricted production routes, assets and mock sessions passed.");

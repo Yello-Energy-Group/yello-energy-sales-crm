@@ -90,6 +90,29 @@ begin
 end;
 $$;
 
+-- Assignment may wait on locks. The original read policy uses the start of
+-- the statement, while a write must recheck the current clock after a wait.
+create function yello_rep_private.has_unexpired_allocation_session()
+returns boolean
+language sql
+volatile
+set search_path = ''
+as $$
+  select case
+    when (auth.jwt() ->> 'exp') ~ '^[0-9]{1,12}$'
+    then (auth.jwt() ->> 'exp')::bigint > extract(epoch from clock_timestamp())
+    else false
+  end and exists (
+    select 1
+    from auth.sessions as session
+    where session.user_id = auth.uid()
+      and session.id::text = (auth.jwt() ->> 'session_id')
+      and (session.not_after is null or session.not_after > clock_timestamp())
+  );
+$$;
+
+revoke all on function yello_rep_private.has_unexpired_allocation_session() from public, anon, authenticated;
+
 create function public.yello_assign_lead(
   p_lead_id text,
   p_expected_status text,
@@ -107,7 +130,7 @@ declare
   saved_deadline timestamptz;
   saved_note text;
 begin
-  if actor_id is null or not yello_rep_private.has_current_session()
+  if actor_id is null or not yello_rep_private.has_unexpired_allocation_session()
      or yello_rep_private.has_active_rep_membership() then
     raise exception 'Allocator access required' using errcode = '42501';
   end if;
@@ -115,19 +138,20 @@ begin
   -- SHARE locks conflict with deleting the grant or updating target activity.
   perform 1 from yello_rep_private.allocator_grants as allocator
   where allocator.user_id = actor_id for share;
-  if not found or not yello_rep_private.has_current_session()
+  if not found or not yello_rep_private.has_unexpired_allocation_session()
      or yello_rep_private.has_active_rep_membership() then
     raise exception 'Allocator access required' using errcode = '42501';
   end if;
 
+  saved_note := replace(replace(p_handover_note, E'\r\n', E'\n'), E'\r', E'\n');
   if p_lead_id is null or p_lead_id !~ '^[A-Za-z0-9][A-Za-z0-9-]{0,79}$'
      or p_expected_status is null or p_expected_status not in ('New Lead', 'Working On It', 'Qualified', 'Nurture', 'Rejected')
-     or p_rep_id is null or p_handover_note is null
-     or char_length(p_handover_note) not between 1 and 500
-     or p_handover_note ~ U&'^[[:space:]\00A0\1680\2000-\200A\2028\2029\202F\205F\3000\FEFF]*$' then
+     or p_rep_id is null or saved_note is null
+     or char_length(saved_note) not between 1 and 500
+     or saved_note ~ U&'^[[:space:]\00A0\1680\2000-\200A\2028\2029\202F\205F\3000\FEFF]*$' then
     raise exception 'Invalid allocation details' using errcode = '22023';
   end if;
-  saved_note := regexp_replace(p_handover_note,
+  saved_note := regexp_replace(saved_note,
     U&'^[[:space:]\00A0\1680\2000-\200A\2028\2029\202F\205F\3000\FEFF]+|[[:space:]\00A0\1680\2000-\200A\2028\2029\202F\205F\3000\FEFF]+$', '', 'g');
 
   if p_contact_deadline is not null then
@@ -147,7 +171,7 @@ begin
 
   perform 1 from public.yello_rep_memberships as rep
   where rep.user_id = p_rep_id and rep.active for share;
-  if not yello_rep_private.has_current_session() or yello_rep_private.has_active_rep_membership() then
+  if not yello_rep_private.has_unexpired_allocation_session() or yello_rep_private.has_active_rep_membership() then
     raise exception 'Allocator access required' using errcode = '42501';
   end if;
   if not found then
@@ -157,7 +181,7 @@ begin
   perform 1 from public.yello_rep_leads as lead
   where lead.lead_id = p_lead_id and lead.assigned_rep_id is null and lead.lead_status = p_expected_status
   for update;
-  if not yello_rep_private.has_current_session() or yello_rep_private.has_active_rep_membership() then
+  if not yello_rep_private.has_unexpired_allocation_session() or yello_rep_private.has_active_rep_membership() then
     raise exception 'Allocator access required' using errcode = '42501';
   end if;
   if not found or exists (
