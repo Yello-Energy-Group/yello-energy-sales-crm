@@ -32,7 +32,7 @@ async function withNext(key, check, https = false) {
   const origin = `http://127.0.0.1:${port}`;
   const publicOrigin = https ? `https://127.0.0.1:${port}` : origin;
   const server = spawn(process.execPath, [
-    "--import", join(root, "scripts", "mock-rep-supabase.mjs"),
+    "--import", new URL("./mock-rep-supabase.mjs", import.meta.url).href,
     join(root, "node_modules", "next", "dist", "bin", "next"),
     "start", "rep-app", "--hostname", "127.0.0.1", "--port", String(port),
   ], {
