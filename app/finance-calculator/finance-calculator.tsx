@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CalculatorShell } from "@/components/calculator-shell";
+import { brighteVcfEffectiveDate, brighteVcfRate, brighteVcfTerms, estimateBrighteVcf } from "@/lib/brighte-vcf";
 import styles from "./finance-calculator.module.css";
 
 const money = new Intl.NumberFormat("en-AU", { style:"currency", currency:"AUD" });
@@ -51,8 +52,51 @@ export default function FinanceCalculator({ initialProvider, initialSection }: {
     </>}
     {provider === "nsw" && <section className={styles.calcGrid}><div className={styles.panel}><span className={styles.kicker}>NSW INTEREST FREE</span><h2>Fixed 10-year guide</h2><p className={styles.note}>Approved calculation rule: the eligible loan amount is divided by 120 monthly repayments.</p><label>Eligible loan amount ($)<input type="number" min="0" value={sale} onChange={(e)=>setSale(+e.target.value)} /></label></div><div className={styles.output}><span>MONTHLY REPAYMENT</span><strong>{money.format(nswMonthly)}</strong><small>per month for 120 months</small><dl><div><dt>Loan amount</dt><dd>{money.format(sale)}</dd></div><div><dt>Term</dt><dd>10 years</dd></div><div><dt>Repayments</dt><dd>120 monthly</dd></div></dl><button disabled>Application link — awaiting approved URL</button></div></section>}
     {provider === "energy-ease" && <ProviderInformation name="Energy Ease Finance" />}
-    {provider === "brighte" && <ProviderInformation name="Brighte Finance" />}
+    {provider === "brighte" && <BrighteVendorFee />}
   </CalculatorShell>;
+}
+
+const sydneyDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit",
+});
+
+function BrighteVendorFee() {
+  const [amount, setAmount] = useState("");
+  const [months, setMonths] = useState(36);
+  const [date, setDate] = useState(() => sydneyDate.format(new Date()));
+  const rate = brighteVcfRate(months, date);
+  const fee = rate === null ? null : estimateBrighteVcf(amount, rate);
+
+  return <section className={styles.calcGrid} aria-label="Brighte vendor fee calculator">
+    <div className={styles.panel}>
+      <h2>Brighte vendor fee</h2>
+      <p className={styles.note}>Yello Energy Group VCF schedule effective 4 January 2027 (Sydney). Use an estimate date on or after 4 January to preview the new rates.</p>
+      <label>Amount the vendor fee applies to ($)
+        <input type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} />
+      </label>
+      <label>Estimate date
+        <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+      </label>
+      <label>Term (months)
+        <select value={months} onChange={(event) => setMonths(Number(event.target.value))}>
+          {brighteVcfTerms.map((term) => <option key={term.months} value={term.months}>{term.months} months · {term.basisPoints === null ? "Rate pending" : `${(term.basisPoints / 100).toFixed(2)}%`}</option>)}
+        </select>
+      </label>
+    </div>
+    <div className={styles.output} aria-live="polite">
+      <span>ESTIMATED VENDOR CONTRIBUTION FEE</span>
+      <strong>{fee === null ? "—" : money.format(fee)}</strong>
+      <small>{!date ? "Choose an estimate date."
+        : date < brighteVcfEffectiveDate ? "No approved rate is recorded before 4 January 2027."
+        : rate === null ? "The rate for this term is pending."
+        : fee === null ? "Enter a positive amount in dollars and cents."
+        : "Vendor fee estimate. Customer repayments are calculated separately by Brighte."}</small>
+      <dl>
+        <div><dt>Term</dt><dd>{months} months</dd></div>
+        <div><dt>Vendor contribution rate</dt><dd>{rate === null ? "Unavailable" : `${(rate / 100).toFixed(2)}%`}</dd></div>
+      </dl>
+    </div>
+  </section>;
 }
 
 function ProviderInformation({ name }: { name:string }) {

@@ -173,6 +173,7 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | Rule | Status |
 | --- | --- |
 | STC and PRC remain independent calculators. Finance tools are grouped under `Vendor Calculators`, which opens the existing `Plenti Finance` calculator by default and provides `NSW Interest-Free`, `Energy Ease Finance` and `Brighte Finance` tabs. | Approved |
+| Brighte Finance uses the owner-supplied Yello Energy Group vendor contribution fee (VCF) schedule effective 4 January 2027 in Sydney. Estimate the vendor fee as the entered fee base times the selected term rate. Rates before the effective date and the 72-month rate are unavailable. This schedule does not supply a customer repayment formula. | Approved |
 | A Plenti financed amount is cash sale price plus percentage merchant fee plus one-time fee plus monthly fee multiplied by term; the repayment guide is the resulting amount divided by the selected months. Provider rates and fees remain configurable and blocked from quoting until approved. | Working |
 | NSW Interest-Free uses the approved 10-year term: eligible loan amount divided by 120 monthly repayments. | Approved |
 | Every finance provider has space for its approved application link, loan requirements and terms so the same controlled information can feed proposals. | Approved |
