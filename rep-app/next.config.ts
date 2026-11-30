@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  turbopack: {
+    resolveAlias: {"@/components/calculator-shell": "./components/calculator-shell.tsx"},
+  },
   poweredByHeader: false,
   experimental: {
     agentUpgrade: false,

@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   if (session.kind === "missing") return next("/");
   if (session.kind === "expired") return next("/?session=expired");
   if (session.kind === "unavailable") return next("/lead-management?allocation=unavailable");
-  if (session.role !== "allocator") return new Response(null, { status: 403 });
+  if (session.role === "rep") return new Response(null, { status: 403 });
 
   const sessionToken = session.token;
   const form = await readAllocationForm(request);

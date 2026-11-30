@@ -51,6 +51,42 @@ To rehearse a stage change holding the same row lock, repeat the race setup. In 
 
 To rehearse expiry while waiting, repeat the setup and run the winner in A. In B run [`lead-allocation-expiry-wait.sql`](supabase/tests/lead-allocation-expiry-wait.sql). Leave A open for at least three seconds after B starts waiting, then roll back A before B's 15-second lock timeout. B verifies the denial and checks that both ownership and audit history remain unchanged before rolling back. Repeat with `SET LOCAL yello.race_expiry_source = 'jwt';` in B before running the expiry script to exercise the access token's expiry independently of the database session.
 
+## Week 2 Sales permissions (Task 10)
+
+The Sales permissions sheet identifies Vick and Vinita for the Director view. Sam and Reginald use the Sales Rep view. A Director grant is assigned explicitly to a verified Auth user ID. The app never derives it from a person's name or job title. Rep membership controls the Director's own assigned-lead workflow. The existing allocation-only role retains its unassigned queue.
+
+| Workspace | Sales Rep | Director |
+| --- | --- | --- |
+| Completed sales | Read sales credited to the rep at completion | Read sales across reps |
+| Documents | Download blank shared templates and files for currently assigned clients | Download shared templates and files across Sales |
+| Access requests | Request ongoing access and track its status | Confirm the business need and send the request to the Awaiting Administrator stage. An administrator handles the actual grant. |
+| Price approvals | Submit a lower-price request for an assigned deal and track the decision | Review the protection check, approve or return the request, and record a private decision note |
+| Lead Management | Receive assigned leads in My Leads | Allocate an unassigned lead with a handover note |
+
+The completed-sale register is a read-only Sales view. Reassigning a client changes access to their files immediately. Credit for their completed sale stays with the original rep. Directors continue to approve customer discounts through the existing manual process. The Week 2 Price approvals screen is for synthetic quotes only. Revisit live integration once Vick confirms the source for the lowest authorised price.
+
+### Signed-in Sales operations
+
+Qualifying an assigned lead opens its persistent deal. Each deal follows its current lead assignment and retains its stage, next action and dated contact history. Directors can read the team pipeline. Only the assigned rep can change a deal. A recorded completed sale locks its stage to Sale Won. Dashboard totals and commission statements come from the Sales database. The commission view shows the amount recorded by the controlled publishing source and identifies sales still waiting for a published amount.
+
+Reps and Directors can open the same STC, PRC and vendor calculators. Deal pricing uses the existing server-side package service after the user selects an accessible deal and confirms the site inputs. Training is shared by Sales staff.
+
+For the private test environment, apply `supabase/migrations/20261130050000_sales_pipeline.sql` after the earlier Task 10 migrations. It creates deals for existing Qualified leads without changing lead records. The production build is the signed-in app (`npm run build` and `npm start`). It uses the Supabase project and application origin configured for sign-in.
+
+### Local verification
+
+Use a disposable local database for this walkthrough. The test runner applies the Task 10 migrations in timestamp order after the existing sign-in and allocation migrations, loads both synthetic fixtures twice, and exercises the production Sales app in Chromium. It creates its own QA identities and never needs live credentials or the 60-prospect dataset.
+
+From the repository root, install the project dependencies, run `npm run build`, and use a separate directory for the test dependencies:
+
+```sh
+qa_deps=$(mktemp -d)
+npm install --prefix "$qa_deps" @electric-sql/pglite@0.6.1 playwright-core
+YELLO_QA_TOOLS="$qa_deps" YELLO_TEST_CHROMIUM=/path/to/chromium node scripts/validate-sales-workspaces.mjs
+```
+
+The checks cover rep and Director navigation, document downloads, sale details, allocation, approvals, copied links after reassignment and persistence after reopening the test database.
+
 ## Original handoff reference
 
 The approved prototype remains available at handoff revision `d460ffdd3c10e41593dcda762027b566432ed2bb`. Its screens, fixtures and pricing handlers sit outside the signed-in build.

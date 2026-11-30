@@ -10,7 +10,7 @@ export default async function RepLeadsPage() {
     ? new Set(result.notices.value.map((notice) => notice.lead_id)) : undefined;
 
   return (
-    <SalesShell name={result.name} canSignOut={result.canSignOut}>
+    <SalesShell role={result.role} name={result.name} canSignOut={result.canSignOut}>
       <header className="workspace-heading">
         <div><h1>My Lead Management</h1><p>Leads assigned to you</p></div>
         {leads && <div className="lead-count"><strong>{leads.length}</strong><span>Assigned leads</span></div>}

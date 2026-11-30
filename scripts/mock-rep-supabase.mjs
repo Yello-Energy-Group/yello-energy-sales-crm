@@ -86,6 +86,10 @@ globalThis.fetch = async (input, init) => {
     const authDenied = () => Response.json({ code: "42501" }, { status: 403 });
     const unavailable = () => Response.json({ code: "PGRST000" }, { status: 503 });
     switch (url.pathname.split("/").at(-1)) {
+      case "yello_sales_director_identity":
+        assert.deepEqual(payload, {});
+        if (session?.oldDeployment) return Response.json({ code: "PGRST202" }, { status: 404 });
+        return Response.json(null);
       case "yello_allocator_identity":
         assert.deepEqual(payload, {});
         return Response.json(session?.allocator && !session.activeRep ? session.displayName : null);
