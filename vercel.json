@@ -1,5 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "pnpm run build && test ! -e public && cp -R rep-app/public public",
+  "buildCommand": "pnpm run build && mkdir -p public && remaining=$(find public ! -type d -print -quit) && test -z \"$remaining\" && cp -R rep-app/public/. public/",
   "outputDirectory": "rep-app/.next"
 }
