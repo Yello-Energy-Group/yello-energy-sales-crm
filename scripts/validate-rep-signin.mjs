@@ -142,8 +142,8 @@ async function scanAssets(directory) {
 
 const appPaths = JSON.parse(await readFile(join(build, "server", "app-paths-manifest.json"), "utf8"));
 assert.deepEqual(Object.keys(appPaths).filter((path) => !path.startsWith("/_")).sort(), [
-  "/api/lead-management/assign/route", "/api/session/sign-in/route", "/api/session/sign-out/route",
-  "/lead-management/page", "/page", "/rep-leads/[id]/page", "/rep-leads/page",
+  "/access-requests/page", "/api/lead-management/assign/route", "/api/session/sign-in/route", "/api/session/sign-out/route",
+  "/commissions/page","/communications/page","/completed-sales/page","/dashboard/page","/deals/page", "/documents/[id]/download/route", "/documents/page", "/finance-calculator/page", "/lead-management/page", "/page", "/prc-calculator/page","/price-approvals/page","/pricelist/page", "/rep-leads/[id]/page", "/rep-leads/page","/stc-calculator/page","/training/page",
 ]);
 const prerender = JSON.parse(await readFile(join(build, "prerender-manifest.json"), "utf8"));
 assert.equal(prerender.routes["/rep-leads"], undefined, "Lead pages must read runtime configuration and cookies");
@@ -510,7 +510,7 @@ async function checkBrowser(origin, allocationOrigin, nativeOrigin) {
     }
     assert.ok((await context.cookies()).some((cookie) => cookie.name === markerCookieName));
     await page.goto(`${origin}/rep-leads`);
-    assert.equal(await page.getByRole("alert").textContent(), "Session expired. Sign in again.");
+    assert.equal(await page.getByRole("alert").filter({hasText:"Session expired"}).textContent(), "Session expired. Sign in again.");
     await checkAllocationBrowser(page, allocationOrigin);
     await context.clearCookies();
     await context.close();
@@ -537,7 +537,7 @@ async function checkAllocationBrowser(page, origin) {
   await signIn(managerEmail, "Lead Management");
   await page.getByRole("link", { name: `Allocate lead for ${allocationClient}` }).click();
   await page.getByRole("heading", { name: "Assign to a rep" }).waitFor();
-  const rep = page.getByLabel("Assign to", { exact: true });
+  const rep = page.getByRole("combobox",{name:/^Assign to/});
   const note = page.getByLabel("Handover note");
   const date = page.getByLabel("Sydney date and time");
   const offset = page.getByLabel("Sydney time zone");
@@ -561,7 +561,7 @@ async function checkAllocationBrowser(page, origin) {
 
   await signIn("a@example.invalid", "My Lead Management");
   await page.getByRole("link", { name: `View lead for ${allocationClient}` }).click();
-  await page.getByText("Call the synthetic prospect.").waitFor();
+  await page.getByRole("definition").filter({hasText:"Call the synthetic prospect."}).waitFor();
   await page.getByText("Assigned to you on", { exact: false }).waitFor();
   assert.match(await page.locator('time[datetime="2027-06-10T03:00:00+00:00"]').textContent(), /AEST/);
   await signOut();

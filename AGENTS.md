@@ -10,6 +10,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Yello Energy project rules
 
+## Testing and verification
+
+Run in-scope tests and verification without waiting for permission. If a check is expected to incur a significant monetary cost, explain the expected cost and ask Patrick before running it.
+
 ## After a feature is approved and locked
 
 - Run the relevant automated tests, TypeScript checks, production build and final visual review before recording completion.

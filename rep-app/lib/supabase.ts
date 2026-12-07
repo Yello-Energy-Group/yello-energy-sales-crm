@@ -14,7 +14,7 @@ export type Lead = {
 type Result<T> = { kind: "ok"; value: T } | { kind: "denied" | "unavailable" };
 type RpcResult = Result<unknown> | { kind: "missing" | "invalid" };
 
-export type SalesIdentity = { name: string; role: "rep" | "allocator" };
+export type SalesIdentity = { name: string; role: "rep" | "allocator" | "director" };
 export type RepChoice = { user_id: string; display_name: string };
 type AllocationWorkspace = { leads: Lead[]; reps: RepChoice[] };
 export type AllocationRequest = {
@@ -125,10 +125,12 @@ async function readRecords(table: string, query: URLSearchParams, accessToken: s
   }
 }
 
-async function callRpc(
-  operation: "yello_allocator_identity" | "yello_allocation_workspace" | "yello_assign_lead" | "yello_rep_allocation_notices",
+export async function callRpc(
+  operation: "yello_sales_training" | "yello_sales_deals" | "yello_sales_activity" | "yello_sales_dashboard" | "yello_sales_commissions" | "yello_save_sales_work" | "yello_sales_director_identity" | "yello_access_requests" | "yello_request_sales_access" | "yello_confirm_sales_access"
+    | "yello_price_quotes" | "yello_submit_price_request" | "yello_decide_price_request"
+    | "yello_sales_documents" | "yello_sales_document_content" | "yello_completed_sales" | "yello_allocator_identity" | "yello_allocation_workspace" | "yello_assign_lead" | "yello_rep_allocation_notices",
   accessToken: string,
-  body: { p_lead_id?: string } | AllocationRequest = {},
+  body: Record<string,string | number | null> = {},
 ): Promise<RpcResult> {
   try {
     const response = await providerFetch(`/rest/v1/rpc/${operation}`, {
@@ -161,6 +163,14 @@ async function readRepIdentity(accessToken: string): Promise<Result<string>> {
 }
 
 export async function readSalesIdentity(accessToken: string): Promise<Result<SalesIdentity>> {
+  const director = await callRpc("yello_sales_director_identity", accessToken);
+  if (director.kind === "ok" && director.value !== null) {
+    return typeof director.value === "string" && director.value.trim()
+      ? { kind: "ok", value: { name: director.value, role: "director" } } : { kind: "unavailable" };
+  }
+  if (director.kind !== "ok" && director.kind !== "missing") {
+    return { kind: director.kind === "denied" ? "denied" : "unavailable" };
+  }
   const rep = await readRepIdentity(accessToken);
   if (rep.kind === "ok") return { kind: "ok", value: { name: rep.value, role: "rep" } };
   if (rep.kind !== "denied") return rep;

@@ -22,7 +22,7 @@ export default async function LeadManagementPage({
   const session = await salesSession();
   if (session.kind === "missing") redirect("/");
   if (session.kind === "expired") redirect("/?session=expired");
-  if (session.kind === "ok" && session.role !== "allocator") notFound();
+  if (session.kind === "ok" && session.role === "rep") notFound();
 
   const result = session.kind === "ok" ? await readAllocationWorkspace(session.token) : session;
   if (result.kind === "denied" ||
@@ -37,7 +37,7 @@ export default async function LeadManagementPage({
   const canSignOut = session.kind === "ok" || session.canSignOut;
 
   return (
-    <SalesShell role="allocator" name={session.kind === "ok" ? session.name : undefined} canSignOut={canSignOut}>
+    <SalesShell active="/lead-management" role={session.kind === "ok" ? session.role : "allocator"} name={session.kind === "ok" ? session.name : undefined} canSignOut={canSignOut}>
       <header className="workspace-heading">
         <div><h1>Lead Management</h1><p>Unassigned leads</p></div>
         {workspace && <div className="lead-count"><strong>{workspace.leads.length}</strong><span>Unassigned leads</span></div>}

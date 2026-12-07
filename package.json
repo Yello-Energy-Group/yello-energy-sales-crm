@@ -18,7 +18,8 @@
     "test:inventory": "node scripts/validate-inventory-costs.mjs",
     "test:calculators": "node scripts/validate-rebate-calculations.mjs",
     "test:gp-protection": "node scripts/validate-gp-protection.mjs",
-    "test:new-workspaces": "node scripts/validate-new-workspaces.mjs && node scripts/validate-assessment-calculations.mjs && node scripts/validate-access-control.mjs"
+    "test:new-workspaces": "node scripts/validate-new-workspaces.mjs && node scripts/validate-assessment-calculations.mjs && node scripts/validate-access-control.mjs",
+    "test:rep-signin": "node scripts/validate-rep-signin.mjs"
   },
   "dependencies": {
     "next": "16.4.0",

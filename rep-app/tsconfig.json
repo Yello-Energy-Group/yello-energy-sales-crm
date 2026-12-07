@@ -1,7 +1,7 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "paths": {}
+    "paths": {"@/components/calculator-shell":["./components/calculator-shell"],"@/*":["../*"]}
   },
   "include": ["next-env.d.ts", ".next/types/**/*.ts", ".next/dev/types/**/*.ts", "**/*.ts", "**/*.tsx"],
   "exclude": ["node_modules"]
