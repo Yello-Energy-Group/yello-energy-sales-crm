@@ -1,3 +1,9 @@
+## Active development target — full Sales CRM prototype
+
+Use the full Sales CRM prototype for Sales feature work, previews, and acceptance checks. Identify the target from its build command and app directory before changing code or reporting a result. The [verified hosted prototype](https://yello-energy-sales-pxh4xcr3h-yello-energy-group.vercel.app) used `pnpm build:prototype:hosted` (`scripts/full-prototype.mjs hosted build`). If that script is absent in the current checkout, verify the prototype source before using a different command.
+
+`next build rep-app` builds the deprecated pilot. Its preview is retired. Record any historical `rep-app/` test results as pilot-only. Keep `scripts/pilot/start-demo.cjs` available while the 60-prospect demo branch uses it.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
