@@ -1,5 +1,11 @@
 # Yello Energy Sales CRM
 
+## Active product — full Sales CRM prototype
+
+Use the full Sales CRM prototype for development, demos, and acceptance testing. The [verified prototype preview](https://yello-energy-sales-pxh4xcr3h-yello-energy-group.vercel.app) was built on 5 December 2026 with `pnpm build:prototype:hosted`, which runs `scripts/full-prototype.mjs hosted build`. To identify the same build in Vercel, check the build log for that command and the `/lead-creation` and `/lead-management` routes.
+
+`rep-app/` is the deprecated Sales pilot. Its preview is retired. Pilot sign-in and permissions checks cover only that pilot. The 60-prospect demo still uses `scripts/pilot/start-demo.cjs` on its demo branch.
+
 Next.js and TypeScript foundation for Yello Energy's controlled pricing and sales workflow.
 
 ## Current review stage
