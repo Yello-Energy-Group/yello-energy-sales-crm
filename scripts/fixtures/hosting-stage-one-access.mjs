@@ -94,6 +94,64 @@ export async function checkUnconfiguredHostedAuth({ origin, request }, trustedOr
   code(await request("/api/deal-quote", { method: "POST", headers: native, body: "synthetic" }), 503, "unavailable");
 }
 
+export async function checkProfileIdentityAndDocuments(page, origin) {
+  const key = "yeg-client-profile-register-review-v1";
+  await page.goto(origin + "/client-profile");
+  const original = await page.evaluate((key) => localStorage.getItem(key), key);
+  const register = page.getByRole("table", { name: "Client profiles" });
+  const openSaved = async (name, leadId) => {
+    const row = register.getByRole("row").filter({ hasText: name }).filter({ hasText: leadId });
+    await row.getByRole("button", { name: /View Client Details/ }).click();
+    await page.getByRole("heading", { name, exact: true }).waitFor();
+  };
+  const allClients = page.getByRole("button", { name: /All Clients/ });
+  const openDocuments = () => page.getByRole("navigation", { name: "Client profile sections" })
+    .getByRole("button", { name: /^Documents/ }).click();
+  try {
+    await page.evaluate((key) => localStorage.removeItem(key), key);
+    await page.reload();
+    await openSaved("Aarav Sharma", "PL-001245");
+    await allClients.click();
+    await register.waitFor();
+    const [aarav] = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+    assert.equal(aarav.clientId, "CID-001245");
+    assert.equal(aarav.leadId, "PL-001245");
+    // Simulate the saved pair written by earlier previews, including a user edit.
+    await page.evaluate(({ key, aarav }) => localStorage.setItem(key, JSON.stringify([
+      { ...aarav, leadId: "PL-001000", preferredName: "Aarav Edited" },
+    ])), { key, aarav });
+    await page.goto(origin + "/lead-management");
+    await page.getByRole("link", { name: /Ava Morgan Open record/ }).click();
+    await page.getByRole("heading", { name: "Ava Morgan", exact: true }).waitFor();
+    await page.getByRole("textbox", { name: /Preferred Name/ }).first().fill("Ava Edited");
+    await openDocuments();
+    const upload = page.locator("#profile-file");
+    await upload.setInputFiles({ name: "Ava bill.pdf", mimeType: "application/pdf", buffer: Buffer.from("Synthetic bill") });
+    await page.getByText("Electricity Bill · Linked to CID-001000", { exact: true }).waitFor();
+    await allClients.click();
+    await openSaved("Aarav Edited", "PL-001245");
+    await openDocuments();
+    assert.equal(await page.getByText("Ava bill.pdf", { exact: true }).count(), 0);
+    await upload.setInputFiles({ name: "Aarav bill 2.pdf", mimeType: "application/pdf", buffer: Buffer.from("Second synthetic bill") });
+    await page.locator(".cp-file-list article").filter({ hasText: "Aarav bill 2.pdf" })
+      .getByText("Electricity Bill · Linked to CID-001245", { exact: true }).waitFor();
+    await allClients.click();
+    await openSaved("Ava Edited", "PL-001000");
+    await openDocuments();
+    await page.getByText("Ava bill.pdf", { exact: true }).waitFor();
+    assert.equal(await page.getByText("Aarav bill 2.pdf", { exact: true }).count(), 0);
+    await page.goto(origin + "/client-profile?leadId=PL-001000");
+    await page.getByRole("heading", { name: "Ava Edited", exact: true }).waitFor();
+    await page.goto(origin + "/client-profile?leadId=PL-001245");
+    await page.getByRole("heading", { name: "Aarav Edited", exact: true }).waitFor();
+  } finally {
+    await page.evaluate(({ key, original }) => {
+      if (original === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, original);
+    }, { key, original });
+  }
+}
+
 export async function checkHostedAccess(ingress, provider, authNavigation) {
   const { origin, request } = ingress;
   const submit = (path, body, headers = {}) => request(path, {
@@ -1354,6 +1412,13 @@ async function checkBrowser(ingress, provider, script, authNavigation) {
       label: "restoring an owner-filtered Reactivation assignment after a storage refresh",
     });
 
+    // Run the saved-profile regression before later tests seed storage on every navigation.
+    const identityPage = await profileA.newPage();
+    try {
+      await checkProfileIdentityAndDocuments(identityPage, origin);
+    } finally {
+      await identityPage.close();
+    }
     await profileA.addInitScript(({ key, record }) => {
       localStorage.setItem(key, JSON.stringify([record]));
     }, { key: "yeg-client-profile-register-review-v1", record: initialProfile });
@@ -1587,6 +1652,23 @@ async function checkBrowser(ingress, provider, script, authNavigation) {
     await checkRetainedReturn(managerUnread, toggleUnread, toggleUnread,
       reviewedNotice.getByText(new RegExp("Review missed contact.*" + reviewClient)),
       "clearing the unread filter to reopen a manager review");
+
+    const registerProfile = await profileA.newPage();
+    try {
+      for (const [leadId, name] of [["PL-009001", "Demo Residential 01"], ["PL-009002", "Demo Residential 02"]]) {
+        await registerProfile.goto(origin + "/lead-management");
+        await registerProfile.getByRole("link", { name: name + " Open record →" }).click();
+        await registerProfile.getByRole("heading", { name, exact: true }).waitFor();
+        assert.equal(new URL(registerProfile.url()).searchParams.get("leadId"), leadId);
+        await registerProfile.reload();
+        await registerProfile.getByRole("heading", { name, exact: true }).waitFor();
+      }
+      await registerProfile.goto(origin + "/client-profile?leadId=MISSING-DEMO-LEAD");
+      await registerProfile.getByRole("heading", { name: "Lead not found" }).waitFor();
+      assert.equal(await registerProfile.getByRole("button", { name: "Save", exact: true }).count(), 0);
+    } finally {
+      await registerProfile.close();
+    }
 
     const profileActivityNote = "Synthetic profile history awaiting reviewer admission";
     await a.evaluate(({ leadId, detail }) => {
