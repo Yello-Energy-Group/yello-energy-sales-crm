@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/review-link";
 import { CrmSidebarNav, type CrmNavPage } from "@/components/crm-sidebar-nav";
 import styles from "@/app/calculators/calculators.module.css";
 

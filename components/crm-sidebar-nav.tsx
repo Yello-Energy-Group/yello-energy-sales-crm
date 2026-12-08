@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/review-link";
 
 export type CrmNavPage =
   | "management"

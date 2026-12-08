@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/review-link";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { previewLeads } from "@/app/lead-management/page";
 import { getLeadActionFlag } from "@/lib/leads/lead-management";

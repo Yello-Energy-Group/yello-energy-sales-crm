@@ -1,0 +1,143 @@
+import "server-only";
+
+export const sessionCookie = "__Host-yello_sales_prototype";
+const project = "https://bbkgwqoigmznxirztkii.supabase.co";
+const vercelProjectId = "prj_wPPiZDXXXNGXMTiFi4U9ZyeyKeIC";
+const vercelDeploymentHost = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.vercel\.app$/;
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+const cutoffPattern = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/;
+
+type ReviewOrigin = { origin: string; host: string };
+export type ReviewConfig = ReviewOrigin & { key: string; reviewers: Set<string> };
+export type Admission = { kind: "admitted"; until: number } | { kind: "inactive" | "excluded" | "unavailable" };
+
+export function reviewOrigin(): ReviewOrigin | null {
+  let origin = process.env.YELLO_SALES_REVIEW_ORIGIN ?? "";
+  if (origin === "vercel-preview") {
+    const host = process.env.VERCEL_URL ?? "";
+    if (process.env.VERCEL !== "1" || process.env.VERCEL_ENV !== "preview" ||
+      process.env.VERCEL_TARGET_ENV !== "preview" || process.env.VERCEL_PROJECT_ID !== vercelProjectId ||
+      !vercelDeploymentHost.test(host)) return null;
+    origin = `https://${host}`;
+  }
+  try {
+    const url = new URL(origin);
+    return url.origin === origin && url.protocol === "https:" ? { origin, host: url.host } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function reviewConfig(origin = reviewOrigin()): ReviewConfig | null {
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY ?? "";
+  const reviewers = (process.env.YELLO_SALES_REVIEWER_IDS ?? "").split(",").map((value) => value.trim());
+  if (!origin || process.env.SUPABASE_URL !== project || !/^sb_publishable_[A-Za-z0-9_-]{1,250}$/.test(key) ||
+    reviewers.some((id) => !uuid.test(id))) return null;
+  return { ...origin, key, reviewers: new Set(reviewers) };
+}
+
+export function tokenClaims(token: unknown) {
+  if (typeof token !== "string" || token.length > 3900 || !jwt.test(token)) return null;
+  try {
+    const [encodedHeader, encodedClaims] = token.split(".");
+    const header = JSON.parse(Buffer.from(encodedHeader, "base64url").toString("utf8"));
+    const { sub, session_id: sessionId, exp } = JSON.parse(Buffer.from(encodedClaims, "base64url").toString("utf8"));
+    if (typeof header.alg !== "string" || header.alg.toLowerCase() === "none" || typeof sub !== "string" ||
+      !uuid.test(sub) || typeof sessionId !== "string" || !uuid.test(sessionId) || !Number.isSafeInteger(exp) ||
+      exp <= 0 || exp > 253402300799) return null;
+    return { actor: sub, sessionId, expiry: exp };
+  } catch {
+    return null;
+  }
+}
+
+export function requestToken(requestHeaders: Headers) {
+  const matches = (requestHeaders.get("cookie") ?? "").split(";")
+    .map((entry) => entry.trim()).filter((entry) => entry.startsWith(sessionCookie + "="));
+  return matches.length === 1 ? matches[0].slice(sessionCookie.length + 1) : "";
+}
+
+export function sameHost(requestHeaders: Headers, config: ReviewOrigin) {
+  return requestHeaders.get("host") === config.host;
+}
+
+export function sameOrigin(requestHeaders: Headers, config: ReviewOrigin) {
+  return sameHost(requestHeaders, config) && requestHeaders.get("origin") === config.origin;
+}
+
+export function isReadMethod(method: string) {
+  return method === "GET" || method === "HEAD";
+}
+
+function provider(config: ReviewConfig, path: string, body: object, token?: string) {
+  return fetch(project + path, {
+    method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000),
+    headers: { apikey: config.key, "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function verifyReview(config: ReviewConfig, token: string): Promise<Admission> {
+  const claims = tokenClaims(token);
+  if (!claims || claims.expiry * 1000 <= Date.now()) return { kind: "inactive" };
+  try {
+    const result = await provider(config, "/rest/v1/rpc/yello_sales_prototype_session", {}, token);
+    if (result.status === 401) {
+      const error = await result.json();
+      const code = error?.code ?? error?.error_code;
+      // PostgREST's JWT verification error and explicit Auth token/session failures
+      // are terminal. A gateway 401 can also indicate a broken API configuration.
+      return ["PGRST301", "bad_jwt", "session_not_found", "session_expired"].includes(code)
+        ? { kind: "inactive" }
+        : { kind: "unavailable" };
+    }
+    if (!result.ok) return { kind: "unavailable" };
+    const value = await result.json();
+    if (value === null) return { kind: "inactive" };
+    if (typeof value !== "object" || Array.isArray(value) || value.actor !== claims.actor ||
+      value.session_id !== claims.sessionId || value.expires_at !== claims.expiry ||
+      !(value.not_after === null || (typeof value.not_after === "string" && cutoffPattern.test(value.not_after) &&
+        Number.isFinite(Date.parse(value.not_after))))) {
+      return { kind: "unavailable" };
+    }
+    const until = Math.min(claims.expiry * 1000, value.not_after === null ? Infinity : Date.parse(value.not_after));
+    if (until <= Date.now()) return { kind: "inactive" };
+    return config.reviewers.has(claims.actor) ? { kind: "admitted", until } : { kind: "excluded" };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
+export function currentAdmission(admission: Admission): Admission["kind"] {
+  return admission.kind === "admitted" && admission.until <= Date.now() ? "inactive" : admission.kind;
+}
+
+export async function passwordSignIn(config: ReviewConfig, email: string, password: string) {
+  const result = await provider(config, "/auth/v1/token?grant_type=password", { email, password });
+  if (result.status === 429) {
+    const retryAfter = result.headers.get("retry-after");
+    return { kind: "throttled", retryAfter: retryAfter && /^[1-9]\d{0,3}$/.test(retryAfter) ? retryAfter : null } as const;
+  }
+  if ([400, 401, 403].includes(result.status)) return { kind: "rejected" } as const;
+  if (!result.ok) throw new Error("Sign-in unavailable");
+  const { access_token: token } = await result.json();
+  if (typeof token !== "string" || !tokenClaims(token)) throw new Error("Invalid provider token");
+  return { kind: "signed-in", token } as const;
+}
+
+export async function retireReview(config: ReviewConfig, token: string) {
+  const claims = tokenClaims(token);
+  if (!claims || claims.expiry * 1000 <= Date.now()) return true;
+  try {
+    const result = await provider(config, "/auth/v1/logout?scope=local", {}, token);
+    if (result.status === 204) return true;
+    if (result.status >= 400 && result.status < 500) {
+      const body = await result.json();
+      return ["session_not_found", "session_expired"].includes(body.error_code ?? body.code);
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}

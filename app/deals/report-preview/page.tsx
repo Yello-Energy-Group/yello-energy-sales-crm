@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/review-link";
 import styles from "./report-preview.module.css";
 
 const clientDetails = [

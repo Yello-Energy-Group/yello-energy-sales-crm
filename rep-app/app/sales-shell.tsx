@@ -1,6 +1,17 @@
 import Image from "next/image";
 import type { Lead, SalesIdentity } from "../lib/supabase";
 
+// Keep a restored Sales page hidden until its server-rendered replacement arrives.
+const historyGuard = `(() => {
+  function mask() { document.documentElement.setAttribute("data-sales-pending", ""); }
+  window.addEventListener("pagehide", mask);
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    mask();
+    location.reload();
+  });
+})();`;
+
 export function Brand() {
   return (
     <span className="brand">
@@ -31,6 +42,8 @@ export function SalesShell({
   const isRep = role === "rep";
   return (
     <>
+      <style>{"html[data-sales-pending] body { visibility: hidden; }"}</style>
+      <script dangerouslySetInnerHTML={{ __html: historyGuard }} />
       <header className="masthead">
         <Brand />
         {(name || canSignOut) && (

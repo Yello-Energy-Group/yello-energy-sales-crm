@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/review-link";
+import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import { useEffect, useMemo, useState } from "react";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { calculateAverageUsageRate, calculateFullSiteUsage } from "@/lib/assessment-calculations";
@@ -38,10 +39,12 @@ function assessmentDisclaimerFor(type: AssessmentType) {
 }
 
 export default function DealsWorkspace({ initialView, requestedRep, requestedDealId }: { initialView:"rep"|"management"; requestedRep?: string; requestedDealId?: string }) {
+  const { open: admitSelection, cancel: cancelSelection } = useReviewAdmission();
   const repName = previewRepName(requestedRep);
   const [view, setView] = useState(initialView);
   const [page, setPage] = useState<DealPage>("summary");
   const [query, setQuery] = useState("");
+  const [admittedQuery, setAdmittedQuery] = useState("");
   const [dealRows, setDealRows] = useState<Deal[]>(initialDeals);
   const [selectedDeal, setSelected] = useState<Deal>();
   useEffect(() => {
@@ -53,9 +56,39 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
   }, [initialView, repName, requestedDealId]);
   const [proposalReview, setProposalReview] = useState<ProposalReviewData | null>(null);
   const visibleDeals = useMemo(() => dealRows.filter((deal) => view === "management" || deal.rep === repName), [dealRows, view, repName]);
-  const shown = useMemo(() => visibleDeals.filter((deal) => `${deal.client} ${deal.id} ${deal.rep} ${deal.system} ${deal.address} ${deal.location}`.toLowerCase().includes(query.toLowerCase())), [visibleDeals, query]);
+  const shown = useMemo(() => visibleDeals.filter((deal) => `${deal.client} ${deal.id} ${deal.rep} ${deal.system} ${deal.address} ${deal.location}`.toLowerCase().includes(admittedQuery.toLowerCase())), [visibleDeals, admittedQuery]);
   const selected = visibleDeals.find((deal) => deal.id === selectedDeal?.id) ?? visibleDeals[0];
-  const openDeal = (deal: Deal, target: DealPage = "space") => { setSelected(deal); setPage(target); };
+  const openDeal = (deal: Deal) => void admitSelection(() => {
+    setSelected(deal);
+    setPage("space");
+  });
+  const searchDeals = (next: string) => {
+    setQuery(next);
+    void admitSelection(() => setAdmittedQuery(next));
+  };
+  const changePage = (target: DealPage) => {
+    if (target === page) {
+      cancelSelection();
+      setQuery(admittedQuery);
+      return;
+    }
+    void admitSelection(() => {
+      setAdmittedQuery(query);
+      setPage(target);
+    });
+  };
+  const changeView = (nextView: typeof view) => {
+    if (nextView === view && page === "summary") {
+      cancelSelection();
+      setQuery(admittedQuery);
+      return;
+    }
+    void admitSelection(() => {
+      setAdmittedQuery(query);
+      setView(nextView);
+      setPage("summary");
+    });
+  };
   const changeStage = (dealId:string, stage:DealStage) => {
     const deal = dealRows.find((row) => row.id === dealId);
     if (deal) {
@@ -74,18 +107,18 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
   return <main className={styles.app}>
     <aside className={styles.sidebar}><div className={styles.logo}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div><CrmSidebarNav active="deals" view={view} previewRep={repName} /></aside>
     <section className={styles.workspace}>
-      <header className={styles.topbar}><div><span>DEAL COMMAND</span><strong>{view === "rep" ? `My Deals · ${repName}` : "Pipeline control tower"}</strong></div><div className={styles.switch}><button className={view === "rep" ? styles.active : ""} onClick={() => { setView("rep"); setPage("summary"); }}>Rep view</button><button className={view === "management" ? styles.active : ""} onClick={() => { setView("management"); setPage("summary"); }}>Management</button></div></header>
-      <nav className={styles.dealTabs} aria-label="Deal workspace pages">{tabs.map((tab) => <button key={tab.key} disabled={!selected && tab.key !== "summary" && tab.key !== "pipeline"} className={page === tab.key ? styles.activeTab : ""} onClick={() => setPage(tab.key)}><i>{tab.number}</i><span>{tab.label}</span></button>)}</nav>
+      <header className={styles.topbar}><div><span>DEAL COMMAND</span><strong>{view === "rep" ? `My Deals · ${repName}` : "Pipeline control tower"}</strong></div><div className={styles.switch}><button className={view === "rep" ? styles.active : ""} onClick={() => changeView("rep")}>Rep view</button><button className={view === "management" ? styles.active : ""} onClick={() => changeView("management")}>Management</button></div></header>
+      <nav className={styles.dealTabs} aria-label="Deal workspace pages">{tabs.map((tab) => <button key={tab.key} disabled={!selected && tab.key !== "summary" && tab.key !== "pipeline"} className={page === tab.key ? styles.activeTab : ""} onClick={() => changePage(tab.key)}><i>{tab.number}</i><span>{tab.label}</span></button>)}</nav>
       <div className={styles.content}>
         <section className={styles.hero}><div><span>SELL WITH CLARITY</span><h1>{page === "summary" ? "Know who needs you next." : selected?.client ?? "No assigned deals"}</h1><p>{page === "summary" ? "One warm, practical view of every deal, conversation and next action." : selected && `${selected.id} · ${selected.system} · ${selected.stage}${selected.relatedDealId ? ` · Previous deal ${selected.relatedDealId}` : ""}`}</p></div><div className={styles.heroStats}><article><b>{shown.length}</b><small>Active deals</small></article><article><b>{money.format(shown.reduce((total, deal) => total + deal.value, 0))}</b><small>Pipeline</small></article><article><b>{shown.filter((deal) => deal.due.includes("Overdue")).length}</b><small>Needs action</small></article></div></section>
-        {(page === "summary" || page === "pipeline") && <section className={styles.searchRow}><label><span>SEARCH MY DEALS</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Client, address, deal, rep or system" /></label>{view === "management" && <b>MANAGEMENT · TEAM VISIBILITY</b>}</section>}
+        {(page === "summary" || page === "pipeline") && <section className={styles.searchRow}><label><span>SEARCH MY DEALS</span><input value={query} onChange={(event) => searchDeals(event.target.value)} placeholder="Client, address, deal, rep or system" /></label>{view === "management" && <b>MANAGEMENT · TEAM VISIBILITY</b>}</section>}
         {page === "summary" && <DealsSummary deals={shown} management={view === "management"} onOpen={openDeal} />}
         {page === "pipeline" && <Pipeline deals={shown} management={view === "management"} onOpen={openDeal} onStageChange={changeStage} />}
-        {(page === "space" || page === "workspace" || page === "conversation") && selected && <DealSpace key={selected.id} deal={selected} management={view === "management"} onNavigate={setPage} />}
-        {page === "assessment" && selected && <Assessment deal={selected} management={view === "management"} onNavigate={setPage} />}
-        {page === "proposal" && selected && <Proposal deal={selected} onNavigate={setPage} onGenerate={setProposalReview} />}
-        {page === "review" && selected && <ViewProposal deal={selected} proposal={proposalReview} onNavigate={setPage} />}
-        {page === "order" && selected && <SubmitOrder deal={selected} onNavigate={setPage} />}
+        {(page === "space" || page === "workspace" || page === "conversation") && selected && <DealSpace key={selected.id} deal={selected} management={view === "management"} onNavigate={changePage} />}
+        {page === "assessment" && selected && <Assessment deal={selected} management={view === "management"} onNavigate={changePage} admitSelection={admitSelection} />}
+        {page === "proposal" && selected && <Proposal deal={selected} onNavigate={changePage} onGenerate={setProposalReview} />}
+        {page === "review" && selected && <ViewProposal deal={selected} proposal={proposalReview} onNavigate={changePage} />}
+        {page === "order" && selected && <SubmitOrder deal={selected} onNavigate={changePage} />}
       </div>
     </section>
   </main>;
@@ -181,7 +214,12 @@ function DealSpace({ deal, management, onNavigate }: { deal:Deal; management:boo
   </section>;
 }
 
-function Assessment({ deal, management, onNavigate }: { deal:Deal; management:boolean; onNavigate:(page:DealPage)=>void }) {
+function Assessment({ deal, management, onNavigate, admitSelection }: {
+  deal: Deal;
+  management: boolean;
+  onNavigate: (page: DealPage) => void;
+  admitSelection: ReturnType<typeof useReviewAdmission>["open"];
+}) {
   const categories:AssessmentType[] = ["Residential", "New Build - Residential", "SME - Commercial", "Retail - Commercial"];
   const [category, setCategory] = useState<AssessmentType>(deal.assessmentType);
   const [selectedClientId, setSelectedClientId] = useState(deal.id);
@@ -228,12 +266,14 @@ function Assessment({ deal, management, onNavigate }: { deal:Deal; management:bo
   const selectClient = (clientId:string) => {
     const profile = initialDeals.find((item) => item.id === clientId);
     if (!profile) return;
-    setSelectedClientId(clientId);
-    setCategory(profile.assessmentType);
-    setSupplyAddress(profile.address);
-    setLegalName(profile.client);
-    setNmi(profile.nmi ?? "");
-    setDifferencesResolved(false);
+    void admitSelection(() => {
+      setSelectedClientId(clientId);
+      setCategory(profile.assessmentType);
+      setSupplyAddress(profile.address);
+      setLegalName(profile.client);
+      setNmi(profile.nmi ?? "");
+      setDifferencesResolved(false);
+    });
   };
 
   return <section className={styles.assessmentV2}>

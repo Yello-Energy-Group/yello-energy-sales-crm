@@ -452,7 +452,90 @@ await withNext("sb_publishable_http_test", async ({ publicOrigin, request }) => 
   assert.ok(login.headers.getSetCookie().every((value) => /;\s*Secure/i.test(value)));
 }, true);
 
-async function checkBrowser(origin, allocationOrigin, nativeOrigin) {
+async function checkRestoredSalesPage(page, protectedContent, destination) {
+  await protectedContent.waitFor();
+  const url = page.url();
+  const [reload, visibility] = await Promise.all([
+    page.waitForResponse((response) => response.url() === url && response.request().isNavigationRequest(), { timeout: 15000 }),
+    page.evaluate(() => {
+      const visibility = () => getComputedStyle(document.querySelector(".workspace")).visibility;
+      const initial = visibility();
+      dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+      const departing = visibility();
+      dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      return [initial, departing, visibility()];
+    }),
+  ]);
+  assert.equal(reload.request().method(), "GET");
+  assert.deepEqual(visibility, ["visible", "hidden", "hidden"]);
+  await destination.waitFor();
+}
+
+async function checkBackAfterRetirement(page, origin, request) {
+  const detail = page.getByRole("heading", { name: "Test Client A" });
+  await detail.waitFor();
+  const url = page.url();
+  const marker = "Rep fixture persisted visibility: ";
+  const restored = Promise.withResolvers();
+  let restoredVisibility;
+  const observe = (message) => {
+    if (message.text().startsWith(marker)) {
+      restoredVisibility = message.text().slice(marker.length);
+      restored.resolve();
+    }
+  };
+  const release = Promise.withResolvers();
+  const navigation = (request) => request.url() === url && request.isNavigationRequest();
+  const holdNavigation = async (route) => {
+    await release.promise;
+    await route.continue();
+  };
+  page.on("console", observe);
+  try {
+    await page.evaluate((marker) => {
+      window.addEventListener("pageshow", (event) => {
+        if (event.persisted) console.log(marker + getComputedStyle(document.querySelector(".workspace")).visibility);
+      });
+    }, marker);
+    await page.goto(origin + "/rep-leads", { timeout: 15000 });
+    const browserCredential = async () => (await page.context().cookies(origin)).find((cookie) => cookie.name === accessCookieName);
+    const cookie = await browserCredential();
+    assert.ok(cookie);
+    const credential = cookie.name + "=" + cookie.value;
+    const logout = await request("/api/session/sign-out", {
+      method: "POST", headers: { origin, cookie: credential }, signal: AbortSignal.timeout(10000),
+    });
+    assert.equal(logout.status, 303);
+    assert.equal(logout.headers.get("location"), "/");
+    clearsSession(logout);
+    assert.ok((await browserCredential())?.value === cookie.value, "Server retirement must leave the browser cookie in place for Back.");
+
+    await page.route(url, holdNavigation, { times: 1 });
+    const revalidation = page.waitForRequest(navigation, { timeout: 15000 })
+      .then(async (request) => {
+        assert.equal(request.method(), "GET");
+        await Promise.race([restored.promise, delay(300)]);
+        if (restoredVisibility !== undefined) assert.equal(restoredVisibility, "hidden");
+        return request;
+      }).finally(release.resolve);
+    const [backRequest] = await Promise.all([revalidation, page.goBack({ waitUntil: "commit", timeout: 20000 })]);
+    const cookies = await backRequest.headerValue("cookie");
+    assert.ok(cookies?.split(/;\s*/).includes(credential), "Back must revalidate with the retired browser credential.");
+    await page.waitForURL(origin + "/?session=expired", { timeout: 15000 });
+    await page.getByRole("heading", { name: "Sign in to Yello Sales" }).waitFor({ timeout: 15000 });
+    assert.equal(await detail.count(), 0);
+    if (restoredVisibility !== undefined) assert.equal(restoredVisibility, "hidden");
+    console.log(restoredVisibility === undefined
+      ? "Edge Back used a fresh navigation and the server denied the retired Rep session."
+      : "Edge Back restored the Rep document masked and the server denied the retired session.");
+  } finally {
+    release.resolve();
+    page.off("console", observe);
+    await page.unroute(url, holdNavigation);
+  }
+}
+
+async function checkBrowser(origin, allocationOrigin, nativeOrigin, request) {
   const require = createRequire(import.meta.url);
   const candidates = ["playwright", "playwright-core"];
   if (process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES) {
@@ -465,44 +548,64 @@ async function checkBrowser(origin, allocationOrigin, nativeOrigin) {
   const bundledChromium = await access(playwright.chromium.executablePath()).then(() => true, () => false);
   const systemChromium = bundledChromium ? undefined : await access("/usr/lib/chromium/chromium").then(() => "/usr/bin/chromium", () => undefined);
   const profile = await mkdtemp(join(tmpdir(), "yello-rep-browser-"));
-  const open = (javaScriptEnabled = true) => playwright.chromium.launchPersistentContext(profile, {
-    javaScriptEnabled,
-    executablePath: process.env.YELLO_TEST_CHROMIUM ?? systemChromium,
-    headless: true,
-    ignoreDefaultArgs: ["--disable-back-forward-cache"],
-  });
+  const open = async (javaScriptEnabled = true) => {
+    const context = await playwright.chromium.launchPersistentContext(profile, {
+      javaScriptEnabled,
+      executablePath: process.env.YELLO_TEST_CHROMIUM ?? systemChromium,
+      headless: true,
+      ignoreDefaultArgs: ["--disable-back-forward-cache"],
+    });
+    context.setDefaultTimeout(30000);
+    context.setDefaultNavigationTimeout(30000);
+    return context;
+  };
 
   let context;
+  let failure;
   try {
     context = await open();
     let page = context.pages()[0];
     await page.goto(origin);
     const fixtureKey = "yello-rep-lead-workspace-v1";
     await page.evaluate((key) => localStorage.setItem(key, "untouched fixture"), fixtureKey);
-    await page.getByLabel("Email").fill("a@example.invalid");
-    await page.getByLabel("Password").fill("mock password");
-    await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await page.getByRole("heading", { name: "My Lead Management" }).waitFor();
+    const signIn = async (email) => {
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password").fill("mock password");
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      await page.getByRole("heading", { name: "My Lead Management" }).waitFor();
+    };
+    await signIn("a@example.invalid");
     assert.ok((await context.cookies()).find((cookie) => cookie.name === accessCookieName)?.expires > Date.now() / 1_000);
     await context.close();
     context = await open();
     page = context.pages()[0];
     await page.goto(origin);
+    const listHeading = page.getByRole("heading", { name: "My Lead Management" });
+    await checkRestoredSalesPage(page, listHeading, listHeading);
     await page.getByRole("link", { name: "View lead for Test Client A" }).click();
-    await page.getByRole("heading", { name: "Test Client A" }).waitFor();
+    const detailHeading = page.getByRole("heading", { name: "Test Client A" });
+    await detailHeading.waitFor();
+    const retainedDetail = await context.newPage();
+    await retainedDetail.goto(page.url());
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await page.getByRole("heading", { name: "Sign in to Yello Sales" }).waitFor();
     assert.deepEqual(await page.evaluate(() => [Object.entries(localStorage), Object.entries(sessionStorage)]), [[[fixtureKey, "untouched fixture"]], []]);
     assert.equal((await context.cookies()).some((cookie) => [accessCookieName, markerCookieName].includes(cookie.name)), false);
     await page.goBack();
-    assert.equal(await page.getByRole("heading", { name: "Test Client A" }).count(), 0);
+    assert.equal(await detailHeading.isVisible(), false);
+    await page.getByRole("heading", { name: "Sign in to Yello Sales" }).waitFor();
+    const retainedHeading = retainedDetail.getByRole("heading", { name: "Test Client A" });
+    await checkRestoredSalesPage(retainedDetail, retainedHeading, retainedDetail.getByRole("heading", { name: "Sign in to Yello Sales" }));
+    assert.equal(await retainedHeading.count(), 0);
+    await retainedDetail.close();
     await page.goto(`${origin}/rep-leads/PL-TEST-001`);
     await page.getByRole("heading", { name: "Sign in to Yello Sales" }).waitFor();
 
-    await page.getByLabel("Email").fill("expiry@example.invalid");
-    await page.getByLabel("Password").fill("mock password");
-    await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await page.getByRole("heading", { name: "My Lead Management" }).waitFor();
+    await signIn("a@example.invalid");
+    await page.getByRole("link", { name: "View lead for Test Client A" }).click();
+    await checkBackAfterRetirement(page, origin, request);
+
+    await signIn("expiry@example.invalid");
     const deadline = Date.now() + 8_000;
     while ((await context.cookies()).some((cookie) => cookie.name === accessCookieName)) {
       assert.ok(Date.now() < deadline, "The browser did not expire the access cookie");
@@ -510,19 +613,22 @@ async function checkBrowser(origin, allocationOrigin, nativeOrigin) {
     }
     assert.ok((await context.cookies()).some((cookie) => cookie.name === markerCookieName));
     await page.goto(`${origin}/rep-leads`);
-    assert.equal(await page.getByRole("alert").textContent(), "Session expired. Sign in again.");
-    await checkAllocationBrowser(page, allocationOrigin);
+    assert.equal(await page.getByRole("alert").filter({ hasText: "Session expired. Sign in again." }).textContent(), "Session expired. Sign in again.");
+    await checkAllocationBrowser(page, allocationOrigin, true);
     await context.clearCookies();
     await context.close();
     context = await open(false);
     await checkAllocationBrowser(context.pages()[0], nativeOrigin);
+  } catch (error) {
+    failure = error;
   } finally {
-    await context?.close();
-    await rm(profile, { recursive: true, force: true });
+    await context?.close().catch((error) => { failure ??= error; });
+    await rm(profile, { recursive: true, force: true, maxRetries: 6, retryDelay: 250 }).catch((error) => { failure ??= error; });
   }
+  if (failure) throw failure;
 }
 
-async function checkAllocationBrowser(page, origin) {
+async function checkAllocationBrowser(page, origin, checkRestoration = false) {
   const signIn = async (email, heading) => {
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill("mock password");
@@ -535,9 +641,13 @@ async function checkAllocationBrowser(page, origin) {
   };
   await page.goto(origin);
   await signIn(managerEmail, "Lead Management");
+  if (checkRestoration) {
+    const allocatorHeading = page.getByRole("heading", { name: "Lead Management", exact: true });
+    await checkRestoredSalesPage(page, allocatorHeading, allocatorHeading);
+  }
   await page.getByRole("link", { name: `Allocate lead for ${allocationClient}` }).click();
   await page.getByRole("heading", { name: "Assign to a rep" }).waitFor();
-  const rep = page.getByLabel("Assign to", { exact: true });
+  const rep = page.locator('select[name="rep_id"]');
   const note = page.getByLabel("Handover note");
   const date = page.getByLabel("Sydney date and time");
   const offset = page.getByLabel("Sydney time zone");
@@ -572,9 +682,9 @@ async function checkAllocationBrowser(page, origin) {
 }
 
 if (runBrowser) {
-  await withNext("sb_publishable_http_test", ({ origin }) =>
+  await withNext("sb_publishable_http_test", ({ origin, request }) =>
     withNext("sb_publishable_http_test", ({ origin: allocationOrigin }) =>
-      withNext("sb_publishable_http_test", ({ origin: nativeOrigin }) => checkBrowser(origin, allocationOrigin, nativeOrigin))));
+      withNext("sb_publishable_http_test", ({ origin: nativeOrigin }) => checkBrowser(origin, allocationOrigin, nativeOrigin, request))));
 }
 
 console.log("Restricted production routes, assets and mock sessions passed.");

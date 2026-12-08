@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
+import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import { useEffect, useMemo, useState } from "react";
 import "./approvals.css";
 
@@ -45,7 +46,14 @@ function getProductChangeTemplate(status: ProductChangeApprovalStatus, channel: 
 }
 
 export default function ApprovalsPage() {
+  const { open: admitRequest, cancel: cancelRequest } = useReviewAdmission();
   const [activeTab, setActiveTab] = useState<ApprovalTab>("Approval Overview");
+  function openApproval(tab: ApprovalTab) {
+    if (tab === "Approval Overview") {
+      cancelRequest();
+      setActiveTab(tab);
+    } else void admitRequest(() => setActiveTab(tab));
+  }
   const [priceApprovalStatus, setPriceApprovalStatus] = useState<PriceApprovalStatus>("Pending Management Review");
   const [priceDecisionNote, setPriceDecisionNote] = useState("");
   const [productChangeStatus, setProductChangeStatus] = useState<ProductChangeApprovalStatus>("Pending Management Review");
@@ -137,11 +145,14 @@ export default function ApprovalsPage() {
         <header><div><span>MANAGEMENT APPROVALS</span><strong>Keep Every Client Decision Moving.</strong></div><b>VK</b></header>
         <div className="ap-content">
           <section className="ap-hero"><div><span>APPROVAL CONTROL</span><h1>Know What Needs Your Attention.</h1><p>Review the evidence, record the decision and keep the original request unchanged.</p></div><strong>{openCount} OPEN</strong></section>
-          <nav className="ap-tabs" aria-label="Approval types">{(["Approval Overview", "Price Approvals", "Product Changes", "Finance Applications", "Submission Approvals"] as ApprovalTab[]).map((tab) => <button key={tab} className={activeTab === tab ? "active" : ""} onClick={() => setActiveTab(tab)}>{tab}{tabCounts[tab] > 0 && <b>{tabCounts[tab]}</b>}</button>)}</nav>
+          <nav className="ap-tabs" aria-label="Approval types">{(["Approval Overview", "Price Approvals", "Product Changes", "Finance Applications", "Submission Approvals"] as ApprovalTab[]).map((tab) => <button key={tab} className={activeTab === tab ? "active" : ""} onClick={() => openApproval(tab)}>{tab}{tabCounts[tab] > 0 && <b>{tabCounts[tab]}</b>}</button>)}</nav>
           {activeTab === "Approval Overview" ? <section className="ap-overview">
             <header><div><span>ALL APPROVAL REQUESTS</span><h2>Approval Overview</h2><p>See the complete queue first, then open the working record that needs attention.</p></div><b>{openCount} Open Requests</b></header>
             <div className="ap-overview-totals"><article><span>Total Requests</span><strong>{approvalQueue.length}</strong><small>All approval types</small></article><article className="pending"><span>Open</span><strong>{openCount}</strong><small>Action still required</small></article><article className="approved"><span>Approved</span><strong>{completedApprovalCount}</strong><small>Decision completed</small></article><article className="returned"><span>Returned / Declined</span><strong>{returnedApprovalCount}</strong><small>Rep action or closed</small></article></div>
-            <div className="ap-overview-table-wrap"><table className="ap-overview-table"><thead><tr><th>Status</th><th>Type of Task</th><th>Client</th><th>What Is Required</th><th>Raised By</th><th>Date Raised</th><th>Assigned To</th><th>Priority</th><th>Age</th><th>Last Update</th><th>Action</th></tr></thead><tbody>{approvalQueue.map((request) => <tr key={request.id} tabIndex={0} onClick={() => setActiveTab(request.tab)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setActiveTab(request.tab); }}><td><span className={`ap-status ${request.status.toLowerCase().replaceAll(" ", "-").replaceAll("·", "")}`}>{request.status}</span></td><td><strong>{request.type}</strong><small>{request.id}</small></td><td>{request.client}</td><td>{request.required}</td><td>{request.raisedBy}</td><td>{request.dateRaised}</td><td>{request.assignedTo}</td><td><em className={request.priority === "High" ? "high" : ""}>{request.priority}</em></td><td>{request.age}</td><td>{request.lastUpdate}</td><td><button type="button" onClick={(event) => { event.stopPropagation(); setActiveTab(request.tab); }}>Open Request →</button></td></tr>)}</tbody></table></div>
+            <div className="ap-overview-table-wrap"><table className="ap-overview-table"><thead><tr><th>Status</th><th>Type of Task</th><th>Client</th><th>What Is Required</th><th>Raised By</th><th>Date Raised</th><th>Assigned To</th><th>Priority</th><th>Age</th><th>Last Update</th><th>Action</th></tr></thead><tbody>{approvalQueue.map((request) => <tr key={request.id} tabIndex={0} onClick={() => openApproval(request.tab)} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+  event.preventDefault();
+  openApproval(request.tab);
+} }}><td><span className={`ap-status ${request.status.toLowerCase().replaceAll(" ", "-").replaceAll("·", "")}`}>{request.status}</span></td><td><strong>{request.type}</strong><small>{request.id}</small></td><td>{request.client}</td><td>{request.required}</td><td>{request.raisedBy}</td><td>{request.dateRaised}</td><td>{request.assignedTo}</td><td><em className={request.priority === "High" ? "high" : ""}>{request.priority}</em></td><td>{request.age}</td><td>{request.lastUpdate}</td><td><button type="button" onClick={(event) => { event.stopPropagation(); openApproval(request.tab); }}>Open Request →</button></td></tr>)}</tbody></table></div>
             <footer><b>HOW THIS PAGE WORKS</b><span>This is the management tally. Product Change, Finance Application, Submission and Price Approval remain the working areas where pending tasks are reviewed and completed.</span></footer>
           </section> : activeTab === "Price Approvals" ? <section className="ap-price-approval">
             <header><div><span>LOWER PRICE REQUEST</span><h2>Aarav Sharma</h2><p>The rep cannot promise the requested price until management records a decision.</p></div><em className={priceApprovalStatus === "Approved" ? "approved" : priceApprovalStatus === "Returned to Rep" ? "returned" : ""}>{priceApprovalStatus}</em></header>

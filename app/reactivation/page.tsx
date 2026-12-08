@@ -1,10 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import Link from "@/components/review-link";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { previewLeads } from "@/app/lead-management/page";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
+import { useReviewAdmission } from "@/lib/hosting/browser-admission";
+import { hostedReview } from "@/lib/hosting/profile";
 import { loadCreatedRepLeads, loadQualifiedLeads, loadRepWorkspace } from "@/lib/leads/rep-workspace-storage";
 import {
   allocateForReactivation, applyLeadReactivation, loadPreviewDeals, loadReactivationEvents,
@@ -36,7 +38,31 @@ function repHref(event: ReactivationEvent) {
   return `/${event.record.kind === "Lead" ? "rep-leads" : "deals"}?${query}`;
 }
 
+type ReactivationFilters = { kind: string; status: string; owner: string; query: string };
+type AssignmentReview = { record: ReactivationRecord; filters: ReactivationFilters; followUpId?: string };
+
+function matchesFilters(record: ReactivationRecord, { kind, status, owner, query }: ReactivationFilters) {
+  return (kind === "All" || record.kind === kind) &&
+    (status === "All" || record.stage === status) &&
+    (owner === "All" || record.owner === owner) &&
+    (record.client + " " + record.id).toLowerCase().includes(query.trim().toLowerCase());
+}
+
+function linkedFollowUp(record: ReactivationRecord, events: ReactivationEvent[]) {
+  if (reactivationAction(record) !== "New Deal") return;
+  return events.find((event) => event.record.kind === "Deal" && event.record.id === record.id &&
+    event.action === "New Deal")?.resultId;
+}
+
+function assignmentStillCurrent(review: AssignmentReview, records: ReactivationRecord[], events: ReactivationEvent[]) {
+  const { record, filters, followUpId } = review;
+  const current = records.find((candidate) => recordKey(candidate) === recordKey(record));
+  return current && matchesFilters(current, filters) && current.client === record.client &&
+    current.owner === record.owner && current.stage === record.stage && linkedFollowUp(current, events) === followUpId;
+}
+
 export default function ReactivationPage() {
+  const { open: admitSelection, cancel: cancelSelection } = useReviewAdmission();
   const [records, setRecords] = useState<ReactivationRecord[]>([]);
   const [events, setEvents] = useState<ReactivationEvent[]>([]);
   const [kind, setKind] = useState("All");
@@ -44,6 +70,8 @@ export default function ReactivationPage() {
   const [owner, setOwner] = useState("All");
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState("");
+  const [detailAdmitted, setDetailAdmitted] = useState(true);
+  const pendingReview = useRef<AssignmentReview | undefined>(undefined);
   const [rep, setRep] = useState("");
   const [note, setNote] = useState("");
   const [contactDue, setContactDue] = useState("");
@@ -53,7 +81,13 @@ export default function ReactivationPage() {
   useEffect(() => {
     const refresh = () => {
       const current = loadReactivationEvents();
-      setRecords(readRecords(current));
+      const nextRecords = readRecords(current);
+      const pending = pendingReview.current;
+      if (hostedReview && pending && !assignmentStillCurrent(pending, nextRecords, current)) {
+        cancelSelection();
+        pendingReview.current = undefined;
+      }
+      setRecords(nextRecords);
       setEvents(current);
     };
     refresh();
@@ -66,23 +100,61 @@ export default function ReactivationPage() {
   const typeRecords = records.filter((record) => kind === "All" || record.kind === kind);
   const stages = [...new Set(typeRecords.map((record) => record.stage))].sort();
   const owners = [...new Set(records.map((record) => record.owner).filter(Boolean))].sort();
-  const visible = typeRecords.filter((record) =>
-    (status === "All" || record.stage === status) &&
-    (owner === "All" || record.owner === owner) &&
-    `${record.client} ${record.id}`.toLowerCase().includes(query.trim().toLowerCase()),
-  );
-  const selected = visible.find((record) => recordKey(record) === selection);
+  const filters = { kind, status, owner, query };
+  const visible = records.filter((record) => matchesFilters(record, filters));
+  const visibleSelection = visible.find((record) => recordKey(record) === selection);
+  const selected = hostedReview && !detailAdmitted ? undefined : visibleSelection;
+
+  // A browser storage refresh can hide an admitted assignment without a filter edit.
+  useLayoutEffect(() => {
+    if (hostedReview && selection && detailAdmitted && !visibleSelection) setDetailAdmitted(false);
+  }, [detailAdmitted, selection, visibleSelection]);
+
   const action = selected && reactivationAction(selected);
-  const followUps = useMemo(() => new Map(events.filter((event) => event.action === "New Deal").map((event) => [event.record.id, event.resultId])), [events]);
-  const existingFollowUp = selected && action === "New Deal" && followUps.get(selected.id);
+  const existingFollowUp = selected && linkedFollowUp(selected, events);
+
+  function openAssignment(record: ReactivationRecord, onAdmitted: () => void, requestedFilters = filters) {
+    const request = { record, filters: requestedFilters, followUpId: linkedFollowUp(record, events) };
+    pendingReview.current = request;
+    void admitSelection(() => {
+      if (hostedReview) {
+        // Storage can change before this tab receives or renders its refresh event.
+        const current = loadReactivationEvents();
+        if (!assignmentStillCurrent(request, readRecords(current), current)) return;
+      }
+      onAdmitted();
+    }).finally(() => {
+      if (pendingReview.current === request) pendingReview.current = undefined;
+    });
+  }
+
+  function updateFilters(changes: Partial<ReactivationFilters>) {
+    cancelSelection();
+    pendingReview.current = undefined;
+    const next = { ...filters, ...changes };
+    setKind(next.kind);
+    setStatus(next.status);
+    setOwner(next.owner);
+    setQuery(next.query);
+    if (!hostedReview) return;
+
+    const nextSelection = records.find(
+      (record) => recordKey(record) === selection && matchesFilters(record, next),
+    );
+    if (!nextSelection) setDetailAdmitted(false);
+    else if (!detailAdmitted) openAssignment(nextSelection, () => setDetailAdmitted(true), next);
+  }
 
   function selectRecord(record: ReactivationRecord) {
-    setSelection(recordKey(record));
-    setRep("");
-    setNote("");
-    setContactDue("");
-    setError("");
-    setLastSaved(undefined);
+    openAssignment(record, () => {
+      setSelection(recordKey(record));
+      setDetailAdmitted(true);
+      setRep("");
+      setNote("");
+      setContactDue("");
+      setError("");
+      setLastSaved(undefined);
+    });
   }
 
   function assign(event: FormEvent<HTMLFormElement>) {
@@ -127,10 +199,10 @@ export default function ReactivationPage() {
           <section className={styles.panel} aria-labelledby="records-heading">
             <h2 id="records-heading">Leads and deals</h2>
             <div className={styles.filters}>
-              <label>Search<input placeholder="Client name or reference" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-              <label>Type<select value={kind} onChange={(event) => { setKind(event.target.value); setStatus("All"); }}><option value="All">All records</option><option value="Lead">Leads</option><option value="Deal">Deals</option></select></label>
-              <label>Stage<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="All">All stages</option>{stages.map((stage) => <option key={stage}>{stage}</option>)}</select></label>
-              <label>Current rep<select value={owner} onChange={(event) => setOwner(event.target.value)}><option value="All">All reps</option>{owners.map((name) => <option key={name}>{name}</option>)}</select></label>
+              <label>Search<input placeholder="Client name or reference" value={query} onChange={(event) => updateFilters({ query: event.target.value })} /></label>
+              <label>Type<select value={kind} onChange={(event) => updateFilters({ kind: event.target.value, status: "All" })}><option value="All">All records</option><option value="Lead">Leads</option><option value="Deal">Deals</option></select></label>
+              <label>Stage<select value={status} onChange={(event) => updateFilters({ status: event.target.value })}><option value="All">All stages</option>{stages.map((stage) => <option key={stage}>{stage}</option>)}</select></label>
+              <label>Current rep<select aria-label="Current rep" value={owner} onChange={(event) => updateFilters({ owner: event.target.value })}><option value="All">All reps</option>{owners.map((name) => <option key={name}>{name}</option>)}</select></label>
             </div>
             <div className={styles.scroll}>
               <table>

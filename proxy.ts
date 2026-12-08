@@ -1,0 +1,187 @@
+import { NextRequest, NextResponse } from "next/server";
+import { hostedReview, sessionStatusPath, signInPath, signOutPath } from "@/lib/hosting/profile";
+import { privateHeaders, reviewError } from "@/lib/hosting/responses";
+import { plainReviewDocumentCsp, renderSignInDocument, reviewDocumentCsp } from "@/lib/hosting/review-document";
+import { currentAdmission, isReadMethod, passwordSignIn, requestToken, retireReview, reviewConfig, reviewOrigin, sameHost, sameOrigin, sessionCookie, verifyReview } from "@/lib/hosting/session";
+
+const formLimit = 8192;
+const signInNotices = {
+  malformed: "Check your email and password and submit the sign-in form again.",
+  rejected: "Sales CRM sign-in was rejected.",
+  excluded: "Sales CRM reviewer access denied.",
+  throttled: "Too many sign-in attempts. Try again shortly.",
+  unverified: "The Sales CRM session could not be verified. Try again.",
+  "review-unavailable": "Sales CRM review is temporarily unavailable. Retry before signing in.",
+  unavailable: "Sales CRM sign-in is temporarily unavailable.",
+} as const;
+const signOutRetryPath = `${signOutPath}?notice=unavailable`;
+
+function documentResponse(document: string, status: number, extra: Record<string, string> = {}) {
+  return new NextResponse(document, {
+    status,
+    headers: {
+      ...privateHeaders, "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": plainReviewDocumentCsp, ...extra,
+    },
+  });
+}
+
+function html(title: string, body: string, status: number) {
+  return documentResponse(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head><body><main><h1>${title}</h1>${body}</main></body></html>`, status);
+}
+
+function signInForm(status = 200, message = "", retryAfter: string | null = null) {
+  return documentResponse(renderSignInDocument(signInPath, message), status, {
+    "Content-Security-Policy": reviewDocumentCsp,
+    ...(retryAfter ? { "Retry-After": retryAfter } : {}),
+  });
+}
+
+function retrySignOut(status = 200) {
+  return html("Sales CRM sign-out", `${status === 503 ? '<p role="alert">The provider could not confirm sign-out. Retry to finish signing out.</p>' : ""}
+    <form method="post" action="${signOutPath}"><button type="submit">${status === 503 ? "Retry sign-out" : "Sign out"}</button></form>`, status);
+}
+
+function redirect(origin: string, path: string, token?: string) {
+  const result = NextResponse.redirect(new URL(path, origin), { status: 303, headers: privateHeaders });
+  if (token !== undefined) {
+    result.cookies.set(sessionCookie, token, {
+      httpOnly: true, secure: true, sameSite: "strict", path: "/", ...(token ? {} : { maxAge: 0 }),
+    });
+  }
+  return result;
+}
+
+async function readCredentials(request: NextRequest) {
+  const contentType = request.headers.get("content-type");
+  if (!/^application\/x-www-form-urlencoded(?:\s*;\s*charset=utf-8)?$/i.test(contentType ?? "")) {
+    return { status: 415, message: "Use the Sales CRM sign-in form." } as const;
+  }
+  const length = request.headers.get("content-length") ?? "";
+  if (!/^[1-9]\d*$/.test(length) || !request.body) return { status: 400, message: "Incomplete sign-in form." } as const;
+  const expected = Number(length);
+  if (expected > formLimit) return { status: 413, message: "The sign-in form is too large." } as const;
+  const reader = request.body.getReader();
+  const buffer = new Uint8Array(expected);
+  let total = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Sign-in form read deadline")), 2000);
+  });
+
+  try {
+    for (;;) {
+      const { value, done } = await Promise.race([reader.read(), deadline]);
+      if (done) break;
+      if (total + value.length > expected) return { status: 400, message: "Invalid sign-in form length." } as const;
+      buffer.set(value, total);
+      total += value.length;
+    }
+    if (total !== expected) return { status: 400, message: "Incomplete sign-in form." } as const;
+    const pairs = new TextDecoder("utf-8", { fatal: true }).decode(buffer).split("&");
+    if (pairs.length !== 2) return { status: 400, message: "Enter your email and password." } as const;
+    const decode = (part: string) => decodeURIComponent(part.replaceAll("+", " "));
+    const fields = new Map(pairs.map((pair) => {
+      const divider = pair.indexOf("=");
+      if (divider < 1) throw new Error("Malformed sign-in field");
+      return [decode(pair.slice(0, divider)), decode(pair.slice(divider + 1))] as const;
+    }));
+    const email = fields.get("email");
+    const password = fields.get("password");
+    if (fields.size !== 2 || !email || email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(email) ||
+      !password || password.length > 1024) {
+      return { status: 400, message: "Enter your email and password." } as const;
+    }
+    return { email, password };
+  } catch {
+    return { status: 400, message: "Incomplete sign-in form." } as const;
+  } finally {
+    clearTimeout(timer);
+    void reader.cancel().catch(() => {});
+  }
+}
+
+function isDocument(request: NextRequest) {
+  return request.method === "GET" && !request.headers.has("rsc") && !request.headers.has("next-router-prefetch") &&
+    request.headers.get("accept")?.includes("text/html") && !request.nextUrl.pathname.startsWith("/_next/") &&
+    !request.nextUrl.pathname.startsWith("/api/") && !/\.[a-z0-9]+$/i.test(request.nextUrl.pathname);
+}
+
+export async function proxy(request: NextRequest) {
+  if (!hostedReview) return NextResponse.next();
+
+  const origin = reviewOrigin();
+  const config = reviewConfig(origin);
+  const path = request.nextUrl.pathname;
+  const safe = isReadMethod(request.method);
+  const document = isDocument(request);
+  const formNavigation = request.method === "POST" && request.headers.get("sec-fetch-mode") === "navigate";
+  if (!config) {
+    if (formNavigation && origin && (path === signInPath || path === signOutPath) && sameOrigin(request.headers, origin)) {
+      const retryPath = path === signInPath ? `${signInPath}?notice=review-unavailable` : signOutRetryPath;
+      return redirect(origin.origin, retryPath);
+    }
+    return document ? html("Sales CRM review unavailable", "", 503) : reviewError("unavailable");
+  }
+  if (!sameHost(request.headers, config) || (!safe && !sameOrigin(request.headers, config))) return reviewError("origin");
+  if (path === "/_next/image") return new NextResponse(null, { status: 404, headers: privateHeaders });
+
+  const token = requestToken(request.headers);
+  if (path === signOutPath) {
+    if (request.method === "GET") return retrySignOut(request.nextUrl.searchParams.get("notice") === "unavailable" ? 503 : 200);
+    if (request.method !== "POST") return new NextResponse(null, { status: 405, headers: privateHeaders });
+    if (await retireReview(config, token)) return redirect(config.origin, signInPath, "");
+    return formNavigation ? redirect(config.origin, signOutRetryPath) : retrySignOut(503);
+  }
+
+  const signIn = path === signInPath;
+  if (signIn && !safe && request.method !== "POST") {
+    return new NextResponse(null, { status: 405, headers: privateHeaders });
+  }
+  const fields = signIn && request.method === "POST" ? await readCredentials(request) : null;
+  if (fields?.status !== undefined) return formNavigation
+    ? redirect(config.origin, `${signInPath}?notice=malformed`)
+    : signInForm(fields.status, fields.message);
+
+  const admission = await verifyReview(config, token);
+  const kind = currentAdmission(admission);
+  if (signIn) {
+    const failure = (name: keyof typeof signInNotices, status: number, retryAfter?: string | null) => formNavigation
+      ? redirect(config.origin, `${signInPath}?notice=${name}`)
+      : signInForm(status, signInNotices[name], retryAfter);
+    if (kind === "admitted") return redirect(config.origin, "/");
+    if (kind === "unavailable") return failure("review-unavailable", 503);
+    if (!fields) {
+      if (kind === "excluded") return failure("excluded", 403);
+      const notice = request.method === "GET" ? request.nextUrl.searchParams.get("notice") : null;
+      const message = notice && Object.hasOwn(signInNotices, notice) ? signInNotices[notice as keyof typeof signInNotices] : "";
+      return signInForm(200, message);
+    }
+    try {
+      const result = await passwordSignIn(config, fields.email, fields.password);
+      if (result.kind === "rejected") return failure("rejected", 401);
+      if (result.kind === "throttled") return failure("throttled", 429, result.retryAfter);
+      const nextAdmission = currentAdmission(await verifyReview(config, result.token));
+      if (nextAdmission === "admitted") return redirect(config.origin, "/", result.token);
+      await retireReview(config, result.token);
+      if (nextAdmission === "excluded") return failure("excluded", 403);
+      return failure("unverified", nextAdmission === "inactive" ? 401 : 503);
+    } catch {
+      return failure("unavailable", 503);
+    }
+  }
+
+  if (kind !== "admitted") {
+    if (!document) return reviewError(kind);
+    if (kind === "inactive") return redirect(config.origin, signInPath);
+    return kind === "excluded"
+      ? html("Sales CRM reviewer access denied", `<a href="${signOutPath}">Sign out</a>`, 403)
+      : html("Sales CRM review unavailable", `<a href="${signOutPath}">Sign out</a>`, 503);
+  }
+  if (path === sessionStatusPath) {
+    return new NextResponse(null, { status: safe ? 204 : 405, headers: privateHeaders });
+  }
+  const result = NextResponse.next();
+  for (const [name, value] of Object.entries(privateHeaders)) result.headers.set(name, value);
+  return result;
+}

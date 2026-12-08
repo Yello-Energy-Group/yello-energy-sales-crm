@@ -1,7 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { useReviewAdmission } from "@/lib/hosting/browser-admission";
+import Link from "@/components/review-link";
+import { hostedReview } from "@/lib/hosting/profile";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { applyLeadReactivation, loadReactivationEvents, previewRepName } from "@/lib/reactivation";
@@ -75,6 +77,7 @@ function contactHref(phone: string, channel: "sms" | "whatsapp") {
 const meetingTimes = ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00"];
 
 export default function RepLeadViewPage() {
+  const { open: admitSelection, cancel: cancelSelection } = useReviewAdmission();
   const [signedInRep, setSignedInRep] = useState(defaultPreviewRep);
   const [query, setQuery] = useState("");
   const [view, setView] = useState<RepView>("All My Leads");
@@ -106,8 +109,10 @@ export default function RepLeadViewPage() {
   const [leadRecords, setLeadRecords] = useState<LeadSummary[]>(repPreviewLeads);
   const [meetingRange, setMeetingRange] = useState<MeetingRange>("next-day");
   const [bookingLeadId, setBookingLeadId] = useState(repPreviewLeads[0]?.id ?? "");
+  const [bookingClientPending, setBookingClientPending] = useState(false);
   const [bookingDate, setBookingDate] = useState(() => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()));
   const [bookingTime, setBookingTime] = useState("");
+  const pendingBooking = useRef<{ leadId: string; date: string } | null>(null);
   const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
 
   useEffect(() => {
@@ -215,23 +220,38 @@ export default function RepLeadViewPage() {
     });
   }, [actionFlags, appliedDateFrom, appliedDateTo, appliedQuery, appliedStatus, month, year, myLeads, view]);
 
+  const applyLeadFilters = (change: () => void) => {
+    if (organizerView === "list") {
+      cancelSelection();
+      change();
+    } else if (organizerView === "book") {
+      change();
+    } else {
+      void admitSelection(change);
+    }
+  };
+
   const applySearch = () => {
-    setAppliedQuery(query);
-    setAppliedDateFrom(dateFrom);
-    setAppliedDateTo(dateTo);
+    applyLeadFilters(() => {
+      setAppliedQuery(query);
+      setAppliedDateFrom(dateFrom);
+      setAppliedDateTo(dateTo);
+    });
   };
 
   const clearFilters = () => {
     setQuery("");
-    setView("All My Leads");
     setDateFrom("");
     setDateTo("");
-    setAppliedQuery("");
-    setAppliedStatus("All");
-    setMonth("All");
-    setYear("All");
-    setAppliedDateFrom("");
-    setAppliedDateTo("");
+    applyLeadFilters(() => {
+      setView("All My Leads");
+      setAppliedQuery("");
+      setAppliedStatus("All");
+      setMonth("All");
+      setYear("All");
+      setAppliedDateFrom("");
+      setAppliedDateTo("");
+    });
   };
 
   const moveLead = (leadId: string, nextStatus: LeadStatus) => {
@@ -246,7 +266,14 @@ export default function RepLeadViewPage() {
     saveQualifiedLead(updated);
   };
 
+  const navigateHosted = (search = "") => {
+    const params = new URLSearchParams(search);
+    const rep = new URLSearchParams(window.location.search).get("rep");
+    if (rep) params.set("rep", rep);
+    window.location.assign(params.size ? `/rep-leads?${params}` : "/rep-leads");
+  };
   const openLead = (lead: LeadSummary) => {
+    if (hostedReview) return navigateHosted(`leadId=${encodeURIComponent(lead.id)}`);
     setSelectedLeadId(lead.id);
     setNoteDraft("");
     setNextActionDraft(lead.nextAction || "");
@@ -258,10 +285,47 @@ export default function RepLeadViewPage() {
     window.history.replaceState(null, "", `/rep-leads?leadId=${encodeURIComponent(lead.id)}`);
   };
   const closeLead = () => {
+    if (hostedReview) return navigateHosted();
     setSelectedLeadId(null);
     setWorkMessage("");
     window.history.replaceState(null, "", "/rep-leads");
   };
+  const openBooking = (lead: LeadSummary) => {
+    const search = `view=book&leadId=${encodeURIComponent(lead.id)}`;
+    if (hostedReview) return navigateHosted(search);
+    setBookingLeadId(lead.id);
+    setOrganizerView("book");
+    setSelectedLeadId(null);
+    window.history.replaceState(null, "", `/rep-leads?${search}`);
+  };
+  const changeOrganizerView = (next: OrganizerView) => {
+    if (next === "list" || next === organizerView) {
+      cancelSelection();
+      pendingBooking.current = null;
+      setBookingClientPending(false);
+      setOrganizerView(next);
+      return;
+    }
+    void admitSelection(() => {
+      pendingBooking.current = null;
+      setBookingClientPending(false);
+      setOrganizerView(next);
+    });
+  };
+
+  const changeBooking = (changes: Partial<{ leadId: string; date: string }>) => {
+    const next = { leadId: bookingLeadId, date: bookingDate, ...pendingBooking.current, ...changes };
+    pendingBooking.current = next;
+    if (changes.date !== undefined && changes.date !== bookingDate) setBookingTime("");
+    setBookingClientPending(hostedReview);
+    void admitSelection(() => {
+      setBookingLeadId(next.leadId);
+      setBookingDate(next.date);
+      pendingBooking.current = null;
+      setBookingClientPending(false);
+    });
+  };
+
   const saveLeadWork = () => {
     if (!selectedLead || !noteDraft.trim()) { setWorkMessage("Write a note before saving this update."); return; }
     const now = new Date().toISOString();
@@ -310,7 +374,7 @@ export default function RepLeadViewPage() {
   })), [bookingDate, leadRecords]);
 
   const bookMeeting = () => {
-    if (!bookingLeadId || !bookingDate || !bookingTime || blockedMeetingSlots.has(bookingTime)) return;
+    if (bookingClientPending || !bookingLeadId || !bookingDate || !bookingTime || blockedMeetingSlots.has(bookingTime)) return;
     const bookedAt = new Date(`${bookingDate}T${bookingTime}:00`).toISOString();
     const bookedLead = leadRecords.find((lead) => lead.id === bookingLeadId);
     if (bookedLead?.leadStatus === "Qualified") saveQualifiedLead({ ...bookedLead, bookDateTime: bookedAt });
@@ -389,16 +453,16 @@ export default function RepLeadViewPage() {
           </section>
 
           <section className={`${base.registerCard} ${styles.workCard}`}>
-            {selectedLead ? <LeadWorkView lead={selectedLead} entries={selectedEntries} missedReview={selectedMissedReview} missReasonDraft={missReasonDraft} callDraft={callDraft} callOutcome={callOutcome} noteDraft={noteDraft} nextActionDraft={nextActionDraft} followUpDraft={followUpDraft} message={workMessage} onMissReasonChange={setMissReasonDraft} onSaveMissReason={saveMissedReason} onCallChange={setCallDraft} onCallOutcomeChange={setCallOutcome} onSaveCall={saveCall} onNoteChange={setNoteDraft} onNextActionChange={setNextActionDraft} onFollowUpChange={setFollowUpDraft} onSave={saveLeadWork} onStatusChange={(next) => moveLead(selectedLead.id, next)} onBack={closeLead} onBook={() => { setBookingLeadId(selectedLead.id); setOrganizerView("book"); setSelectedLeadId(null); window.history.replaceState(null, "", `/rep-leads?view=book&leadId=${encodeURIComponent(selectedLead.id)}`); }} /> : <>
+            {selectedLead ? <LeadWorkView lead={selectedLead} entries={selectedEntries} missedReview={selectedMissedReview} missReasonDraft={missReasonDraft} callDraft={callDraft} callOutcome={callOutcome} noteDraft={noteDraft} nextActionDraft={nextActionDraft} followUpDraft={followUpDraft} message={workMessage} onMissReasonChange={setMissReasonDraft} onSaveMissReason={saveMissedReason} onCallChange={setCallDraft} onCallOutcomeChange={setCallOutcome} onSaveCall={saveCall} onNoteChange={setNoteDraft} onNextActionChange={setNextActionDraft} onFollowUpChange={setFollowUpDraft} onSave={saveLeadWork} onStatusChange={(next) => moveLead(selectedLead.id, next)} onBack={closeLead} onBook={() => openBooking(selectedLead)} /> : <>
             <div className={base.registerHeading}>
               <div><span>My Lead View</span><h2>Clients Ready for Your Attention</h2></div>
               <div className={styles.headingActions}>
                 <div className={styles.organizerTabs} role="tablist" aria-label="Lead organizer view">
-                  <button type="button" role="tab" aria-selected={organizerView === "list"} className={organizerView === "list" ? styles.activeOrganizerTab : ""} onClick={() => setOrganizerView("list")}>List View</button>
-                  <button type="button" role="tab" aria-selected={organizerView === "kanban"} className={organizerView === "kanban" ? styles.activeOrganizerTab : ""} onClick={() => setOrganizerView("kanban")}>Kanban View</button>
-                  <button type="button" role="tab" aria-selected={organizerView === "calendar"} className={organizerView === "calendar" ? styles.activeOrganizerTab : ""} onClick={() => setOrganizerView("calendar")}>▦ Calendar</button>
-                  <button type="button" role="tab" aria-selected={organizerView === "meetings"} className={organizerView === "meetings" ? styles.activeOrganizerTab : ""} onClick={() => setOrganizerView("meetings")}>Upcoming Meetings</button>
-                  <button type="button" role="tab" aria-selected={organizerView === "book"} className={organizerView === "book" ? styles.activeOrganizerTab : ""} onClick={() => setOrganizerView("book")}>Book a Meeting</button>
+                  <button type="button" role="tab" aria-selected={organizerView === "list"} className={organizerView === "list" ? styles.activeOrganizerTab : ""} onClick={() => changeOrganizerView("list")}>List View</button>
+                  <button type="button" role="tab" aria-selected={organizerView === "kanban"} className={organizerView === "kanban" ? styles.activeOrganizerTab : ""} onClick={() => changeOrganizerView("kanban")}>Kanban View</button>
+                  <button type="button" role="tab" aria-selected={organizerView === "calendar"} className={organizerView === "calendar" ? styles.activeOrganizerTab : ""} onClick={() => changeOrganizerView("calendar")}>▦ Calendar</button>
+                  <button type="button" role="tab" aria-selected={organizerView === "meetings"} className={organizerView === "meetings" ? styles.activeOrganizerTab : ""} onClick={() => changeOrganizerView("meetings")}>Upcoming Meetings</button>
+                  <button type="button" role="tab" aria-selected={organizerView === "book"} className={organizerView === "book" ? styles.activeOrganizerTab : ""} onClick={() => changeOrganizerView("book")}>Book a Meeting</button>
                 </div>
                 <Link href="/lead-creation?mode=rep" className={`${base.createButton} ${styles.createOwnLead}`}><span>＋</span>Create Own Lead</Link>
               </div>
@@ -406,10 +470,10 @@ export default function RepLeadViewPage() {
 
             {missedNotifications.length > 0 && <div className={styles.missedNotifications} role="status"><strong>{missedNotifications.length} missed contact {missedNotifications.length === 1 ? "notification" : "notifications"}</strong><span>A contact time passed. Open the lead to record the reason for review.</span><button type="button" onClick={() => { const lead = myLeads.find((item) => item.id === missedNotifications[0].leadId); if (lead) openLead(lead); }}>Open latest →</button></div>}
 
-            <div className={styles.statusOverview} aria-label="Lead status totals">{kanbanStages.map((stage) => <button key={stage} type="button" aria-pressed={appliedStatus === stage} className={appliedStatus === stage ? styles.activeStatusCard : ""} onClick={() => setAppliedStatus((current) => current === stage ? "All" : stage as LeadFilterStatus)}><span>{stage}</span><strong>{statusCounts[stage]}</strong></button>)}</div>
+            <div className={styles.statusOverview} aria-label="Lead status totals">{kanbanStages.map((stage) => <button key={stage} type="button" aria-pressed={appliedStatus === stage} className={appliedStatus === stage ? styles.activeStatusCard : ""} onClick={() => applyLeadFilters(() => setAppliedStatus((current) => current === stage ? "All" : stage as LeadFilterStatus))}><span>{stage}</span><strong>{statusCounts[stage]}</strong></button>)}</div>
             <div className={base.viewTabs} role="tablist" aria-label="My lead view">
               {(["All My Leads", "Residential", "Commercial", "Need Attention"] as const).map((option) => (
-                <button key={option} type="button" role="tab" aria-selected={view === option} className={view === option ? base.activeTab : ""} onClick={() => setView(option)}>
+                <button key={option} type="button" role="tab" aria-selected={view === option} className={view === option ? base.activeTab : ""} onClick={() => applyLeadFilters(() => setView(option))}>
                   {option}
                 </button>
               ))}
@@ -420,8 +484,8 @@ export default function RepLeadViewPage() {
                 <span>Search My Leads</span>
                 <div><b>⌕</b><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, date, phone or location" /></div>
               </label>
-              <label className={styles.dateField}><span>Month</span><select value={month} onChange={(event) => setMonth(event.target.value)}><option value="All">All Months</option>{Array.from({ length: 12 }, (_, index) => <option key={index} value={String(index + 1)}>{new Intl.DateTimeFormat("en-AU", { month: "long" }).format(new Date(2026, index, 1))}</option>)}</select></label>
-              <label className={styles.dateField}><span>Year</span><select value={year} onChange={(event) => setYear(event.target.value)}><option value="All">All Years</option>{availableYears.map((option) => <option key={option}>{option}</option>)}</select></label>
+              <label className={styles.dateField}><span>Month</span><select value={month} onChange={(event) => { const next = event.target.value; applyLeadFilters(() => setMonth(next)); }}><option value="All">All Months</option>{Array.from({ length: 12 }, (_, index) => <option key={index} value={String(index + 1)}>{new Intl.DateTimeFormat("en-AU", { month: "long" }).format(new Date(2026, index, 1))}</option>)}</select></label>
+              <label className={styles.dateField}><span>Year</span><select value={year} onChange={(event) => { const next = event.target.value; applyLeadFilters(() => setYear(next)); }}><option value="All">All Years</option>{availableYears.map((option) => <option key={option}>{option}</option>)}</select></label>
               <label className={styles.dateField}><span>Created From</span><input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} /></label>
               <label className={styles.dateField}><span>Created To</span><input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} /></label>
               <button type="button" className={styles.searchButton} onClick={applySearch}>⌕ Search Leads</button>
@@ -433,19 +497,19 @@ export default function RepLeadViewPage() {
             </div>
 
             {organizerView === "book" ? <div className={styles.bookingView}>
-              <header><div><span>BOOK A MEETING</span><h3>Choose an Available Time.</h3><p>Booked times are blocked immediately so you can confirm a genuine opening while speaking with the client.</p></div><button type="button" onClick={() => { const lead = myLeads.find((item) => item.id === bookingLeadId); if (lead) openLead(lead); }}>← Back to Lead</button></header>
+              <header><div><span>BOOK A MEETING</span><h3>Choose an Available Time.</h3><p>Booked times are blocked immediately so you can confirm a genuine opening while speaking with the client.</p></div><button type="button" disabled={bookingClientPending} onClick={() => { if (bookingClientPending) return; const lead = myLeads.find((item) => item.id === bookingLeadId); if (lead) openLead(lead); }}>← Back to Lead</button></header>
               <div className={styles.bookingControls}>
-                <label><span>Client</span><select value={bookingLeadId} onChange={(event) => setBookingLeadId(event.target.value)}>{myLeads.map((lead) => <option key={lead.id} value={lead.id}>{lead.clientName} · {lead.id}</option>)}</select></label>
-                <label><span>Meeting Date</span><input type="date" value={bookingDate} min={new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())} onChange={(event) => { setBookingDate(event.target.value); setBookingTime(""); }} /></label>
+                <label><span>Client</span><select aria-label="Client" value={bookingLeadId} onChange={(event) => changeBooking({ leadId: event.target.value })}>{myLeads.map((lead) => <option key={lead.id} value={lead.id}>{lead.clientName} · {lead.id}</option>)}</select></label>
+                <label><span>Meeting Date</span><input type="date" aria-label="Meeting Date" value={bookingDate} min={new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())} onChange={(event) => changeBooking({ date: event.target.value })} /></label>
               </div>
               <section className={styles.timeSlots} aria-label="Available meeting times">
-                {meetingTimes.map((time) => { const bookedBy = blockedMeetingSlots.get(time); return <button key={time} type="button" disabled={Boolean(bookedBy)} className={bookingTime === time ? styles.selectedTime : ""} onClick={() => setBookingTime(time)}><strong>{new Intl.DateTimeFormat("en-AU", { hour: "numeric", minute: "2-digit" }).format(new Date(`${bookingDate}T${time}:00`))}</strong><span>{bookedBy ? `Booked · ${bookedBy}` : "Available"}</span></button>; })}
+                {meetingTimes.map((time) => { const bookedBy = blockedMeetingSlots.get(time); return <button key={time} type="button" disabled={bookingClientPending || Boolean(bookedBy)} className={bookingTime === time ? styles.selectedTime : ""} onClick={() => setBookingTime(time)}><strong>{new Intl.DateTimeFormat("en-AU", { hour: "numeric", minute: "2-digit" }).format(new Date(`${bookingDate}T${time}:00`))}</strong><span>{bookedBy ? `Booked · ${bookedBy}` : "Available"}</span></button>; })}
               </section>
-              <footer><span>{bookingTime ? `${myLeads.find((lead) => lead.id === bookingLeadId)?.clientName} · ${dateFormatter.format(new Date(`${bookingDate}T00:00:00`))} at ${bookingTime}` : "Select an available time to continue."}</span><button type="button" disabled={!bookingTime} onClick={bookMeeting}>Confirm Meeting</button></footer>
+              <footer><span>{bookingTime ? `${myLeads.find((lead) => lead.id === bookingLeadId)?.clientName} · ${dateFormatter.format(new Date(`${bookingDate}T00:00:00`))} at ${bookingTime}` : "Select an available time to continue."}</span><button type="button" disabled={bookingClientPending || !bookingTime} onClick={bookMeeting}>Confirm Meeting</button></footer>
             </div> : organizerView === "meetings" ? <div className={styles.meetingsView}>
               <div className={styles.meetingsHeading}><div><span>Upcoming Meetings</span><h3>Know Who You Are Speaking With Next.</h3></div></div>
               <div className={styles.meetingTabs} role="tablist" aria-label="Meeting timeframe">
-                {([ ["next-day", "Next Day"], ["next-7", "Next 7 Days"], ["next-14", "Next 14 Days"], ["end-month", "End of Month"] ] as [MeetingRange, string][]).map(([range, label]) => <button key={range} type="button" role="tab" aria-selected={meetingRange === range} className={meetingRange === range ? styles.activeMeetingTab : ""} onClick={() => setMeetingRange(range)}>{label}</button>)}
+                {([ ["next-day", "Next Day"], ["next-7", "Next 7 Days"], ["next-14", "Next 14 Days"], ["end-month", "End of Month"] ] as [MeetingRange, string][]).map(([range, label]) => <button key={range} type="button" role="tab" aria-selected={meetingRange === range} className={meetingRange === range ? styles.activeMeetingTab : ""} onClick={() => applyLeadFilters(() => setMeetingRange(range))}>{label}</button>)}
               </div>
               <div className={styles.meetingList}>
                 {upcomingMeetings.map((lead) => <article key={lead.id}>
@@ -458,7 +522,7 @@ export default function RepLeadViewPage() {
                 {!upcomingMeetings.length && <div className={base.emptyState}><strong>No meetings in this period.</strong><span>Choose a wider meeting timeframe or check the Calendar.</span></div>}
               </div>
             </div> : organizerView === "calendar" ? <div className={styles.calendarView}>
-              <div className={styles.calendarReturnRow}><button type="button" className={styles.returnToClient} onClick={() => { setOrganizerView("list"); window.history.replaceState(null, "", "/rep-leads"); }}>← Back to Lead Management</button><span>Return to the lead register.</span></div>
+              <div className={styles.calendarReturnRow}><button type="button" className={styles.returnToClient} onClick={() => { if (hostedReview) return navigateHosted(); setOrganizerView("list"); window.history.replaceState(null, "", "/rep-leads"); }}>← Back to Lead Management</button><span>Return to the lead register.</span></div>
               <div className={styles.calendarHeading}><div><span>Grid Calendar</span><h3>{new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric" }).format(new Date(`${bookingDate.slice(0, 7)}-01T00:00:00`))}</h3></div><p><b>Google Calendar sync point</b> · Booked leads appear here and will sync when the approved connection is enabled.</p></div>
               <div className={styles.calendarWeekdays}>{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => <span key={day}>{day}</span>)}</div>
               <div className={styles.calendarGrid}>
@@ -479,7 +543,10 @@ export default function RepLeadViewPage() {
                 })}
               </div>
             </div> : organizerView === "kanban" ? <>
-              <div className={styles.kanbanArchiveControl}><span>Earlier completed leads stay saved.</span><label>Bring back stage <select value={kanbanClosedView} onChange={(event) => { setKanbanClosedView(event.target.value as KanbanClosedView); setAppliedStatus("All"); }}><option value="current">Current month only</option><option value="Qualified">Qualified history</option><option value="Nurture">Nurture history</option><option value="Rejected">Rejected history</option><option value="all">All history</option></select></label></div>
+              <div className={styles.kanbanArchiveControl}><span>Earlier completed leads stay saved.</span><label>Bring back stage <select aria-label="Bring back stage" value={kanbanClosedView} onChange={(event) => {
+                const next = event.target.value as KanbanClosedView;
+                applyLeadFilters(() => { setKanbanClosedView(next); setAppliedStatus("All"); });
+              }}><option value="current">Current month only</option><option value="Qualified">Qualified history</option><option value="Nurture">Nurture history</option><option value="Rejected">Rejected history</option><option value="all">All history</option></select></label></div>
               <div ref={kanbanTopScroll} className={styles.topHorizontalScroll} aria-label="Scroll Kanban horizontally" onScroll={(event) => { if (kanbanBodyScroll.current) kanbanBodyScroll.current.scrollLeft = event.currentTarget.scrollLeft; }}><div style={{ width: 1340 }} /></div>
               <div ref={kanbanBodyScroll} className={styles.kanbanWrap} aria-label="Lead approval Kanban" onScroll={(event) => { if (kanbanTopScroll.current) kanbanTopScroll.current.scrollLeft = event.currentTarget.scrollLeft; }}>
               {kanbanStages.map((stage) => {

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/review-link";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import type { LeadSummary } from "@/lib/leads/lead-management";

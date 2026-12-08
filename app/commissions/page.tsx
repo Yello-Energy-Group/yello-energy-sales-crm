@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import { useReviewAdmission } from "@/lib/hosting/browser-admission";
+import { hostedReview } from "@/lib/hosting/profile";
 import { FormEvent, useMemo, useState } from "react";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { calculateCommission, calculateCommissionSalePrice, calculateSubmittedCommissionEstimate, commissionPlans, CommissionPlanId, evaluateCommsMonthClose, formatCommissionRate } from "@/lib/commissions.mjs";
@@ -74,7 +76,22 @@ const initialAssignments: Assignment[] = [
   { repName: "Vick", plan: "unassigned", effectiveFrom: "—", status: "Needs setup" },
 ];
 
+function matchesRawFilters(sale: RawCommission, filters: {
+  rawSearch: string;
+  statusFilter: RawStatus | "All";
+  fromDate: string;
+  toDate: string;
+}) {
+  const { rawSearch, statusFilter, fromDate, toDate } = filters;
+  const term = rawSearch.trim().toLowerCase();
+  const matchesTerm = !term || [sale.saleId, sale.dealId, sale.clientName, sale.repName, sale.systemType, sale.status]
+    .some((value) => value.toLowerCase().includes(term));
+  return matchesTerm && (statusFilter === "All" || sale.status === statusFilter) &&
+    (!fromDate || sale.submittedDate >= fromDate) && (!toDate || sale.submittedDate <= toDate);
+}
+
 export default function CompanyCommissionsPage() {
+  const { open: admitSelection, cancel: cancelSelection } = useReviewAdmission();
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("raw");
   const [rawCommissions, setRawCommissions] = useState(rawCommissionSeed);
   const [rawSearch, setRawSearch] = useState("");
@@ -89,24 +106,55 @@ export default function CompanyCommissionsPage() {
   const [selectedPlan, setSelectedPlan] = useState<CommissionPlanId>("australian");
   const [effectiveFrom, setEffectiveFrom] = useState("2026-11");
   const [confirmation, setConfirmation] = useState("");
-  const [approvedSearch, setApprovedSearch] = useState("");
-  const [approvedFromDate, setApprovedFromDate] = useState(currentSydneyCycle.start);
-  const [approvedToDate, setApprovedToDate] = useState(currentSydneyCycle.end);
-  const [approvedPayMonth, setApprovedPayMonth] = useState(addCalendarMonths(currentSydneyCycle.month, 2));
-  const [approvedRep, setApprovedRep] = useState("All");
-  const [approvedStatusFilter, setApprovedStatusFilter] = useState<ApprovedCommsStatus | "All">("All");
+  const [approvedDraft, setApprovedDraft] = useState({
+    search: "", from: currentSydneyCycle.start, to: currentSydneyCycle.end,
+    payMonth: addCalendarMonths(currentSydneyCycle.month, 2), rep: "All", status: "All" as ApprovedCommsStatus | "All",
+  });
+  const [appliedApprovedFilters, setAppliedApprovedFilters] = useState(approvedDraft);
+  const { search: approvedSearch, from: approvedFromDate, to: approvedToDate, payMonth: approvedPayMonth,
+    rep: approvedRep, status: approvedStatusFilter } = appliedApprovedFilters;
   const [balancedMonths, setBalancedMonths] = useState<Record<string, boolean>>({});
   const [approvedStatusOverrides, setApprovedStatusOverrides] = useState<Partial<Record<string, "Non-Payable" | "Ready for Payment" | "Paid">>>({});
 
   const pricingFor = (sale: RawCommission) => calculateCommissionSalePrice({ signedSaleTotal: sale.totalOfp, approvedSalePrice: sale.totalOfp, repGpPrice: sale.repGpPrice, chargedAddOns: 0, freeAddOns: sale.eaValue, evValue: 0 });
   const originalEstimateFor = (sale: RawCommission) => calculateSubmittedCommissionEstimate({ plan: sale.plan, submittedCommissionBase: Math.max(sale.totalOfp - sale.eaValue, 0), targetMet: false }).originalEstimatedCommission;
-  const visibleRawCommissions = useMemo(() => {
-    const term = rawSearch.trim().toLowerCase();
-    return rawCommissions.filter((sale) => {
-      const matchesTerm = !term || [sale.saleId, sale.dealId, sale.clientName, sale.repName, sale.systemType, sale.status].some((value) => value.toLowerCase().includes(term));
-      return matchesTerm && (statusFilter === "All" || sale.status === statusFilter) && (!fromDate || sale.submittedDate >= fromDate) && (!toDate || sale.submittedDate <= toDate);
+  const rawFilters = { rawSearch, statusFilter, fromDate, toDate };
+  const visibleRawCommissions = useMemo(() => rawCommissions.filter((sale) => matchesRawFilters(sale, { rawSearch, statusFilter, fromDate, toDate })),
+    [rawCommissions, rawSearch, statusFilter, fromDate, toDate]);
+
+  function updateFilters(changes: Partial<typeof rawFilters>) {
+    cancelSelection();
+    const next = { ...rawFilters, ...changes };
+    if (hostedReview && activeSaleId && !visibleRawCommissions.some((sale) => sale.saleId === activeSaleId && matchesRawFilters(sale, next))) {
+      setActiveSaleId("");
+    }
+    setRawSearch(next.rawSearch);
+    setStatusFilter(next.statusFilter);
+    setFromDate(next.fromDate);
+    setToDate(next.toDate);
+  }
+
+  function selectTab(tab: WorkspaceTab) {
+    if (tab === activeTab) {
+      cancelSelection();
+      if (tab === "approved") setApprovedDraft(appliedApprovedFilters);
+      return;
+    }
+    void admitSelection(() => {
+      if (activeTab === "approved") setApprovedDraft(appliedApprovedFilters);
+      setActiveTab(tab);
     });
-  }, [fromDate, rawCommissions, rawSearch, statusFilter, toDate]);
+  }
+
+  function toggleGroup(status: RawStatus, collapsed: boolean) {
+    const update = () => setCollapsedGroups((current) => ({ ...current, [status]: !collapsed }));
+    if (collapsed) {
+      void admitSelection(update);
+      return;
+    }
+    cancelSelection();
+    update();
+  }
 
   const rawSummary = useMemo(() => ({
     review: visibleRawCommissions.filter((sale) => sale.status === "Review").length,
@@ -121,7 +169,7 @@ export default function CompanyCommissionsPage() {
     setCollapsedGroups((current) => ({ ...current, [status]: status !== "Review" }));
   };
 
-  const clearFilters = () => { setRawSearch(""); setStatusFilter("All"); setFromDate(""); setToDate(""); };
+  const clearFilters = () => updateFilters({ rawSearch: "", statusFilter: "All", fromDate: "", toDate: "" });
   const payMonthFor = (submittedDate: string) => {
     const payDate = new Date(`${submittedDate}T12:00:00+11:00`);
     payDate.setMonth(payDate.getMonth() + 2);
@@ -186,7 +234,12 @@ export default function CompanyCommissionsPage() {
       setApprovedStatusOverrides((current) => ({ ...current, [saleId]: "Paid" }));
     }
   };
-  const clearApprovedFilters = () => { setApprovedSearch(""); setApprovedFromDate(""); setApprovedToDate(""); setApprovedPayMonth(""); setApprovedRep("All"); setApprovedStatusFilter("All"); };
+  const updateApprovedFilters = (changes: Partial<typeof approvedDraft>) => {
+    const next = { ...approvedDraft, ...changes };
+    setApprovedDraft(next);
+    void admitSelection(() => setAppliedApprovedFilters(next));
+  };
+  const clearApprovedFilters = () => updateApprovedFilters({ search: "", from: "", to: "", payMonth: "", rep: "All", status: "All" });
   const applyCriteria = (event: FormEvent) => {
     event.preventDefault();
     const repName = selectedRep === "new" ? newRepName.trim() : selectedRep;
@@ -201,16 +254,16 @@ export default function CompanyCommissionsPage() {
     <aside className={styles.sidebar}><div className={styles.logo}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div><CrmSidebarNav active="commissions" view="management" /></aside>
     <section className={styles.workspace}>
       <header className={styles.topbar}><div><span>COMPANY VIEW</span><strong>Comms Management</strong></div><div className={styles.period}><span>CONTROLLED WORKFLOW</span><strong>Approve · Apply Criteria · Confirm Comms</strong></div></header>
-      <nav className={styles.tabs} aria-label="Comms workspace">{tabs.map((tab) => <button key={tab.id} type="button" className={activeTab === tab.id ? styles.activeTab : ""} onClick={() => setActiveTab(tab.id)}>{tab.label}{!["raw", "criteria"].includes(tab.id) && <small>Next stage</small>}</button>)}</nav>
+      <nav className={styles.tabs} aria-label="Comms workspace">{tabs.map((tab) => <button key={tab.id} type="button" className={activeTab === tab.id ? styles.activeTab : ""} onClick={() => selectTab(tab.id)}>{tab.label}{!["raw", "criteria"].includes(tab.id) && <small>Next stage</small>}</button>)}</nav>
       <div className={styles.content}>
         {activeTab === "raw" && <>
           <section className={styles.rawToolbar}>
             <div><span>COMMS APPROVAL REGISTER</span><h1>Submitted Sales Awaiting Comms Approval</h1></div>
             <form className={styles.rawFilters} onSubmit={(event) => event.preventDefault()}>
-              <label className={styles.searchField}><span>Search</span><input value={rawSearch} onChange={(event) => setRawSearch(event.target.value)} placeholder="Sale ID, client, rep or system" /></label>
-              <label><span>From</span><input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} /></label>
-              <label><span>To</span><input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} /></label>
-              <label><span>Status</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as RawStatus | "All")}><option>All</option><option>Review</option><option>Approved</option><option>Held</option><option>Cancelled</option></select></label>
+              <label className={styles.searchField}><span>Search</span><input value={rawSearch} onChange={(event) => updateFilters({ rawSearch: event.target.value })} placeholder="Sale ID, client, rep or system" /></label>
+              <label><span>From</span><input type="date" value={fromDate} onChange={(event) => updateFilters({ fromDate: event.target.value })} /></label>
+              <label><span>To</span><input type="date" value={toDate} onChange={(event) => updateFilters({ toDate: event.target.value })} /></label>
+              <label><span>Status</span><select value={statusFilter} onChange={(event) => updateFilters({ statusFilter: event.target.value as RawStatus | "All" })}><option>All</option><option>Review</option><option>Approved</option><option>Held</option><option>Cancelled</option></select></label>
               <button type="submit" className={styles.submitFilters}>Submit</button>
               <button type="button" onClick={clearFilters}>Clear</button>
             </form>
@@ -223,12 +276,17 @@ export default function CompanyCommissionsPage() {
               const rows = visibleRawCommissions.filter((sale) => sale.status === group.status);
               const collapsed = collapsedGroups[group.status];
               return <section key={group.status} className={`${styles.statusGroup} ${styles[`group${group.status}`]}`}>
-                <button type="button" className={styles.groupHeading} onClick={() => setCollapsedGroups((current) => ({ ...current, [group.status]: !current[group.status] }))}><span><b>{group.label}</b><small>{group.description}</small></span><strong>{rows.length}</strong><i>{collapsed ? "+" : "−"}</i></button>
+                <button type="button" className={styles.groupHeading} onClick={() => toggleGroup(group.status, collapsed)}><span><b>{group.label}</b><small>{group.description}</small></span><strong>{rows.length}</strong><i>{collapsed ? "+" : "−"}</i></button>
                 {!collapsed && <div className={styles.groupRows}>{rows.length === 0 ? <p className={styles.groupEmpty}>No sales match this period and filter.</p> : rows.map((sale) => {
                   const pricing = pricingFor(sale);
                   const open = activeSaleId === sale.saleId;
                   return <article key={sale.saleId} className={open ? styles.openSale : ""}>
-                    <button type="button" className={styles.saleRow} onClick={() => setActiveSaleId(open ? "" : sale.saleId)}>
+                    <button type="button" className={styles.saleRow} onClick={() => {
+                      if (open) {
+                        cancelSelection();
+                        setActiveSaleId("");
+                      } else void admitSelection(() => setActiveSaleId(sale.saleId));
+                    }}>
                       <span><small>Sale ID</small><b>{sale.saleId}</b></span><span><small>Client</small><b>{sale.clientName}</b></span><span><small>Rep</small><b>{sale.repName}</b></span><span><small>System Type</small><b>{sale.systemType}</b></span><span><small>Submitted</small><b>{displayDate.format(new Date(`${sale.submittedDate}T12:00:00+11:00`))}</b></span><span><small>Total OFP</small><b>{money.format(sale.totalOfp)}</b></span><span className={styles.rowStatus}>{sale.status}</span><i>{open ? "−" : "+"}</i>
                     </button>
                     {open && <div className={styles.saleReview}>
@@ -260,12 +318,12 @@ export default function CompanyCommissionsPage() {
           <section className={styles.approvedToolbar}>
             <div><span>MANAGEMENT-APPROVED SALES ONLY</span><h1>Comms Approved</h1><p><b>Only Approved sales enter Comms Approved and become accountable for Comms.</b> Review, Held and Cancelled sales remain outside every Comms calculation.</p></div>
             <form className={styles.approvedFilters} onSubmit={(event) => event.preventDefault()}>
-              <label className={styles.approvedSearch}><span>Search</span><input value={approvedSearch} onChange={(event) => setApprovedSearch(event.target.value)} placeholder="Sale ID, client, rep or system" /></label>
-              <label><span>From</span><input type="date" value={approvedFromDate} onChange={(event) => setApprovedFromDate(event.target.value)} /></label>
-              <label><span>To</span><input type="date" value={approvedToDate} onChange={(event) => setApprovedToDate(event.target.value)} /></label>
-              <label><span>Pay Period</span><select value={approvedPayMonth} onChange={(event) => setApprovedPayMonth(event.target.value)}><option value="">All Pay Periods</option>{approvedPayMonths.map((month) => <option key={month} value={month}>{monthPeriodLabel(month)}</option>)}</select></label>
-              <label><span>Rep Name</span><select value={approvedRep} onChange={(event) => setApprovedRep(event.target.value)}><option>All</option>{assignments.map((item) => <option key={item.repName}>{item.repName}</option>)}</select></label>
-              <label><span>Status</span><select value={approvedStatusFilter} onChange={(event) => setApprovedStatusFilter(event.target.value as ApprovedCommsStatus | "All")}><option>All</option><option>Estimated</option><option>Accurate</option><option>Non-Payable</option><option>Ready for Payment</option><option>Paid</option></select></label>
+              <label className={styles.approvedSearch}><span>Search</span><input value={approvedDraft.search} onChange={(event) => updateApprovedFilters({ search: event.target.value })} placeholder="Sale ID, client, rep or system" /></label>
+              <label><span>From</span><input type="date" value={approvedDraft.from} onChange={(event) => updateApprovedFilters({ from: event.target.value })} /></label>
+              <label><span>To</span><input type="date" value={approvedDraft.to} onChange={(event) => updateApprovedFilters({ to: event.target.value })} /></label>
+              <label><span>Pay Period</span><select value={approvedDraft.payMonth} onChange={(event) => updateApprovedFilters({ payMonth: event.target.value })}><option value="">All Pay Periods</option>{approvedPayMonths.map((month) => <option key={month} value={month}>{monthPeriodLabel(month)}</option>)}</select></label>
+              <label><span>Rep Name</span><select value={approvedDraft.rep} onChange={(event) => updateApprovedFilters({ rep: event.target.value })}><option>All</option>{assignments.map((item) => <option key={item.repName}>{item.repName}</option>)}</select></label>
+              <label><span>Status</span><select value={approvedDraft.status} onChange={(event) => updateApprovedFilters({ status: event.target.value as ApprovedCommsStatus | "All" })}><option>All</option><option>Estimated</option><option>Accurate</option><option>Non-Payable</option><option>Ready for Payment</option><option>Paid</option></select></label>
               <button type="submit" className={styles.approvedSubmit}>Submit</button><button type="button" onClick={clearApprovedFilters}>Clear</button>
             </form>
           </section>

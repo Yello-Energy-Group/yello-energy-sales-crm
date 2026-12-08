@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { DropdownOutsideClose } from "@/components/dropdown-outside-close";
+import { ReviewShellHead, ReviewSignOut } from "@/components/review-shell";
+import { hostedReview } from "@/lib/hosting/profile";
 import "./globals.css";
 import "./crm-skins.css";
 
@@ -8,10 +11,12 @@ export const metadata: Metadata = {
   description: "Approved pricing and product comparison for Yello Energy sales representatives.",
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  if (hostedReview) await connection();
   return (
-    <html lang="en">
-      <body><DropdownOutsideClose />{children}</body>
+    <html lang="en" data-review-pending={hostedReview ? "" : undefined} suppressHydrationWarning={hostedReview}>
+      {hostedReview && <head><ReviewShellHead /></head>}
+      <body>{hostedReview && <ReviewSignOut />}<DropdownOutsideClose />{children}</body>
     </html>
   );
 }

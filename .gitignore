@@ -1,5 +1,8 @@
 node_modules/
 .next/
+.next-hosted/
+.sales-full-writer.lock
+.sales-next-types-*.json
 rep-app/next-env.d.ts
 out/
 .env*

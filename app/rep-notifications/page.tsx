@@ -1,10 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/review-link";
 import { useEffect, useState } from "react";
 import { previewLeads } from "@/app/lead-management/page";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
+import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import { loadCreatedRepLeads, loadMissedContactReviews, loadRepWorkspace } from "@/lib/leads/rep-workspace-storage";
 import { buildNotificationInbox, type InboxViewer, type Notification } from "@/lib/notifications";
 import { applyLeadReactivation, loadReactivationEvents, previewRepName } from "@/lib/reactivation";
@@ -28,6 +29,7 @@ function getRead(viewer: InboxViewer): string[] {
 }
 
 export default function NotificationsPage() {
+  const { open: admitSelection } = useReviewAdmission();
   const [viewer, setViewer] = useState<InboxViewer>(defaultViewer);
   const [items, setItems] = useState<Notification[]>([]);
   const [read, setRead] = useState<string[]>([]);
@@ -92,8 +94,11 @@ export default function NotificationsPage() {
       <section className={styles.list}>
         <header className={styles.controls}>
           <h2>Inbox</h2>
-          {management && <label>Preview as <select value={viewer.role} onChange={(event) => setViewer({ role: event.target.value === "Administrator" ? "Administrator" : "Manager" })}><option value="Manager">Manager</option><option value="Administrator">Administrator</option></select></label>}
-          <label><input type="checkbox" checked={unreadOnly} onChange={(event) => setUnreadOnly(event.target.checked)} /> Unread only</label>
+          {management && <label>Preview as <select aria-label="Preview as" value={viewer.role} onChange={(event) => {
+            const role = event.target.value === "Administrator" ? "Administrator" : "Manager";
+            void admitSelection(() => setViewer({ role }));
+          }}><option value="Manager">Manager</option><option value="Administrator">Administrator</option></select></label>}
+          <label><input type="checkbox" checked={unreadOnly} onChange={(event) => { const checked = event.target.checked; void admitSelection(() => setUnreadOnly(checked)); }} /> Unread only</label>
         </header>
         {visible.length ? visible.map((item) => {
           const unread = !read.includes(item.id);

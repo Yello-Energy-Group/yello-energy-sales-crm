@@ -12,7 +12,7 @@ const pages = [
   "../app/rep-tools/page.tsx",
   "../app/inventory/page.tsx",
   "../app/contractors/page.tsx",
-  "../app/gp-protection/page.tsx",
+  "../app/gp-protection/gp-data.tsx",
   "../app/stc-calculator/page.tsx",
   "../app/prc-calculator/page.tsx",
   "../app/quick-price/page.tsx",

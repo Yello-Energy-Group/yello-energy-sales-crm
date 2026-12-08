@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/review-link";
+import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
-import { ChangeEvent, ReactNode, useEffect, useMemo, useState } from "react";
+import { ChangeEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { calculateBatteryUnitCount } from "@/lib/battery-calculations.mjs";
 import { calculateContractExtraSummary } from "@/lib/extra-calculations.mjs";
 import { dealOutcomeStorageKey, type StoredDealOutcome } from "@/lib/deal-outcome";
@@ -223,6 +224,7 @@ function ReadOnlyField({ label, value, note }: { label: string; value: string; n
 }
 
 export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" | "sales-submission" }) {
+  const { open: admitSelection, cancel: cancelSelection } = useReviewAdmission();
   const salesSubmissionMode = mode === "sales-submission";
   const [registerOpen, setRegisterOpen] = useState(!salesSubmissionMode);
   const [registerQuery, setRegisterQuery] = useState("");
@@ -265,6 +267,7 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
   const [profileSourceOpen, setProfileSourceOpen] = useState(false);
   const [fileError, setFileError] = useState("");
   const [profileSaveMessage, setProfileSaveMessage] = useState("");
+  const pendingRegisterReturn = useRef<{ cancelled: boolean } | null>(null);
   const contractSystemType: ContractSystemType = signedSaleSnapshot.systemType;
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Bank");
   const [financeProvider, setFinanceProvider] = useState<FinanceProvider>("Plenti");
@@ -662,11 +665,26 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
     });
   }
 
-  function openProfileSection(section: SectionKey) {
+  function showProfileSection(section: SectionKey, show: () => void) {
     if (!contractSigned && ["product", "price", "submission"].includes(section)) return;
-    setActiveSection(section);
-    setBookingOpen(false);
-    setProfileSourceOpen(false);
+    if (section === activeSection) {
+      cancelSelection();
+      show();
+      return;
+    }
+    void admitSelection(show);
+  }
+
+  function openProfileSection(section: SectionKey) {
+    showProfileSection(section, () => {
+      setActiveSection(section);
+      setBookingOpen(false);
+      setProfileSourceOpen(false);
+    });
+  }
+
+  function showProfileBooking(open: boolean) {
+    void admitSelection(() => setBookingOpen(open));
   }
 
   function confirmClientMeeting() {
@@ -729,9 +747,10 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
 
   function goTo(index: number) {
     const next = sections[Math.max(0, Math.min(sections.length - 1, index))];
-    if (!contractSigned && ["product", "price", "submission"].includes(next.key)) return;
-    setActiveSection(next.key);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    showProfileSection(next.key, () => {
+      setActiveSection(next.key);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
   }
 
   function saveCurrentProfile() {
@@ -743,6 +762,25 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
     setSavedProfiles(next);
     window.localStorage.setItem(clientProfileStorageKey, JSON.stringify(next));
     setProfileSaveMessage(`Saved ${new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" }).format(new Date())}`);
+  }
+
+  function cancelRegisterReturn() {
+    if (!pendingRegisterReturn.current) return;
+    pendingRegisterReturn.current.cancelled = true;
+    pendingRegisterReturn.current = null;
+    cancelSelection();
+  }
+
+  function returnToRegister() {
+    const request = { cancelled: false };
+    saveCurrentProfile();
+    pendingRegisterReturn.current = request;
+    void admitSelection(() => {
+      if (request.cancelled) return;
+      setRegisterOpen(true);
+    }).finally(() => {
+      if (pendingRegisterReturn.current === request) pendingRegisterReturn.current = null;
+    });
   }
 
   function openSavedProfile(profile: ClientProfileSummary) {
@@ -1044,7 +1082,7 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
                 <time>{formatAustralianDateTime(profile.creationDate)}</time>
                 <p title={profile.lastNote}><span>{profile.lastNote}</span></p>
                 <time>{formatAustralianDateTime(profile.lastActivity)}</time>
-                <button type="button" onClick={() => openSavedProfile(profile)}>View Client Details →</button>
+                <button type="button" onClick={() => void admitSelection(() => openSavedProfile(profile))}>View Client Details →</button>
               </article>)}
               {!filteredRegisterProfiles.length && <div className="cp-register-empty">No client profile matches this search.</div>}
             </div>
@@ -1052,7 +1090,7 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
           </section>
         </div>
       </section>
-    </main> : <main className="cp-app">
+    </main> : <main className="cp-app" onClickCapture={cancelRegisterReturn} onChangeCapture={cancelRegisterReturn}>
       <aside className="cp-sidebar">
         <div className="cp-logo"><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div>
         <CrmSidebarNav active={salesSubmissionMode ? "sales-submission" : "client-profile"} view="rep" />
@@ -1069,9 +1107,9 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
 
           {!salesSubmissionMode && <nav className="cp-client-actions" aria-label="Client actions">
             {returnToLeadId && <Link href={`/rep-leads?leadId=${encodeURIComponent(returnToLeadId)}`}>← Back to Lead Management</Link>}
-            <button type="button" className="secondary" onClick={() => { saveCurrentProfile(); setRegisterOpen(true); }}>← All Clients</button>
-            <button type="button" className={bookingOpen ? "active" : ""} onClick={() => setBookingOpen((current) => !current)}>Book a Meeting <b>▦</b></button>
-            {bookingOpen && <button type="button" onClick={() => setBookingOpen(false)}>Back to Client Profile →</button>}
+            <button type="button" className="secondary" onClick={returnToRegister}>← All Clients</button>
+            <button type="button" className={bookingOpen ? "active" : ""} onClick={() => showProfileBooking(!bookingOpen)}>Book a Meeting <b>▦</b></button>
+            {bookingOpen && <button type="button" onClick={() => showProfileBooking(false)}>Back to Client Profile →</button>}
           </nav>}
 
           {!salesSubmissionMode && bookingOpen && <section className="cp-client-booking" id="book-meeting">

@@ -1,8 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/review-link";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
+import { useReviewAdmission } from "@/lib/hosting/browser-admission";
+import { hostedReview } from "@/lib/hosting/profile";
 import { useMemo, useState } from "react";
 import {
   ACTIVITY_SOURCES,
@@ -137,26 +139,49 @@ function formatDateTime(value: string) {
   }).format(new Date(value));
 }
 
+type ActivityFilters = { query: string; source: "All" | ActivitySource; person: string };
+
+function matchesFilters(event: ActivityEvent, { query, source, person }: ActivityFilters) {
+  const needle = query.trim().toLocaleLowerCase();
+  return (source === "All" || event.source === source) &&
+    (person === "All" || event.person === person) &&
+    (!needle ||
+      event.whatHappened.toLocaleLowerCase().includes(needle) ||
+      event.eventId.toLocaleLowerCase().includes(needle) ||
+      event.sourceReference?.toLocaleLowerCase().includes(needle));
+}
+
 export default function ClientActivityPage() {
+  const { open: admitSelection, cancel: cancelSelection } = useReviewAdmission();
   const [query, setQuery] = useState("");
   const [source, setSource] = useState<"All" | ActivitySource>("All");
   const [person, setPerson] = useState("All");
   const [selectedEventId, setSelectedEventId] = useState(newestFirstPreviewLog.at(0)?.eventId ?? "");
+  const [detailAdmitted, setDetailAdmitted] = useState(true);
 
-  const filteredEvents = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase();
-    return newestFirstPreviewLog.filter(
-      (event) =>
-        (source === "All" || event.source === source) &&
-        (person === "All" || event.person === person) &&
-        (!needle ||
-          event.whatHappened.toLocaleLowerCase().includes(needle) ||
-          event.eventId.toLocaleLowerCase().includes(needle) ||
-          event.sourceReference?.toLocaleLowerCase().includes(needle)),
+  const filteredEvents = useMemo(() => newestFirstPreviewLog.filter(
+    (event) => matchesFilters(event, { query, source, person }),
+  ), [person, query, source]);
+  const explicitlySelected = filteredEvents.find((event) => event.eventId === selectedEventId);
+  // A hosted filter can hide evidence, but opening another event requires fresh admission.
+  const selectedEvent = hostedReview
+    ? detailAdmitted ? explicitlySelected : null
+    : explicitlySelected ?? filteredEvents.at(0);
+
+  function updateFilters(changes: Partial<ActivityFilters>) {
+    cancelSelection();
+    const next = { query, source, person, ...changes };
+    setQuery(next.query);
+    setSource(next.source);
+    setPerson(next.person);
+    if (!hostedReview) return;
+
+    const visibleSelection = newestFirstPreviewLog.some(
+      (event) => event.eventId === selectedEventId && matchesFilters(event, next),
     );
-  }, [person, query, source]);
-  const selectedEvent =
-    filteredEvents.find((event) => event.eventId === selectedEventId) ?? filteredEvents.at(0) ?? null;
+    if (!visibleSelection) setDetailAdmitted(false);
+    else if (!detailAdmitted) void admitSelection(() => setDetailAdmitted(true));
+  }
 
   return (
     <main className={styles.page}>
@@ -210,18 +235,18 @@ export default function ClientActivityPage() {
         <section className={styles.controls} aria-label="Activity filters">
           <label className={styles.search}>
             <span>Search activity</span>
-            <input className={layout.filterControl} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search what happened or reference" />
+            <input className={layout.filterControl} value={query} onChange={(event) => updateFilters({ query: event.target.value })} placeholder="Search what happened or reference" />
           </label>
           <label>
             <span>Source</span>
-            <select className={layout.filterControl} value={source} onChange={(event) => setSource(event.target.value as "All" | ActivitySource)}>
+            <select className={layout.filterControl} value={source} onChange={(event) => updateFilters({ source: event.target.value as "All" | ActivitySource })}>
               <option>All</option>
               {ACTIVITY_SOURCES.map((item) => <option key={item}>{item}</option>)}
             </select>
           </label>
           <label>
             <span>Person</span>
-            <select className={layout.filterControl} value={person} onChange={(event) => setPerson(event.target.value)}>
+            <select className={layout.filterControl} value={person} onChange={(event) => updateFilters({ person: event.target.value })}>
               {activityPeople.map((item) => <option key={item}>{item}</option>)}
             </select>
           </label>
@@ -262,7 +287,10 @@ export default function ClientActivityPage() {
                 <li key={event.eventId}>
                   <button
                     className={event.eventId === selectedEvent?.eventId ? styles.selected : ""}
-                    onClick={() => setSelectedEventId(event.eventId)}
+                    onClick={() => void admitSelection(() => {
+                      setSelectedEventId(event.eventId);
+                      setDetailAdmitted(true);
+                    })}
                     aria-label={`Open evidence for ${event.source} event at ${formatDateTime(event.occurredAt)}`}
                   >
                     <time dateTime={event.occurredAt}>{formatDateTime(event.occurredAt)}</time>

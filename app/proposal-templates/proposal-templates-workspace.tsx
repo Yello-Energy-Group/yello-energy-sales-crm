@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/review-link";
 import { useState } from "react";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { assessmentProposalPages, proposalTemplates, type ProposalTemplate } from "@/lib/proposal-templates";

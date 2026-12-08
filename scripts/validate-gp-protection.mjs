@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 
 const component = await readFile(new URL("../app/gp-protection/gp-control-center.tsx", import.meta.url), "utf8");
 const css = await readFile(new URL("../app/gp-protection/gp-protection.module.css", import.meta.url), "utf8");
-const page = await readFile(new URL("../app/gp-protection/page.tsx", import.meta.url), "utf8");
+const page = await readFile(new URL("../app/gp-protection/gp-data.tsx", import.meta.url), "utf8");
 const batterySource = JSON.parse(await readFile(new URL("../data/pricing/gp-battery-review.2026-10-22.json", import.meta.url), "utf8"));
 const pvSource = JSON.parse(await readFile(new URL("../data/pricing/gp-pv-review.2026-10-22.json", import.meta.url), "utf8"));
 const comboSource = JSON.parse(await readFile(new URL("../data/pricing/gp-control-register.2026-10-20.json", import.meta.url), "utf8"));
