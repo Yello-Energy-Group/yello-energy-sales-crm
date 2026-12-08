@@ -98,6 +98,26 @@ const sections: { key: SectionKey; label: string; short: string }[] = [
 ];
 
 const clientProfileStorageKey = "yeg-client-profile-register-review-v1";
+const defaultClientId = "CID-001245";
+const defaultLeadId = "PL-001245";
+
+function loadSavedProfiles(): ClientProfileSummary[] {
+  try {
+    const profiles = JSON.parse(window.localStorage.getItem(clientProfileStorageKey) ?? "[]");
+    if (!Array.isArray(profiles)) return [];
+    return profiles.filter((profile: ClientProfileSummary) =>
+      typeof profile?.clientId === "string" && !profile.clientId.startsWith("SAMPLE-")
+    ).map((profile: ClientProfileSummary) =>
+      // Earlier previews saved the default client with Ava Morgan's lead ID.
+      profile.clientId === defaultClientId && profile.leadId === "PL-001000"
+        ? { ...profile, leadId: defaultLeadId }
+        : profile
+    );
+  } catch {
+    return [];
+  }
+}
+
 const sampleNames = ["Ava Morgan", "Noah Bennett", "Mia Patel", "Ethan Clarke", "Sofia Nguyen", "Liam Taylor", "Isla Wilson", "Oliver Chen", "Amelia Singh", "Lucas Brown", "Grace Martin", "Henry Davis", "Chloe Evans", "Jack Harris", "Ella Robinson", "Leo Thompson", "Ruby Walker", "Aria Cooper", "Oscar Lee", "Zoe Campbell"];
 const sampleProfiles: ClientProfileSummary[] = sampleNames.map((name, index) => ({
   clientId: `SAMPLE-${String(index + 1).padStart(3, "0")}`,
@@ -246,7 +266,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const [registerYear, setRegisterYear] = useState("All");
   const [registerPage, setRegisterPage] = useState(1);
   const [savedProfiles, setSavedProfiles] = useState<ClientProfileSummary[]>([]);
-  const [clientRecordId, setClientRecordId] = useState("CID-001245");
+  const [clientRecordId, setClientRecordId] = useState(defaultClientId);
   const [profileCreatedAt, setProfileCreatedAt] = useState("2026-10-18T09:00:00+11:00");
   const [activeSection, setActiveSection] = useState<SectionKey>(salesSubmissionMode ? "submission" : "client");
   const [siteType, setSiteType] = useState<SiteType>("Residential");
@@ -270,13 +290,16 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const [clientLocation, setClientLocation] = useState("12 Solar Street");
   const [clientSuburb, setClientSuburb] = useState("Parramatta");
   const [clientPostcode, setClientPostcode] = useState("2150");
-  const [selectedLeadId, setSelectedLeadId] = useState("PL-001000");
+  const [selectedLeadId, setSelectedLeadId] = useState(defaultLeadId);
   const [leadStatus, setLeadStatus] = useState<LeadStatus>("New Lead");
   const [leadBookedAt, setLeadBookedAt] = useState<string | undefined>();
-  const [documents, setDocuments] = useState<ClientDocument[]>([
-    { name: "Aarav bill.pdf", label: "Electricity Bill" },
-    { name: "Aarav meter.jpg", label: "Meter Pic" },
-  ]);
+  const [documentsByClient, setDocumentsByClient] = useState<Record<string, ClientDocument[]>>({
+    [defaultClientId]: [
+      { name: "Aarav bill.pdf", label: "Electricity Bill" },
+      { name: "Aarav meter.jpg", label: "Meter Pic" },
+    ],
+  });
+  const documents = documentsByClient[clientRecordId] ?? [];
   const [selectedReviewDocumentName, setSelectedReviewDocumentName] = useState("Aarav bill.pdf");
   const [profileSourceOpen, setProfileSourceOpen] = useState(false);
   const [fileError, setFileError] = useState("");
@@ -312,7 +335,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const todaySydneyLabel = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", day: "2-digit", month: "short", year: "numeric" }).format(new Date()).toUpperCase();
 
   useEffect(() => {
-    const leadId = params.get("leadId") ?? "PL-001000";
+    const leadId = params.get("leadId") ?? defaultLeadId;
     if (params.get("from") === "rep-leads") setReturnToLeadId(leadId);
     const leadWorkHistory: RepActivityEntry[] = loadLeadWorkEntries().filter((entry) => entry.leadId === leadId).map((entry) => ({
       id: entry.id,
@@ -326,18 +349,16 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     const lead = resolveProfileLead(leadId, previewLeads, loadCreatedRepLeads(), workspace);
     const registerLead = lead && "leadCreationDate" in lead ? lead : undefined;
     const selectedLead = registerLead ? applyLeadReactivation(registerLead, loadReactivationEvents()) : lead;
-    let matchedProfile: ClientProfileSummary | undefined;
-    try {
-      const storedProfiles = JSON.parse(window.localStorage.getItem(clientProfileStorageKey) ?? "[]") as ClientProfileSummary[];
-      matchedProfile = storedProfiles.find((profile) => profile.leadId === leadId && !profile.clientId.startsWith("SAMPLE-"));
-    } catch { /* Invalid prototype records are ignored. */ }
+    const profiles = loadSavedProfiles();
+    setSavedProfiles(profiles);
+    const matchedProfile = profiles.find((profile) => profile.leadId === leadId);
     setSelectedLeadId(leadId);
     setWorkspaceMeetings(workspace);
-    if (params.has("leadId")) {
-      if (!selectedLead && !matchedProfile) {
-        setSelectionState("missing");
-        return;
-      }
+    if (params.has("leadId") && leadId !== defaultLeadId && !selectedLead && !matchedProfile) {
+      setSelectionState("missing");
+      return;
+    }
+    if (selectedLead || matchedProfile) {
       setClientRecordId(matchedProfile?.clientId ?? `CID-${leadId.match(/\d+$/)?.[0] ?? leadId}`);
       setClientName(matchedProfile?.preferredName ?? selectedLead?.clientName ?? "");
       setLegalClientName(matchedProfile?.legalName ?? "");
@@ -351,10 +372,9 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
       if (registerLead) setSiteType(registerLead.siteType);
       const createdAt = matchedProfile?.creationDate ?? registerLead?.leadCreationDate;
       if (createdAt) setProfileCreatedAt(createdAt);
-      setDocuments([]);
       setSelectedReviewDocumentName("");
-      setSelectionState("ready");
     }
+    setSelectionState("ready");
     if (!salesSubmissionMode && params.get("activity") === "open") setActiveSection("activity");
     if (!salesSubmissionMode && (params.has("leadId") || params.get("activity") === "open" || params.get("view") === "details")) setRegisterOpen(false);
     if (params.get("meeting") === "book") setBookingOpen(true);
@@ -385,18 +405,6 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     window.addEventListener("storage", refreshProductChangeRecords);
     return () => window.removeEventListener("storage", refreshProductChangeRecords);
   }, [clientRecordId, selectionState]);
-
-  useEffect(() => {
-    if (salesSubmissionMode) return;
-    const saved = window.localStorage.getItem(clientProfileStorageKey);
-    if (!saved) return;
-    try {
-      const profiles = JSON.parse(saved) as ClientProfileSummary[];
-      setSavedProfiles(profiles.filter((profile) => !profile.clientId.startsWith("SAMPLE-")));
-    } catch {
-      setSavedProfiles([]);
-    }
-  }, [salesSubmissionMode]);
 
   useEffect(() => {
     if (salesSubmissionMode) return;
@@ -770,7 +778,10 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
       return;
     }
     const acceptedDocuments = labelled.map(({ file, matchedRule }) => ({ name: file.name, label: matchedRule!.label, previewUrl: URL.createObjectURL(file) }));
-    setDocuments((current) => [...current, ...acceptedDocuments]);
+    setDocumentsByClient((current) => ({
+      ...current,
+      [clientRecordId]: [...(current[clientRecordId] ?? []), ...acceptedDocuments],
+    }));
     if (acceptedDocuments[0]) setSelectedReviewDocumentName(acceptedDocuments[0].name);
     setFileError("");
     event.target.value = "";
@@ -826,8 +837,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     setClientPostcode(profile.postcode);
     setProjectSystemType(profile.systemType);
     setProfileCreatedAt(profile.creationDate);
+    setSelectedReviewDocumentName("");
     if (profile.isSample) {
-      setDocuments([]);
       setRepActivityEntries([]);
       setLeadBookedAt(undefined);
       setLeadStatus(profile.stage === "Nurture" ? "Nurture" : profile.stage === "Deal" ? "Approved" : "New Lead");
@@ -981,7 +992,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
           <><div className="cp-section-intro"><div><span>Step 04</span><h2>Documents</h2><p>Client, site and signed-contract files.</p></div><em>Rep editable</em></div>
            <div className="cp-upload-grid"><div className="cp-upload"><input id="profile-file" type="file" multiple onChange={acceptFiles}/><label htmlFor="profile-file"><b>Upload Selected Files</b><span>Rename each file before uploading: Preferred Name - Document Type - Number.</span><small>Examples: {firstName || "Aaron"} - Design · {firstName || "Aaron"} - Meter 1 · {firstName || "Aaron"} - Meter 2</small></label>{fileError && <p role="alert">{fileError}</p>}</div><div className="cp-document-types"><header><div><span>Accepted Document Labels</span><small>These are upload results, not selections. A label turns green after its matching file is uploaded.</small></div><b>{documents.length} files attached</b></header><div className="cp-document-columns">{documentTypeColumns.map((column, columnIndex) => <div className="cp-document-column" key={columnIndex === 0 ? "frequent" : "other"}>{column.map((type) => { const uploaded = uploadedDocumentTypes.has(type.label); return <div key={type.label} className={`cp-document-status ${uploaded ? "uploaded" : ""}`}><span aria-hidden="true">{uploaded ? "✓" : "○"}</span><strong>{type.label}</strong><em>{uploaded ? "Uploaded" : "Awaiting upload"}</em></div>; })}</div>)}</div></div></div>
           <section className="cp-site-instructions"><header><div><span>INSTALLATION HANDOVER</span><h3>Site Instructions / Rep Advice</h3><p>Record access, placement, client requests and anything the installation team must know.</p></div><b>{siteInstructions.trim() ? "Instructions recorded" : "Awaiting instructions"}</b></header><textarea value={siteInstructions} onChange={(event) => setSiteInstructions(event.target.value)} placeholder="Example: preferred battery location, access times, pets, gates, parking, roof concerns or commitments made to the client." /><small>This note stays with the client Documents record and carries into Sale Submission.</small></section>
-          <div className="cp-file-list">{documents.map((file, index) => <article key={`${file.name}-${index}`}><b>{file.name.split(".").pop()?.toUpperCase()}</b><div><strong>{file.name}</strong><span>{file.label} · Linked to CID-001245</span></div><em>Ready</em></article>)}</div></>
+          <div className="cp-file-list">{documents.map((file, index) => <article key={`${file.name}-${index}`}><b>{file.name.split(".").pop()?.toUpperCase()}</b><div><strong>{file.name}</strong><span>{file.label} · Linked to {clientRecordId}</span></div><em>Ready</em></article>)}</div></>
         );
       case "activity":
         return (
