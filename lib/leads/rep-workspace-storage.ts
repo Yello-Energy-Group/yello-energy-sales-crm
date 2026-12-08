@@ -97,6 +97,17 @@ export function loadRepWorkspace(): Record<string, StoredLeadWorkspace> {
   }
 }
 
+export function resolveProfileLead(
+  leadId: string,
+  previewLeads: LeadSummary[],
+  createdLeads: LeadSummary[],
+  workspace: Record<string, StoredLeadWorkspace>,
+): LeadSummary | StoredLeadWorkspace | undefined {
+  const registered = previewLeads.find((lead) => lead.id === leadId) ?? createdLeads.find((lead) => lead.id === leadId);
+  const stored = Object.hasOwn(workspace, leadId) ? workspace[leadId] : undefined;
+  return registered ? { ...registered, ...stored } : stored;
+}
+
 export function saveRepWorkspace(leads: LeadSummary[]) {
   if (typeof window === "undefined") return;
   const stored = Object.fromEntries(leads.map((lead) => [lead.id, {

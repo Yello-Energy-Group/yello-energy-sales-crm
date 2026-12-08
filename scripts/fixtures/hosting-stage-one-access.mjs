@@ -1588,6 +1588,23 @@ async function checkBrowser(ingress, provider, script, authNavigation) {
       reviewedNotice.getByText(new RegExp("Review missed contact.*" + reviewClient)),
       "clearing the unread filter to reopen a manager review");
 
+    const registerProfile = await profileA.newPage();
+    try {
+      for (const [leadId, name] of [["PL-009001", "Demo Residential 01"], ["PL-009002", "Demo Residential 02"]]) {
+        await registerProfile.goto(origin + "/lead-management");
+        await registerProfile.getByRole("link", { name: name + " Open record →" }).click();
+        await registerProfile.getByRole("heading", { name, exact: true }).waitFor();
+        assert.equal(new URL(registerProfile.url()).searchParams.get("leadId"), leadId);
+        await registerProfile.reload();
+        await registerProfile.getByRole("heading", { name, exact: true }).waitFor();
+      }
+      await registerProfile.goto(origin + "/client-profile?leadId=MISSING-DEMO-LEAD");
+      await registerProfile.getByRole("heading", { name: "Lead not found" }).waitFor();
+      assert.equal(await registerProfile.getByRole("button", { name: "Save", exact: true }).count(), 0);
+    } finally {
+      await registerProfile.close();
+    }
+
     const profileActivityNote = "Synthetic profile history awaiting reviewer admission";
     await a.evaluate(({ leadId, detail }) => {
       const key = "yello-rep-lead-work-entries-v1";

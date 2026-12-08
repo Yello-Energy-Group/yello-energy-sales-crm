@@ -1,16 +1,19 @@
 "use client";
 
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import Link from "@/components/review-link";
+import { previewLeads } from "@/app/lead-management/page";
+import { applyLeadReactivation, loadReactivationEvents } from "@/lib/reactivation";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
-import { ChangeEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { ChangeEvent, ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { calculateBatteryUnitCount } from "@/lib/battery-calculations.mjs";
 import { calculateContractExtraSummary } from "@/lib/extra-calculations.mjs";
 import { dealOutcomeStorageKey, type StoredDealOutcome } from "@/lib/deal-outcome";
 import { contractSystemTypes, type ContractSystemType } from "@/lib/product-system-groups.mjs";
 import { calculateRackingKitCount, calculateRailCount } from "@/lib/racking-calculations.mjs";
-import { loadLeadWorkEntries, loadRepWorkspace, updateStoredLead } from "@/lib/leads/rep-workspace-storage";
+import { loadCreatedRepLeads, loadLeadWorkEntries, loadRepWorkspace, resolveProfileLead, updateStoredLead } from "@/lib/leads/rep-workspace-storage";
 import type { LeadStatus } from "@/lib/leads/lead-management";
 import "./client-profile.css";
 
@@ -224,6 +227,17 @@ function ReadOnlyField({ label, value, note }: { label: string; value: string; n
 }
 
 export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" | "sales-submission" }) {
+  return <Suspense fallback={null}><ProfileFromUrl mode={mode} /></Suspense>;
+}
+
+function ProfileFromUrl({ mode }: { mode: "profile" | "sales-submission" }) {
+  const query = useSearchParams().toString();
+  return <ProfileDetails key={query} query={query} mode={mode} />;
+}
+
+function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sales-submission" }) {
+  const params = useMemo(() => new URLSearchParams(query), [query]);
+  const [selectionState, setSelectionState] = useState<"loading" | "ready" | "missing">(params.has("leadId") ? "loading" : "ready");
   const { open: admitSelection, cancel: cancelSelection } = useReviewAdmission();
   const salesSubmissionMode = mode === "sales-submission";
   const [registerOpen, setRegisterOpen] = useState(!salesSubmissionMode);
@@ -298,7 +312,6 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
   const todaySydneyLabel = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", day: "2-digit", month: "short", year: "numeric" }).format(new Date()).toUpperCase();
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
     const leadId = params.get("leadId") ?? "PL-001000";
     if (params.get("from") === "rep-leads") setReturnToLeadId(leadId);
     const leadWorkHistory: RepActivityEntry[] = loadLeadWorkEntries().filter((entry) => entry.leadId === leadId).map((entry) => ({
@@ -310,7 +323,9 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
     }));
     setRepActivityEntries(leadWorkHistory.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)));
     const workspace = loadRepWorkspace();
-    const selectedLead = workspace[leadId];
+    const lead = resolveProfileLead(leadId, previewLeads, loadCreatedRepLeads(), workspace);
+    const registerLead = lead && "leadCreationDate" in lead ? lead : undefined;
+    const selectedLead = registerLead ? applyLeadReactivation(registerLead, loadReactivationEvents()) : lead;
     let matchedProfile: ClientProfileSummary | undefined;
     try {
       const storedProfiles = JSON.parse(window.localStorage.getItem(clientProfileStorageKey) ?? "[]") as ClientProfileSummary[];
@@ -318,26 +333,42 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
     } catch { /* Invalid prototype records are ignored. */ }
     setSelectedLeadId(leadId);
     setWorkspaceMeetings(workspace);
-    if (params.has("leadId") && selectedLead) {
+    if (params.has("leadId")) {
+      if (!selectedLead && !matchedProfile) {
+        setSelectionState("missing");
+        return;
+      }
       setClientRecordId(matchedProfile?.clientId ?? `CID-${leadId.match(/\d+$/)?.[0] ?? leadId}`);
-      setClientName(matchedProfile?.preferredName ?? selectedLead.clientName);
+      setClientName(matchedProfile?.preferredName ?? selectedLead?.clientName ?? "");
       setLegalClientName(matchedProfile?.legalName ?? "");
-      setClientPhone(matchedProfile?.phone ?? selectedLead.contact);
-      setClientEmail(matchedProfile?.email ?? selectedLead.email ?? "");
-      setClientLocation(matchedProfile?.address ?? selectedLead.location ?? "");
+      setClientPhone(matchedProfile?.phone ?? selectedLead?.contact ?? "");
+      setClientEmail(matchedProfile?.email ?? selectedLead?.email ?? "");
+      setClientLocation(matchedProfile?.address ?? selectedLead?.location ?? "");
       setClientSuburb(matchedProfile?.suburb ?? "");
       setClientPostcode(matchedProfile?.postcode ?? "");
-      setLeadStatus(selectedLead.leadStatus);
-      setLeadBookedAt(selectedLead.bookDateTime);
+      if (selectedLead) setLeadStatus(selectedLead.leadStatus);
+      setLeadBookedAt(selectedLead?.bookDateTime);
+      if (registerLead) setSiteType(registerLead.siteType);
+      const createdAt = matchedProfile?.creationDate ?? registerLead?.leadCreationDate;
+      if (createdAt) setProfileCreatedAt(createdAt);
+      setDocuments([]);
+      setSelectedReviewDocumentName("");
+      setSelectionState("ready");
     }
     if (!salesSubmissionMode && params.get("activity") === "open") setActiveSection("activity");
     if (!salesSubmissionMode && (params.has("leadId") || params.get("activity") === "open" || params.get("view") === "details")) setRegisterOpen(false);
     if (params.get("meeting") === "book") setBookingOpen(true);
+  }, [params, salesSubmissionMode]);
+
+  useEffect(() => {
+    if (selectionState !== "ready") return;
+    const approvalKey = `yeg-product-change-approval:${clientRecordId}`;
+    const activityKey = `yeg-client-activity:${clientRecordId}`;
     const loadProductChangeRecords = () => {
-      const storedProductChangeStatus = window.localStorage.getItem("yeg-product-change-approval:CID-001245");
-      if (storedProductChangeStatus === "Pending Management Review" || storedProductChangeStatus === "Approved" || storedProductChangeStatus === "Declined") setProductChangeApprovalStatus(storedProductChangeStatus);
+      const storedProductChangeStatus = window.localStorage.getItem(approvalKey);
+      setProductChangeApprovalStatus(storedProductChangeStatus === "Approved" || storedProductChangeStatus === "Declined" ? storedProductChangeStatus : "Pending Management Review");
       try {
-        const storedActivity = JSON.parse(window.localStorage.getItem("yeg-client-activity:CID-001245") ?? "[]") as RepActivityEntry[];
+        const storedActivity = JSON.parse(window.localStorage.getItem(activityKey) ?? "[]") as RepActivityEntry[];
         if (Array.isArray(storedActivity)) setRepActivityEntries((current) => {
           const repOnly = current.filter((entry) => !entry.id.startsWith("product-change-"));
           const productChangeEntries = storedActivity.filter((entry) => entry?.id?.startsWith("product-change-"));
@@ -349,11 +380,11 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
     };
     loadProductChangeRecords();
     const refreshProductChangeRecords = (event: StorageEvent) => {
-      if (event.key === "yeg-product-change-approval:CID-001245" || event.key === "yeg-client-activity:CID-001245") loadProductChangeRecords();
+      if (event.key === approvalKey || event.key === activityKey) loadProductChangeRecords();
     };
     window.addEventListener("storage", refreshProductChangeRecords);
     return () => window.removeEventListener("storage", refreshProductChangeRecords);
-  }, [salesSubmissionMode]);
+  }, [clientRecordId, selectionState]);
 
   useEffect(() => {
     if (salesSubmissionMode) return;
@@ -1049,6 +1080,9 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
         );
     }
   }
+
+  if (selectionState === "loading") return <main><p role="status">Opening client profile…</p></main>;
+  if (selectionState === "missing") return <main><h1>Lead not found</h1><Link href="/lead-management">Return to Lead Management</Link></main>;
 
   return (
     registerOpen && !salesSubmissionMode ? <main className="cp-app cp-register-app">

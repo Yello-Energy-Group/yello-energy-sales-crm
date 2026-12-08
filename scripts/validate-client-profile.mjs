@@ -3,6 +3,20 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { calculateContractExtraSummary, calculateDealDiscount } from "../lib/extra-calculations.mjs";
+import { resolveProfileLead } from "../lib/leads/rep-workspace-storage.ts";
+
+const demoLeads = [
+  { id: "PL-009001", clientName: "Demo Residential 01" },
+  { id: "PL-009002", clientName: "Demo Residential 02" },
+];
+for (const lead of demoLeads) {
+  assert.deepEqual(resolveProfileLead(lead.id, demoLeads, [], {}), lead);
+}
+const createdLead = { id: "LOCAL-01", clientName: "Created lead", location: "Original address" };
+const saved = { [createdLead.id]: { id: createdLead.id, clientName: "Updated name" } };
+assert.deepEqual(resolveProfileLead(createdLead.id, [], [createdLead], saved), { ...createdLead, clientName: "Updated name" });
+assert.deepEqual(resolveProfileLead(createdLead.id, [], [], saved), saved[createdLead.id]);
+assert.equal(resolveProfileLead("MISSING-DEMO-LEAD", demoLeads, [], saved), undefined);
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const source = readFileSync(join(root, "app", "client-profile", "page.tsx"), "utf8");
