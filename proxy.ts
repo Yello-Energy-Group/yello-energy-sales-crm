@@ -125,6 +125,15 @@ export async function proxy(request: NextRequest) {
     }
     return document ? html("Sales CRM review unavailable", "", 503) : reviewError("unavailable");
   }
+  // Only the stable Sales handoff bookmark may forward page navigation.
+  // Never copy a query string, credential, form submission or API request.
+  if (document && process.env.YELLO_SALES_REVIEW_ORIGIN === "vercel-preview" &&
+      process.env.VERCEL_GIT_COMMIT_REF === "codex/signed-sales-handoff" &&
+      request.headers.get("host") === "yello-energy-sales-crm-git-codex-sign-5d0ffb-yello-energy-group.vercel.app" &&
+      !sameHost(request.headers, config) &&
+      (path === "/" || path === signInPath || path === "/assigned-submissions" || path === decisionPath)) {
+    return redirect(config.origin, path);
+  }
   if (!sameHost(request.headers, config) || (!safe && !sameOrigin(request.headers, config))) return reviewError("origin");
   if (path === "/_next/image") return new NextResponse(null, { status: 404, headers: privateHeaders });
 
