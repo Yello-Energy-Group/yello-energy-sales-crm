@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { hostedReview, sessionStatusPath, signInPath, signOutPath } from "@/lib/hosting/profile";
 import { privateHeaders, reviewError } from "@/lib/hosting/responses";
 import { plainReviewDocumentCsp, renderSignInDocument, reviewDocumentCsp } from "@/lib/hosting/review-document";
-import { assignments, currentAdmission, isReadMethod, passwordSignIn, requestToken, retireReview, reviewConfig, reviewOrigin, sameHost, sameOrigin, sessionCookie, verifyReview } from "@/lib/hosting/session";
+import { createHash } from "node:crypto";
+import { singleApproval, assignments, currentAdmission, isReadMethod, passwordSignIn, requestToken, retireReview, reviewConfig, reviewOrigin, sameHost, sameOrigin, sessionCookie, verifyReview } from "@/lib/hosting/session";
 
+const decisionPath = "/assigned-approval";
 const formLimit = 8192;
 const signInNotices = {
   malformed: "Check your email and password and submit the sign-in form again.",
@@ -154,6 +156,7 @@ export async function proxy(request: NextRequest) {
     if (kind === "excluded") {
       try {
         if ((await assignments(config, token, admission)).length) return redirect(config.origin, "/assigned-submissions");
+        if (await singleApproval(config, token, admission)) return redirect(config.origin, decisionPath);
       } catch { return failure("review-unavailable", 503); }
     }
     if (!fields) {
@@ -172,6 +175,8 @@ export async function proxy(request: NextRequest) {
         try {
           if ((await assignments(config, result.token, verified)).length)
             return redirect(config.origin, "/assigned-submissions", result.token);
+          if (await singleApproval(config, result.token, verified))
+            return redirect(config.origin, decisionPath, result.token);
         } catch {
           await retireReview(config, result.token);
           return failure("review-unavailable", 503);
@@ -184,6 +189,37 @@ export async function proxy(request: NextRequest) {
     } catch {
       return failure("unavailable", 503);
     }
+  }
+
+  // No access to the prototype shell, shared session check or general APIs.
+  if (kind === "excluded" && path === decisionPath) {
+    try {
+      if (request.nextUrl.search || (request.method !== "GET" && request.method !== "POST")) return reviewError("excluded");
+      const row = await singleApproval(config, token, admission);
+      if (!row) return reviewError("excluded");
+      const binding = createHash("sha256").update(JSON.stringify([token,row.id,row.revision])).digest("hex");
+      if (request.method === "POST") {
+        if (row.status !== "pending" || request.headers.get("content-type") !== "application/x-www-form-urlencoded" ||
+            !/^[1-9][0-9]?$/.test(request.headers.get("content-length") ?? "")) return reviewError("excluded");
+        const body = await request.text();
+        const mode = body === "binding=" + binding + "&decision=approve" ? "approve" :
+          body === "binding=" + binding + "&decision=return" ? "return" : null;
+        if (!mode || !await singleApproval(config, token, admission, mode, row)) return reviewError("excluded");
+        return redirect(config.origin, decisionPath);
+      }
+      const escapeText = (value: string) => value.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+      const action = row.status === "pending" ?
+        `<form method="post" action="${decisionPath}"><input type="hidden" name="binding" value="${binding}">
+        <button name="decision" value="return">Return to Rep</button>
+        <button name="decision" value="approve">Approve Sale With Outstanding Items</button></form>` :
+        row.status === "received" ? "<p>Received by Work Management</p>" : "<p>Returned to rep</p>";
+      return documentResponse(`<!doctype html><html lang="en"><head><meta charset="utf-8">
+        <meta http-equiv="refresh" content="30"><title>Submission Approvals</title></head><body>
+        <main><h1>Submission Approvals</h1><h2>${escapeText(row.sale)} · Revision ${row.revision}</h2>
+        <p>Client ${escapeText(row.client)}</p><h3>Outstanding items remain open</h3>
+        <ul>${row.outstanding.map(x => "<li>" + escapeText(x) + "</li>").join("")}</ul>${action}
+        <a href="${signOutPath}">Sign out</a></main></body></html>`,200);
+    } catch { return reviewError("unavailable"); }
   }
 
   const assignedPage = path === "/assigned-submissions";

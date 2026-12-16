@@ -162,3 +162,28 @@ export async function assignments(config: ReviewConfig, token: string, admission
     return { lead: row.lead, client: row.client, sale: row.sale, until };
   });
 }
+
+type DecisionRow = { id: string; sale: string; revision: number; client: string;
+  kind: "Management Approval Submission"; outstanding: string[]; status: "pending" | "returned" | "received" };
+
+// Separate from full reviewer admission. The original-user RPC filters by
+// immutable submission, independent actor, live assignment and declaration.
+export async function singleApproval(config: ReviewConfig, token: string, admission: Admission,
+  mode: "queue" | "approve" | "return" = "queue", expected?: DecisionRow): Promise<DecisionRow | null> {
+  if (process.env.YELLO_ASSIGNED_APPROVAL !== "1" || process.env.YELLO_SALES_REVIEW_ORIGIN !== "vercel-preview" ||
+      currentAdmission(admission) !== "excluded" || (mode !== "queue" && expected?.status !== "pending")) return null;
+  const result = await provider(config, "/rest/v1/rpc/yello_signed_intake",
+    { p_mode: mode, p_lead: null, p_client: null, p_id: mode === "queue" ? null : expected?.id }, token);
+  if (!result.ok) throw Error("Approval check unavailable");
+  const rows = await result.json();
+  if (!Array.isArray(rows) || rows.length !== 1 || currentAdmission(admission) !== "excluded") return null;
+  const row = rows[0];
+  if (!row || typeof row.id !== "string" || !uuid.test(row.id) || !Number.isSafeInteger(row.revision) ||
+      row.revision < 1 || row.kind !== "Management Approval Submission" || !Array.isArray(row.outstanding) ||
+      !row.outstanding.length || ![row.sale,row.client,...row.outstanding].every(x => typeof x === "string" && x.trim()) ||
+      !["pending","received","returned"].includes(row.status) ||
+      (mode === "approve" && row.status !== "received") || (mode === "return" && row.status !== "returned") ||
+      (expected && (expected.id !== row.id || expected.revision !== row.revision || expected.sale !== row.sale ||
+        expected.client !== row.client || JSON.stringify(expected.outstanding) !== JSON.stringify(row.outstanding)))) return null;
+  return row;
+}
