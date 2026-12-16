@@ -10,7 +10,7 @@ const cutoffPattern = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\
 
 type ReviewOrigin = { origin: string; host: string };
 export type ReviewConfig = ReviewOrigin & { key: string; reviewers: Set<string> };
-export type Admission = { kind: "admitted"; until: number } | { kind: "inactive" | "excluded" | "unavailable" };
+export type Admission = { kind: "admitted"; until: number } | { kind: "excluded"; until: number } | { kind: "inactive" | "unavailable" };
 
 export function reviewOrigin(): ReviewOrigin | null {
   let origin = process.env.YELLO_SALES_REVIEW_ORIGIN ?? "";
@@ -103,14 +103,14 @@ export async function verifyReview(config: ReviewConfig, token: string): Promise
     }
     const until = Math.min(claims.expiry * 1000, value.not_after === null ? Infinity : Date.parse(value.not_after));
     if (until <= Date.now()) return { kind: "inactive" };
-    return config.reviewers.has(claims.actor) ? { kind: "admitted", until } : { kind: "excluded" };
+    return config.reviewers.has(claims.actor) ? { kind: "admitted", until } : { kind: "excluded", until };
   } catch {
     return { kind: "unavailable" };
   }
 }
 
 export function currentAdmission(admission: Admission): Admission["kind"] {
-  return admission.kind === "admitted" && admission.until <= Date.now() ? "inactive" : admission.kind;
+  return "until" in admission && admission.until <= Date.now() ? "inactive" : admission.kind;
 }
 
 export async function passwordSignIn(config: ReviewConfig, email: string, password: string) {
@@ -140,4 +140,25 @@ export async function retireReview(config: ReviewConfig, token: string) {
   } catch {
     return false;
   }
+}
+
+type Assignment = { lead: string; client: string; sale: string; until: number };
+
+// Only after original-user verification. This never confers reviewer admission.
+export async function assignments(config: ReviewConfig, token: string, admission: Admission): Promise<Assignment[]> {
+  if (!("until" in admission) || admission.until <= Date.now()) return [];
+  const response = await provider(config, "/rest/v1/rpc/yello_assigned_submissions", {}, token);
+  if (!response.ok) throw Error("Assignment check unavailable");
+  const rows = await response.json();
+  if (!Array.isArray(rows)) throw Error("Invalid assignment response");
+  const seen = new Set<string>();
+  return rows.map(row => {
+    if (!row || ![row.lead, row.client, row.sale].every(v => typeof v === "string" && v.trim() === v && v.length && v.length <= 128)
+        || !Number.isSafeInteger(row.until)) throw Error("Invalid assignment");
+    const key = JSON.stringify([row.lead, row.client]);
+    const until = Math.min(row.until, admission.until);
+    if (seen.has(key) || until <= Date.now()) throw Error("Ambiguous or expired assignment");
+    seen.add(key);
+    return { lead: row.lead, client: row.client, sale: row.sale, until };
+  });
 }

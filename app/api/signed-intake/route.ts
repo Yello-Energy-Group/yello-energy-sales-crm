@@ -1,6 +1,6 @@
 import { hostedReview } from "@/lib/hosting/profile";
 import { privateHeaders } from "@/lib/hosting/responses";
-import { currentAdmission, requestToken, reviewConfig, sameOrigin, verifyReview } from "@/lib/hosting/session";
+import { assignments, currentAdmission, requestToken, reviewConfig, sameOrigin, verifyReview } from "@/lib/hosting/session";
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const key = (s: unknown) => typeof s === "string" && s.length <= 128 && !!s.trim() && s.trim() === s;
@@ -14,7 +14,8 @@ export async function POST(request: Request) {
   try {
     const token = requestToken(request.headers);
     const admission = await verifyReview(config, token);
-    if (currentAdmission(admission) !== "admitted") return reply(null, 403);
+    const kind = currentAdmission(admission);
+    if (kind !== "admitted" && kind !== "excluded") return reply(null, 403);
     const raw = await request.text();
     if (raw.length > 2048) return reply(null, 400);
     const input = JSON.parse(raw);
@@ -25,16 +26,24 @@ export async function POST(request: Request) {
     if ((!rep && !["queue", "approve", "return"].includes(mode)) ||
         (rep ? !key(lead) || !key(client) : lead !== null || client !== null) ||
         (write ? typeof id !== "string" || !uuid.test(id) : id !== null)) return reply(null, 400);
+    if (!rep && kind !== "admitted") return reply(null, 403);
+    const scoped = kind === "excluded";
+    const exact = async () => (await assignments(config, token, admission))
+      .find(row => row.lead === lead && row.client === client);
+    const assigned = scoped ? await exact() : undefined;
+    if (scoped && !assigned) return reply(null, 403);
     const response = await fetch("https://bbkgwqoigmznxirztkii.supabase.co/rest/v1/rpc/yello_signed_intake", {
       method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(8000),
       headers: { apikey: config.key, Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify({ p_mode: mode, p_lead: lead, p_client: client, p_id: id }),
     });
-    if (!response.ok || currentAdmission(admission) !== "admitted") return reply(null, 503);
+    if (!response.ok) return reply(null, 503);
     const rows = await response.json();
+    if (currentAdmission(admission) !== kind || (assigned && (await exact())?.sale !== assigned.sale))
+      return reply(null, 403);
     if (!Array.isArray(rows) || (write && rows.length !== 1)) return reply(null, 503);
     const output = rows.map(row => {
-      if (!row || typeof row.id !== "string" || !uuid.test(row.id) || (write && row.id !== id) ||
+      if (!row || (assigned && row.sale !== assigned.sale) || typeof row.id !== "string" || !uuid.test(row.id) || (write && row.id !== id) ||
           !key(row.sale) || !key(row.client) || (rep && row.client !== client) ||
           !Number.isSafeInteger(row.revision) || row.revision < 1 || !Array.isArray(row.outstanding) ||
           !row.outstanding.every((v: unknown) => typeof v === "string" && v.trim()) ||

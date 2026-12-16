@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { hostedReview, sessionStatusPath, signInPath, signOutPath } from "@/lib/hosting/profile";
 import { privateHeaders, reviewError } from "@/lib/hosting/responses";
 import { plainReviewDocumentCsp, renderSignInDocument, reviewDocumentCsp } from "@/lib/hosting/review-document";
-import { currentAdmission, isReadMethod, passwordSignIn, requestToken, retireReview, reviewConfig, reviewOrigin, sameHost, sameOrigin, sessionCookie, verifyReview } from "@/lib/hosting/session";
+import { assignments, currentAdmission, isReadMethod, passwordSignIn, requestToken, retireReview, reviewConfig, reviewOrigin, sameHost, sameOrigin, sessionCookie, verifyReview } from "@/lib/hosting/session";
 
 const formLimit = 8192;
 const signInNotices = {
   malformed: "Check your email and password and submit the sign-in form again.",
   rejected: "Sales CRM sign-in was rejected.",
-  excluded: "Sales CRM reviewer access denied.",
+  excluded: "No active submission assignment or Sales reviewer access.",
   throttled: "Too many sign-in attempts. Try again shortly.",
   unverified: "The Sales CRM session could not be verified. Try again.",
   "review-unavailable": "Sales CRM review is temporarily unavailable. Retry before signing in.",
@@ -151,6 +151,11 @@ export async function proxy(request: NextRequest) {
       : signInForm(status, signInNotices[name], retryAfter);
     if (kind === "admitted") return redirect(config.origin, "/");
     if (kind === "unavailable") return failure("review-unavailable", 503);
+    if (kind === "excluded") {
+      try {
+        if ((await assignments(config, token, admission)).length) return redirect(config.origin, "/assigned-submissions");
+      } catch { return failure("review-unavailable", 503); }
+    }
     if (!fields) {
       if (kind === "excluded") return failure("excluded", 403);
       const notice = request.method === "GET" ? request.nextUrl.searchParams.get("notice") : null;
@@ -161,7 +166,17 @@ export async function proxy(request: NextRequest) {
       const result = await passwordSignIn(config, fields.email, fields.password);
       if (result.kind === "rejected") return failure("rejected", 401);
       if (result.kind === "throttled") return failure("throttled", 429, result.retryAfter);
-      const nextAdmission = currentAdmission(await verifyReview(config, result.token));
+      const verified = await verifyReview(config, result.token);
+      const nextAdmission = currentAdmission(verified);
+      if (nextAdmission === "excluded") {
+        try {
+          if ((await assignments(config, result.token, verified)).length)
+            return redirect(config.origin, "/assigned-submissions", result.token);
+        } catch {
+          await retireReview(config, result.token);
+          return failure("review-unavailable", 503);
+        }
+      }
       if (nextAdmission === "admitted") return redirect(config.origin, "/", result.token);
       await retireReview(config, result.token);
       if (nextAdmission === "excluded") return failure("excluded", 403);
@@ -171,6 +186,24 @@ export async function proxy(request: NextRequest) {
     }
   }
 
+  const assignedPage = path === "/assigned-submissions";
+  const assignedStatus = path === "/api/assigned-session";
+  const assignedList = path === "/api/assigned-submissions";
+  const repRead = safe && (assignedPage || assignedStatus || assignedList ||
+    /^\/_next\/static\/[a-zA-Z0-9_./~%()\[\]-]+\.(js|css|woff2)$/.test(path));
+  const repPost = request.method === "POST" && (path === "/api/manual-pdf" || path === "/api/signed-intake");
+  if ((kind === "excluded" && (repRead || repPost)) ||
+      (kind === "admitted" && safe && (assignedStatus || assignedList))) {
+    try {
+      const rows = await assignments(config, token, admission);
+      if (!rows.length) return reviewError("excluded");
+      if (assignedStatus) return new NextResponse(null, { status: 204, headers: privateHeaders });
+      if (assignedList) return NextResponse.json(rows, { headers: privateHeaders });
+      const next = NextResponse.next();
+      for (const [name, value] of Object.entries(privateHeaders)) next.headers.set(name, value);
+      return next;
+    } catch { return reviewError("unavailable"); }
+  }
   if (kind !== "admitted") {
     if (!document) return reviewError(kind);
     if (kind === "inactive") return redirect(config.origin, signInPath);
