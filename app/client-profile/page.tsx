@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import { hostedReview } from "@/lib/hosting/profile";
+import { SignedHandoff } from "@/components/signed-handoff";
 import { useSearchParams } from "next/navigation";
 import Link from "@/components/review-link";
 import { previewLeads } from "@/app/lead-management/page";
@@ -1015,7 +1017,13 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
             </div>
           </section>
         );
-      case "submission":
+      case "submission": {
+        const exactProfile = params.get("leadId") === selectedLeadId &&
+          savedProfiles.some(p => p.leadId === selectedLeadId && p.clientId === clientRecordId);
+        const handoff = exactProfile ?
+          <SignedHandoff key={JSON.stringify([selectedLeadId, clientRecordId, salesSubmissionMode])}
+            lead={selectedLeadId} client={clientRecordId} readOnly={!salesSubmissionMode} /> :
+          <p role="status">Open a saved client with an exact lead and client reference to check signed submissions.</p>;
         if (!salesSubmissionMode) {
           const submissionStatus = dealSubmitted ? "Submitted" : manualApprovalRequested ? "Management Review" : "Not Submitted";
           const outcomeUpdatedAt = dealOutcome.updatedAt
@@ -1030,20 +1038,20 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                 <article><span>Rep Name</span><strong>{dealOutcome.repName}</strong></article>
                 <article><span>Deal Status</span><strong>{dealOutcome.outcome ?? "Awaiting Outcome"}</strong></article>
                 <article><span>Status Last Updated</span><strong>{outcomeUpdatedAt}</strong></article>
-                <article><span>Contract</span><strong>{contractSigned ? "Signed contract recorded" : "Awaiting signed contract"}</strong></article>
+                {!hostedReview && <><article><span>Contract</span><strong>{contractSigned ? "Signed contract recorded" : "Awaiting signed contract"}</strong></article>
                 <article><span>Submission Path</span><strong>{submissionPath === "approved" ? "Approved Submission" : submissionPath === "management" ? "Management Approval Submission" : "Not selected"}</strong></article>
-                <article><span>Last Submission Update</span><strong>{submissionPath ? "Date and time recorded with submission" : "No submission update"}</strong></article>
+                <article><span>Last Submission Update</span><strong>{submissionPath ? "Date and time recorded with submission" : "No submission update"}</strong></article></>}
               </div>
-              <div className="cp-submission-history-timeline">
+              {hostedReview ? handoff : <div className="cp-submission-history-timeline">
                 <article className="complete"><b>1</b><div><span>Signed Contract</span><strong>{contractSigned ? "Recorded" : "Awaiting"}</strong><small>Source document attached to the client record.</small></div></article>
                 <article className={submissionPath ? "complete" : "current"}><b>2</b><div><span>Sale Submission</span><strong>{submissionPath ? submissionStatus : "No submission recorded"}</strong><small>{submissionPath ? "The submitted pathway and outcome are retained here." : "Use Sales Submission from the sidebar when the order is ready."}</small></div></article>
                 <article className={dealOutcome.outcome ? "complete" : "pending"}><b>3</b><div><span>Outcome</span><strong>{dealOutcome.outcome ?? (manualApprovalRequested ? "Awaiting management" : "Not available")}</strong><small>Deal integration supplies the final Won, Nurture or Lost outcome.</small></div></article>
-              </div>
-              <Link className="cp-open-sale-submission" href={`/sales-submission?leadId=${selectedLeadId}`}>Open Sale Submission →</Link>
+              </div>}
+              <Link className="cp-open-sale-submission" href={`/sales-submission?leadId=${encodeURIComponent(selectedLeadId)}`}>Open Sale Submission →</Link>
             </section></>
           );
         }
-        if (submissionPath && submissionMessageIndex !== null) {
+        if (!hostedReview && submissionPath && submissionMessageIndex !== null) {
           const celebration = submissionMessages[submissionMessageIndex];
           return <section className={`cp-submission-success ${submissionPath}`}>
             <div className="cp-celebration-sparks" aria-hidden="true"><i/><i/><i/><i/><i/><i/></div>
@@ -1072,7 +1080,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
               <div className="cp-submission-review-items">{activeSubmissionChecklist.items.map((item) => <label key={item.id} className={profileSectionChecks[item.id] ? "checked" : ""}><input type="checkbox" checked={Boolean(profileSectionChecks[item.id])} onChange={() => setProfileSectionChecks((current) => ({ ...current, [item.id]: !current[item.id] }))} /><span><b>{item.label}</b><small>{item.value}</small></span><em>{profileSectionChecks[item.id] ? "Checked" : "Review"}</em></label>)}</div>
             </div>
           </section>
-          <section className="cp-final-submission">
+          {hostedReview ? handoff : <section className="cp-final-submission">
             <header><span>FINAL REP DECLARATION</span><h3>Confirm the Sale Before Handover.</h3><p>This confirmation applies to either submission path below.</p></header>
             <label className="cp-final-disclaimer"><input type="checkbox" checked={repDeclaration} disabled={dealSubmitted} onChange={() => setRepDeclaration((current) => !current)} /><span><b>Rep Disclaimer</b>I confirm that I have reviewed the available sale information, every completed item is correct and accurate, every outstanding item is recorded, and missing items remain my responsibility until supplied.</span></label>
             <div className="cp-submission-choice-tabs">
@@ -1087,8 +1095,9 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
               </article>
             </div>
             {manualApprovalRequested && <small className="cp-submission-confirmation">Recorded under Approvals → Submission Approvals. Every outstanding item remains visible and assigned to the rep until supplied and verified.</small>}
-          </section></>
+          </section>}</>
         );
+      }
     }
   }
 

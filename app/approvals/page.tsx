@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import { hostedReview } from "@/lib/hosting/profile";
+import { SignedHandoff } from "@/components/signed-handoff";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import { useEffect, useMemo, useState } from "react";
@@ -66,20 +68,20 @@ export default function ApprovalsPage() {
   const [submissionApprovalStatus, setSubmissionApprovalStatus] = useState<SubmissionApprovalStatus>("Pending Manual Review");
   const isFinanceOpen = financeStatus === "Pending" || financeStatus === "Applied";
   const selectedTemplate = useMemo(() => getProductChangeTemplate(productChangeStatus, messageChannel), [messageChannel, productChangeStatus]);
-  const openCount = Number(priceApprovalStatus === "Pending Management Review") + Number(productChangeStatus === "Pending Management Review") + Number(isFinanceOpen) + Number(submissionApprovalStatus === "Pending Manual Review");
+  const openCount = Number(priceApprovalStatus === "Pending Management Review") + Number(productChangeStatus === "Pending Management Review") + Number(isFinanceOpen) + Number(!hostedReview && submissionApprovalStatus === "Pending Manual Review");
   const tabCounts: Record<ApprovalTab, number> = {
     "Approval Overview": openCount,
     "Price Approvals": Number(priceApprovalStatus === "Pending Management Review"),
     "Product Changes": Number(productChangeStatus === "Pending Management Review"),
     "Finance Applications": Number(isFinanceOpen),
-    "Submission Approvals": Number(submissionApprovalStatus === "Pending Manual Review"),
+    "Submission Approvals": Number(!hostedReview && submissionApprovalStatus === "Pending Manual Review"),
   };
   const approvalQueue = useMemo(() => [
     { id: "APR-PRICE-1048", type: "Price Approval", client: "Aarav Sharma", required: "$13,200 requested price requires management decision", raisedBy: "Jack", dateRaised: "28 Oct 2026", assignedTo: "Management", priority: "High", age: "8 days", lastUpdate: "28 Oct 2026 · Time not recorded", status: priceApprovalStatus, tab: "Price Approvals" as ApprovalTab },
     { id: "APR-PRODUCT-1052", type: "Product Change", client: "Aarav Sharma", required: "Review the proposed replacement against the signed product", raisedBy: "Management", dateRaised: "05 Nov 2026", assignedTo: "Management", priority: "High", age: "Today", lastUpdate: "05 Nov 2026 · Time not recorded", status: productChangeStatus, tab: "Product Changes" as ApprovalTab },
     { id: "APR-FINANCE-1037", type: "Finance Application", client: "Aarav Sharma", required: "Confirm the current Plenti application outcome", raisedBy: "Jack", dateRaised: "18 Oct 2026", assignedTo: "Jack", priority: "Normal", age: "18 days", lastUpdate: approvalDate ? `${approvalDate} · Time not recorded` : "18 Oct 2026 · Time not recorded", status: financeStatus, tab: "Finance Applications" as ApprovalTab },
     { id: "APR-SALE-1038", type: "Submission Approval", client: "Aarav Sharma", required: "Review missing documents and unchecked sale items", raisedBy: "Jack", dateRaised: "18 Oct 2026", assignedTo: "Management", priority: "High", age: "18 days", lastUpdate: "18 Oct 2026 · Time not recorded", status: submissionApprovalStatus, tab: "Submission Approvals" as ApprovalTab },
-  ], [approvalDate, financeStatus, priceApprovalStatus, productChangeStatus, submissionApprovalStatus]);
+  ].filter(row => !hostedReview || row.tab !== "Submission Approvals"), [approvalDate, financeStatus, priceApprovalStatus, productChangeStatus, submissionApprovalStatus]);
   const completedApprovalCount = approvalQueue.filter((request) => request.status === "Approved" || request.status === "Approved · Outstanding Items").length;
   const returnedApprovalCount = approvalQueue.filter((request) => request.status === "Returned to Rep" || request.status === "Declined" || request.status === "Rejected").length;
 
@@ -180,7 +182,7 @@ export default function ApprovalsPage() {
               <div className="ap-send-row"><p><b>48-HOUR NOTICE · LEGAL WORDING TO BE APPROVED</b>The client is asked to respond within 48 hours if they do not accept the change. The draft template states that no response will be treated as acceptance; production use remains blocked until the final disclaimer is approved.</p><button type="button" disabled={messageChannel === "Call" && !callConversation.trim()} onClick={sendProductChangeMessage}>{messageChannel === "Call" ? "Record Call" : `Send ${messageChannel}`}</button></div>
             </section>
             <section className="ap-communication-log"><header><span>CLIENT ACTIVITY · NEWEST TO OLDEST</span><h3>Product Change Communication</h3></header>{clientActivity.length ? <div>{clientActivity.map((entry) => <article key={entry.id}><time>{new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.createdAt))}</time><strong>{entry.person} · {entry.source}</strong><b>{entry.templateName}</b><p>{entry.detail.replace(`${entry.templateName}: `, "")}</p></article>)}</div> : <p>No client communication recorded for this product change.</p>}</section>
-          </section> : activeTab === "Submission Approvals" ? <section className="ap-submission-approval">
+          </section> : activeTab === "Submission Approvals" ? hostedReview ? <SignedHandoff management /> : <section className="ap-submission-approval">
             <header><div><span>APPROVAL SUBMISSION</span><h2>Aarav Sharma</h2><p>Management may approve the sale while keeping every missing item assigned to the rep.</p></div><em>{submissionApprovalStatus}</em></header>
             <div className="ap-record"><article><span>Client ID</span><strong>CID-001245</strong></article><article><span>Sale / Deal</span><strong>YEL-001245</strong></article><article><span>Assigned Rep</span><strong>Jack</strong></article><article><span>Submitted</span><strong>18 Oct 2026</strong></article><article><span>Submission Type</span><strong>Approval Submission</strong></article><article><span>Open Items</span><strong>3 documents · 2 checks</strong></article></div>
             <div className="ap-missing-grid"><section><span>MISSING SALES DOCUMENTS</span><h3>Rep Follow-Up Required</h3><ul><li>PV Design</li><li>Site Legend</li><li>Signed Contract</li></ul></section><section><span>UNCHECKED SUBMISSION ITEMS</span><h3>Manual Review Required</h3><ul><li>Site Visit evidence and notes</li><li>Product quantities match the contract</li></ul></section></div>
