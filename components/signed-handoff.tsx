@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { ContractUpload } from "./contract-upload";
 import { ManualPdf } from "./manual-pdf";
 
 type Row = { id: string; sale: string; revision: number; client: string; kind: string;
@@ -7,8 +8,8 @@ type Row = { id: string; sale: string; revision: number; client: string; kind: s
 const label = { ready: "Ready for rep declaration", pending: "Awaiting Management approval",
   received: "Received by Work Management", returned: "Returned to rep" };
 
-export function SignedHandoff({ lead = null, client = null, management = false, readOnly = false }:
-  { lead?: string | null; client?: string | null; management?: boolean; readOnly?: boolean }) {
+export function SignedHandoff({ assignedSale, lead = null, client = null, management = false, readOnly = false }:
+  { assignedSale?: string; lead?: string | null; client?: string | null; management?: boolean; readOnly?: boolean }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "saving" | "unknown">("loading");
   const [confirmed, setConfirmed] = useState("");
@@ -46,6 +47,11 @@ export function SignedHandoff({ lead = null, client = null, management = false, 
     {state === "ready" && !readOnly && !management && lead && client &&
       <ManualPdf key={JSON.stringify([lead,client,refresh])} lead={lead} client={client}
         onSaved={() => { setConfirmed(""); setRefresh(n => n+1); }}/>}
+    {state === "ready" && !readOnly && !management && lead && client && assignedSale &&
+      !assignedSale.startsWith("HIST-TEST-") && (!rows.length || (rows.length === 1 &&
+        rows[0].sale === assignedSale && rows[0].status === "returned")) &&
+      <ContractUpload sale={assignedSale} lead={lead} client={client} revision={(rows[0]?.revision ?? 0)+1}
+        onSaved={() => { setState("loading"); setConfirmed(""); setRefresh(n=>n+1); }}/>}
     <div role="status">{state === "loading" ? "Checking signed submissions…" : state === "saving" ? "Saving…" :
       state === "unknown" ? "Status unavailable. Refresh to check before retrying." :
       rows.length ? "" : management ? "No signed exceptions assigned to you." : "No verified signed submission is available for this lead and client."}</div>

@@ -227,7 +227,7 @@ export async function proxy(request: NextRequest) {
   const assignedList = path === "/api/assigned-submissions";
   const repRead = safe && (assignedPage || assignedStatus || assignedList ||
     /^\/_next\/static\/[a-zA-Z0-9_./~%()\[\]-]+\.(js|css|woff2)$/.test(path));
-  const repPost = request.method === "POST" && (path === "/api/manual-pdf" || path === "/api/signed-intake");
+  const repPost = request.method === "POST" && (path === "/api/upload-contract" || path === "/api/manual-pdf" || path === "/api/signed-intake");
   if ((kind === "excluded" && (repRead || repPost)) ||
       (kind === "admitted" && safe && (assignedStatus || assignedList))) {
     try {

@@ -52,6 +52,6 @@ export default function AssignedSubmissions() {
         {rows.map(row => <option key={row.sale} value={row.sale}>{row.sale}</option>)}
       </select></label>}
     {active && <SignedHandoff key={JSON.stringify([active.sale, active.lead, active.client])}
-      lead={active.lead} client={active.client}/>}
+      assignedSale={active.sale} lead={active.lead} client={active.client}/>}
   </main>;
 }

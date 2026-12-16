@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 
-const prompts = {
+export const prompts = {
   signature: "I saw the customer’s signature and entered the acceptance date shown on this document.",
   customerSite: "Customer and installation details match.",
   productsQuantities: "Products, quantities and extras match.",
