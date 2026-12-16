@@ -70,9 +70,11 @@ function DocumentCheck({ row, scope }: { row: Candidate; scope: Scope }) {
         <p>Only the file fingerprint is sent. The PDF stays on this device.</p>
         {file && <div key={selection}>
           <label>Customer acceptance date<input name="date" type="date" required/></label>
+          <p>Confirm the signature, date, customer and site before saving. Leave any other unverified checks unticked.
+            They will stay outstanding for Management along with the items above. Review and declare the submission after saving.</p>
           {Object.entries(prompts).map(([key, label]) => <label key={key}>
-            <input type="checkbox" required name={key}/>{label}</label>)}
-          <button type="submit">Save PDF verification</button>
+            <input type="checkbox" required={key === "signature" || key === "customerSite"} name={key}/>{label}</label>)}
+          <button type="submit">Save PDF review</button>
         </div>}
       </fieldset>
       {error && <p role="alert">Verification unconfirmed. Check the original file and date, then refresh the submission before retrying.</p>}
