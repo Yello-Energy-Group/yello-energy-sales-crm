@@ -172,7 +172,6 @@ const repItems: NavGroup[] = [
     label: "2 · CLIENT PROFILE",
     items: [
       { id: "r-client", key: "client-profile", href: "/client-profile", icon: "◆", label: "Client Profile" },
-      { id: "r-client-steps", icon: "└", label: "Details · Activity · History", status: "inside" },
     ],
   },
   {
