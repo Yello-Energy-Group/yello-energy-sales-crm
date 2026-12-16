@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { ManualPdf } from "./manual-pdf";
 
 type Row = { id: string; sale: string; revision: number; client: string; kind: string;
   outstanding: string[]; status: "ready" | "pending" | "received" | "returned" };
@@ -42,6 +43,9 @@ export function SignedHandoff({ lead = null, client = null, management = false, 
   }
   return <section className={management ? "ap-submission-approval" : "cp-final-submission"}>
     <header><h3>{management ? "Submission Approvals" : "Signed sale handover"}</h3></header>
+    {state === "ready" && !readOnly && !management && lead && client &&
+      <ManualPdf key={JSON.stringify([lead,client,refresh])} lead={lead} client={client}
+        onSaved={() => { setConfirmed(""); setRefresh(n => n+1); }}/>}
     <div role="status">{state === "loading" ? "Checking signed submissions…" : state === "saving" ? "Saving…" :
       state === "unknown" ? "Status unavailable. Refresh to check before retrying." :
       rows.length ? "" : management ? "No signed exceptions assigned to you." : "No verified signed submission is available for this lead and client."}</div>
