@@ -5,7 +5,8 @@ import { plainReviewDocumentCsp, renderSignInDocument, reviewDocumentCsp } from 
 import { createHash } from "node:crypto";
 import { singleApproval, assignments, currentAdmission, isReadMethod, passwordSignIn, requestToken, retireReview, reviewConfig, reviewOrigin, sameHost, sameOrigin, sessionCookie, verifyReview } from "@/lib/hosting/session";
 
-const decisionPath = "/assigned-approval";
+const decisionPath = "/approvals";
+const submissionPath = "/sales-submission";
 const formLimit = 8192;
 const signInNotices = {
   malformed: "Check your email and password and submit the sign-in form again.",
@@ -131,7 +132,7 @@ export async function proxy(request: NextRequest) {
       process.env.VERCEL_GIT_COMMIT_REF === "codex/signed-sales-handoff" &&
       request.headers.get("host") === "yello-energy-sales-crm-git-codex-sign-5d0ffb-yello-energy-group.vercel.app" &&
       !sameHost(request.headers, config) &&
-      (path === "/" || path === signInPath || path === "/assigned-submissions" || path === decisionPath)) {
+      (path === "/" || path === signInPath || path === "/assigned-submissions" || path === "/assigned-approval" || path === submissionPath || path === decisionPath)) {
     return redirect(config.origin, path);
   }
   if (!sameHost(request.headers, config) || (!safe && !sameOrigin(request.headers, config))) return reviewError("origin");
@@ -164,7 +165,7 @@ export async function proxy(request: NextRequest) {
     if (kind === "unavailable") return failure("review-unavailable", 503);
     if (kind === "excluded") {
       try {
-        if ((await assignments(config, token, admission)).length) return redirect(config.origin, "/assigned-submissions");
+        if ((await assignments(config, token, admission)).length) return redirect(config.origin, submissionPath);
         if (await singleApproval(config, token, admission)) return redirect(config.origin, decisionPath);
       } catch { return failure("review-unavailable", 503); }
     }
@@ -183,7 +184,7 @@ export async function proxy(request: NextRequest) {
       if (nextAdmission === "excluded") {
         try {
           if ((await assignments(config, result.token, verified)).length)
-            return redirect(config.origin, "/assigned-submissions", result.token);
+            return redirect(config.origin, submissionPath, result.token);
           if (await singleApproval(config, result.token, verified))
             return redirect(config.origin, decisionPath, result.token);
         } catch {
@@ -200,10 +201,30 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // No access to the prototype shell, shared session check or general APIs.
-  if (kind === "excluded" && path === decisionPath) {
+  // Retire the standalone pages. A bookmark never grants access or forwards a POST.
+  if (safe && (path === "/assigned-submissions" || path === "/assigned-approval"))
+    return redirect(config.origin, path === "/assigned-submissions" ? submissionPath : decisionPath);
+  const assignedStatus = path === "/api/assigned-session";
+  const approvalStatus = path === "/api/approval-session";
+  const asset = safe && (path === "/yello-energy-group-logo.jpg" ||
+    /^\/_next\/static\/[a-zA-Z0-9_./~%()\[\]-]+\.(js|css|woff2)$/.test(path));
+  if (kind === "admitted" && safe && (assignedStatus || approvalStatus))
+    return new NextResponse(null, {status:204, headers:{...privateHeaders,"X-Sales-View":"prototype"}});
+  const allowPage = () => {
+    const next = NextResponse.next();
+    for (const [name,value] of Object.entries(privateHeaders)) next.headers.set(name,value);
+    return next;
+  };
+  if (kind === "excluded" && asset) {
     try {
-      if (request.nextUrl.search || (request.method !== "GET" && request.method !== "POST")) return reviewError("excluded");
+      if ((await assignments(config,token,admission)).length || await singleApproval(config,token,admission))
+        return allowPage();
+      return reviewError("excluded");
+    } catch { return reviewError("unavailable"); }
+  }
+  if (kind === "excluded" && (path === decisionPath || (safe && (approvalStatus || path === "/api/approval-detail")))) {
+    try {
+      if ((request.nextUrl.search && !safe) || (request.method !== "GET" && request.method !== "POST")) return reviewError("excluded");
       const row = await singleApproval(config, token, admission);
       if (!row) return reviewError("excluded");
       const binding = createHash("sha256").update(JSON.stringify([token,row.id,row.revision])).digest("hex");
@@ -216,33 +237,22 @@ export async function proxy(request: NextRequest) {
         if (!mode || !await singleApproval(config, token, admission, mode, row)) return reviewError("excluded");
         return redirect(config.origin, decisionPath);
       }
-      const escapeText = (value: string) => value.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
-      const action = row.status === "pending" ?
-        `<form method="post" action="${decisionPath}"><input type="hidden" name="binding" value="${binding}">
-        <button name="decision" value="return">Return to Rep</button>
-        <button name="decision" value="approve">Approve Sale With Outstanding Items</button></form>` :
-        row.status === "received" ? "<p>Received by Work Management</p>" : "<p>Returned to rep</p>";
-      return documentResponse(`<!doctype html><html lang="en"><head><meta charset="utf-8">
-        <meta http-equiv="refresh" content="30"><title>Submission Approvals</title></head><body>
-        <main><h1>Submission Approvals</h1><h2>${escapeText(row.sale)} · Revision ${row.revision}</h2>
-        <p>Client ${escapeText(row.client)}</p><h3>Outstanding items remain open</h3>
-        <ul>${row.outstanding.map(x => "<li>" + escapeText(x) + "</li>").join("")}</ul>${action}
-        <a href="${signOutPath}">Sign out</a></main></body></html>`,200);
+      if (approvalStatus) return new NextResponse(null,{status:204,headers:{...privateHeaders,"X-Sales-View":"decision"}});
+      if (path === "/api/approval-detail")
+        return NextResponse.json({sale:row.sale,revision:row.revision,client:row.client,outstanding:row.outstanding,
+          status:row.status,binding}, {headers:privateHeaders});
+      return allowPage();
     } catch { return reviewError("unavailable"); }
   }
-
-  const assignedPage = path === "/assigned-submissions";
-  const assignedStatus = path === "/api/assigned-session";
   const assignedList = path === "/api/assigned-submissions";
-  const repRead = safe && (assignedPage || assignedStatus || assignedList ||
-    /^\/_next\/static\/[a-zA-Z0-9_./~%()\[\]-]+\.(js|css|woff2)$/.test(path));
+  const repRead = safe && (path === submissionPath || assignedStatus || assignedList);
   const repPost = request.method === "POST" && (path === "/api/upload-contract" || path === "/api/manual-pdf" || path === "/api/signed-intake");
   if ((kind === "excluded" && (repRead || repPost)) ||
       (kind === "admitted" && safe && (assignedStatus || assignedList))) {
     try {
       const rows = await assignments(config, token, admission);
       if (!rows.length) return reviewError("excluded");
-      if (assignedStatus) return new NextResponse(null, { status: 204, headers: privateHeaders });
+      if (assignedStatus) return new NextResponse(null, { status: 204, headers: {...privateHeaders,"X-Sales-View":"assignment"} });
       if (assignedList) return NextResponse.json(rows, { headers: privateHeaders });
       const next = NextResponse.next();
       for (const [name, value] of Object.entries(privateHeaders)) next.headers.set(name, value);

@@ -23,7 +23,7 @@ const source = readFileSync(join(root, "app", "client-profile", "page.tsx"), "ut
 const styles = readFileSync(join(root, "app", "client-profile", "client-profile.css"), "utf8");
 const rules = readFileSync(join(root, "docs", "BUSINESS_RULES.md"), "utf8");
 
-for (const label of ["Client", "Project", "Grid", "Documents", "Product", "Price", "Activity Log", "Outcome"]) {
+for (const label of ["Client", "Project", "Grid", "Documents", "Product", "Price", "Activity Log", "Client Recap"]) {
   assert.ok(source.includes(`short: "${label}"`), `Missing Client Profile tab: ${label}`);
 }
 
@@ -63,8 +63,8 @@ assert.ok(source.includes("Single Line Diagram (SLD)") && source.includes("Volta
 assert.ok(source.includes("These are upload results, not selections") && source.includes("A label turns green after its matching file is uploaded"), "Document labels must be read-only upload results.");
 assert.ok(source.includes("Preferred Name - Document Type - Number") && source.includes(" - Meter 2"), "Document naming instructions are missing.");
 assert.ok(source.includes('className="save"') && source.includes("Save &amp; Continue"), "Progressive Save and Save & Continue must both be available.");
-assert.ok(source.indexOf('short: "Activity Log"') > source.indexOf('short: "Outcome"'), "Activity Log must be the final Client Profile tab.");
-assert.ok(source.includes('const locked = !contractSigned && ["product", "price", "submission"].includes(section.key)'), "Product, Price and Outcome must stay locked until a signed contract is uploaded.");
+assert.ok(source.indexOf('short: "Activity Log"') > source.indexOf('short: "Client Recap"'), "Activity Log must be the final Client Profile tab.");
+assert.ok(source.includes('const locked = !canViewSoldSections && ["product", "price", "submission"].includes(section.key)'), "Product, Price and Outcome must stay locked until the deal is won and submitted.");
 assert.ok(!source.includes('{ name: "Aarav signed contract.pdf", label: "Signed Contract" }'), "Review data must not fabricate a signed contract that unlocks protected tabs.");
 assert.ok(styles.includes(".cp-submission-history>header h3{color:#fff!important}"), "Deal Outcome heading must retain readable contrast.");
 assert.ok(source.includes("OFP BALANCE") && source.includes("Final OFP Balance"), "Price reconciliation must retain OFP and final OFP balances.");

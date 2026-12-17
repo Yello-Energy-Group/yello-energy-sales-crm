@@ -36,6 +36,7 @@ type CrmSidebarNavProps = {
   active: CrmNavPage;
   activeClass?: string;
   previewRep?: string;
+  restricted?: boolean;
   view: "management" | "rep";
 };
 
@@ -172,7 +173,6 @@ const repItems: NavGroup[] = [
     label: "2 · CLIENT PROFILE",
     items: [
       { id: "r-client", key: "client-profile", href: "/client-profile", icon: "◆", label: "Client Profile" },
-      { id: "r-client-steps", icon: "└", label: "Details · Activity · History", status: "inside" },
     ],
   },
   {
@@ -257,7 +257,7 @@ const repItems: NavGroup[] = [
   },
 ];
 
-export function CrmSidebarNav({ active, activeClass = "active", view, previewRep }: CrmSidebarNavProps) {
+export function CrmSidebarNav({ active, activeClass = "active", view, previewRep, restricted }: CrmSidebarNavProps) {
   const items = view === "management" ? managementItems : repItems;
   const calculatorActive = active === "stc-calculator" || active === "prc-calculator" || active === "finance-calculator";
   const classFor = (key: CrmNavPage) => key === active || (key === "finance-calculator" && calculatorActive) ? activeClass : undefined;
@@ -265,19 +265,19 @@ export function CrmSidebarNav({ active, activeClass = "active", view, previewRep
   return (
     <nav className={`crm-view-${view}`} aria-label={`${view === "management" ? "Management" : "Rep"} CRM navigation`}>
       <span className="crm-nav-label">1 · DASHBOARDS</span>
-      <Link href="/management-dashboard" className={`crm-nav-pinned ${view === "management" ? "crm-nav-pinned-active" : ""}`}><span>▣</span>Management View</Link>
-      <Link href="/rep-dashboard" className={`crm-nav-pinned ${view === "rep" ? "crm-nav-pinned-active" : ""}`}><span>▶</span>Rep View</Link>
+      {restricted ? <><span className="crm-nav-static">Management View</span><span className="crm-nav-static">Rep View</span></> : <><Link href="/management-dashboard" className={`crm-nav-pinned ${view === "management" ? "crm-nav-pinned-active" : ""}`}><span>▣</span>Management View</Link>
+      <Link href="/rep-dashboard" className={`crm-nav-pinned ${view === "rep" ? "crm-nav-pinned-active" : ""}`}><span>▶</span>Rep View</Link></>}
       {items.map((group) => (
         <details className="crm-nav-section" open={group.items.some((item) => item.key ? Boolean(classFor(item.key)) : false)} key={`${view}-${group.label}`}>
           <summary className="crm-nav-group"><span>{group.label}</span><b aria-hidden="true">⌄</b></summary>
           <div className="crm-nav-links">
-            {group.items.map((item) => item.href && item.key ? (
+            {group.items.map((item) => item.href && item.key && (!restricted || active === item.key) ? (
               <Link href={item.id === "r-notifications" && previewRep ? `/rep-notifications?rep=${encodeURIComponent(previewRep)}` : item.href} className={`crm-nav-subitem ${classFor(item.key) ?? ""}`} key={`${view}-${item.id}`}>
                 <span>{item.icon}</span><em>{item.label}</em>
               </Link>
             ) : (
               <span className={`crm-nav-static crm-nav-${item.status ?? "planned"}`} key={`${view}-${item.id}`}>
-                <i>{item.icon}</i><em>{item.label}</em><b>{item.status === "inside" ? "IN PAGE" : "PLANNED"}</b>
+                <i>{item.icon}</i><em>{item.label}</em><b>{item.status === "inside" ? "IN PAGE" : restricted && item.href ? "LOCKED" : "PLANNED"}</b>
               </span>
             ))}
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { SalesWorkspace } from "@/components/sales-workspace";
 import Image from "next/image";
 import { hostedReview } from "@/lib/hosting/profile";
 import { SignedHandoff } from "@/components/signed-handoff";
@@ -48,6 +49,10 @@ function getProductChangeTemplate(status: ProductChangeApprovalStatus, channel: 
 }
 
 export default function ApprovalsPage() {
+  return <SalesWorkspace page="decision"><PrototypeApprovals/></SalesWorkspace>;
+}
+
+function PrototypeApprovals() {
   const { open: admitRequest, cancel: cancelRequest } = useReviewAdmission();
   const [activeTab, setActiveTab] = useState<ApprovalTab>("Approval Overview");
   function openApproval(tab: ApprovalTab) {

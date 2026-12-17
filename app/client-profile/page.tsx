@@ -29,6 +29,8 @@ type SectionKey =
   | "activity"
   | "submission";
 
+type ProfileSection = SectionKey | "installation-progress";
+
 type SiteType = "Residential" | "Commercial";
 type ResidentialBuildingType = "Torrens Title" | "Residential - New Build" | "Townhouse" | "Duplex - Strata" | "Villa Strata";
 type StrataManagedChoice = "" | "Yes" | "No";
@@ -78,6 +80,7 @@ type ClientProfileSummary = {
   stage: ClientStage;
   creationDate: string;
   wonAt?: string;
+  submission?: { at: string; path: SubmissionPath; signed: boolean; repName?: string };
   lastActivity: string | null;
   lastNote: string;
 };
@@ -95,7 +98,7 @@ const sections: { key: SectionKey; label: string; short: string }[] = [
   { key: "documents", label: "Document Information", short: "Documents" },
   { key: "product", label: "Product Information", short: "Product" },
   { key: "price", label: "Price Information", short: "Price" },
-  { key: "submission", label: "Deal Outcome", short: "Outcome" },
+  { key: "submission", label: "Client Recap", short: "Client Recap" },
   { key: "activity", label: "Client Activity Log", short: "Activity Log" },
 ];
 
@@ -134,6 +137,12 @@ const sampleProfiles: ClientProfileSummary[] = sampleNames.map((name, index) => 
   postcode: "",
   systemType: (index % 3 === 0 ? "PV + Battery" : index % 3 === 1 ? "PV Only" : "Battery Only") as ContractSystemType,
   stage: (index % 5 === 0 ? "Deal" : index % 5 === 1 ? "Nurture" : "Leads") as ClientStage,
+  ...((name === "Liam Taylor" || name === "Grace Martin") && {
+    stage: "Sale" as const,
+    systemType: "PV + Battery" as const,
+    submission: { at: "2026-12-16T10:00:00+11:00", path: "approved" as const, signed: true, repName: "Jack" },
+    wonAt: "2026-12-16T09:00:00+11:00",
+  }),
   creationDate: new Date(Date.UTC(2026, 9, index + 1)).toISOString(),
   lastActivity: null,
   lastNote: index === 0
@@ -266,11 +275,13 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const [registerQuery, setRegisterQuery] = useState("");
   const [registerStage, setRegisterStage] = useState<ClientStage | "All">("All");
   const [registerYear, setRegisterYear] = useState("All");
+  const [draftYear, setDraftYear] = useState("All");
+  const [draftQuery, setDraftQuery] = useState("");
   const [registerPage, setRegisterPage] = useState(1);
   const [savedProfiles, setSavedProfiles] = useState<ClientProfileSummary[]>([]);
   const [clientRecordId, setClientRecordId] = useState(defaultClientId);
   const [profileCreatedAt, setProfileCreatedAt] = useState("2026-10-18T09:00:00+11:00");
-  const [activeSection, setActiveSection] = useState<SectionKey>(salesSubmissionMode ? "submission" : "client");
+  const [activeSection, setActiveSection] = useState<ProfileSection>(salesSubmissionMode ? "submission" : "client");
   const [siteType, setSiteType] = useState<SiteType>("Residential");
   const [siteVisitStatus, setSiteVisitStatus] = useState<SiteVisitStatus>("Visit Done");
   const [residentialBuildingType, setResidentialBuildingType] = useState<ResidentialBuildingType[]>(["Torrens Title"]);
@@ -503,7 +514,10 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const totalExtras = extraSummary.chargedSaleValue + extraSummary.discountApplied;
   const extraBalance = extraSummary.chargedSaleValue;
   const finalOfpBalance = ofpBalance + extraBalance;
-  const clientStage: ClientStage = leadStatus === "Nurture" ? "Nurture"
+  const selectedProfile = savedProfiles.find(p => p.clientId === clientRecordId) ?? sampleProfiles.find(p => p.clientId === clientRecordId);
+  const isWonDeal = selectedProfile?.stage === "Sale";
+  const canViewSoldSections = isWonDeal && Boolean(selectedProfile?.submission?.at);
+  const clientStage: ClientStage = isWonDeal ? "Sale" : leadStatus === "Nurture" ? "Nurture"
     : leadStatus === "Rejected" ? "Lost"
     : leadStatus === "Approved" ? "Deal"
     : "Leads";
@@ -520,13 +534,15 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     postcode: clientPostcode,
     systemType: documents.some((document) => document.label === "Signed Contract") ? contractSystemType : projectSystemType,
     stage: clientStage,
+    wonAt: selectedProfile?.wonAt,
+    submission: selectedProfile?.submission,
     creationDate: profileCreatedAt,
     lastActivity: latestClientActivity,
     lastNote: repActivityEntries[0]?.detail ?? "No client note recorded",
   };
   const registerProfiles = [...(savedProfiles.length ? savedProfiles : [currentProfileSummary]), ...sampleProfiles.filter((sample) => !savedProfiles.some((saved) => saved.clientId === sample.clientId))];
   const normalizedRegisterQuery = registerQuery.trim().toLowerCase();
-  const filteredRegisterProfiles = registerProfiles.filter((profile) => (registerStage === "All" || profile.stage === registerStage) && (registerYear === "All" || (profile.stage === "Sale" && profile.wonAt?.slice(0, 4) === registerYear)) && (!normalizedRegisterQuery || [
+  const matchingProfiles = registerProfiles.filter((profile) => (registerYear === "All" || (profile.stage === "Sale" && profile.wonAt?.slice(0, 4) === registerYear)) && (!normalizedRegisterQuery || [
     profile.preferredName,
     profile.clientId,
     profile.leadId,
@@ -537,6 +553,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     profile.address,
     profile.suburb,
   ].some((value) => value?.toLowerCase().includes(normalizedRegisterQuery))));
+  const filteredRegisterProfiles = matchingProfiles.filter(profile => registerStage === "All" || profile.stage === registerStage);
   const registerPageCount = Math.max(1, Math.ceil(filteredRegisterProfiles.length / 20));
   const currentRegisterPage = Math.min(registerPage, registerPageCount);
   const visibleRegisterProfiles = filteredRegisterProfiles.slice((currentRegisterPage - 1) * 20, currentRegisterPage * 20);
@@ -706,8 +723,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     });
   }
 
-  function showProfileSection(section: SectionKey, show: () => void) {
-    if (!contractSigned && ["product", "price", "submission"].includes(section)) return;
+  function showProfileSection(section: ProfileSection, show: () => void) {
+    if (!canViewSoldSections && ["product", "price", "submission"].includes(section)) return;
     if (section === activeSection) {
       cancelSelection();
       show();
@@ -716,7 +733,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     void admitSelection(show);
   }
 
-  function openProfileSection(section: SectionKey) {
+  function openProfileSection(section: ProfileSection) {
     showProfileSection(section, () => {
       setActiveSection(section);
       setBookingOpen(false);
@@ -744,8 +761,24 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     setMeetingTime("");
   }
 
+  function recordSubmission(path: SubmissionPath) {
+    const profiles = loadSavedProfiles();
+    const existing = profiles.find(profile => profile.clientId === clientRecordId);
+    const at = new Date().toISOString();
+    const updated: ClientProfileSummary = {
+      ...currentProfileSummary,
+      stage: existing?.stage ?? currentProfileSummary.stage,
+      wonAt: existing?.wonAt ?? currentProfileSummary.wonAt,
+      submission: { at, path, signed: contractSigned },
+    };
+    const next = [updated, ...profiles.filter(profile => profile.clientId !== clientRecordId)];
+    window.localStorage.setItem(clientProfileStorageKey, JSON.stringify(next));
+    setSavedProfiles(next);
+  }
+
   function submitDeal() {
     if (!approvedSubmissionReady || dealSubmitted) return;
+    recordSubmission("approved");
     setDealSubmitted(true);
     setSubmissionPath("approved");
     setSubmissionMessageIndex(Math.floor(Math.random() * submissionMessages.length));
@@ -753,6 +786,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
 
   function requestManualApproval() {
     if (reviewCompleteForApproval || !repDeclaration || dealSubmitted || manualApprovalRequested) return;
+    recordSubmission("management");
     setManualApprovalRequested(true);
     setSubmissionPath("management");
     setSubmissionMessageIndex(Math.floor(Math.random() * submissionMessages.length));
@@ -851,6 +885,17 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
 
   function sectionBody() {
     switch (activeSection) {
+      case "installation-progress":
+        if (!isWonDeal) return null;
+        return (
+          <>
+            <div className="cp-section-intro"><div><h2>Installation Progress</h2></div><em>Read only</em></div>
+            <div className="cp-installation-empty">
+              <h3>Installation updates are unavailable</h3>
+              <p>The job status, booked installation date and next step will appear here once Work Management is connected.</p>
+            </div>
+          </>
+        );
       case "client":
         return (
           <>
@@ -1025,22 +1070,29 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
             lead={selectedLeadId} client={clientRecordId} readOnly={!salesSubmissionMode} /> :
           <p role="status">Open a saved client with an exact lead and client reference to check signed submissions.</p>;
         if (!salesSubmissionMode) {
-          const submissionStatus = dealSubmitted ? "Submitted" : manualApprovalRequested ? "Management Review" : "Not Submitted";
+          const record = selectedProfile?.submission;
+          if (!canViewSoldSections || !record) return null;
+          const submissionPath = record.path;
+          const submissionStatus = submissionPath === "approved" ? "Submitted" : "Management Review";
+          const contractSigned = record.signed;
+          const dealOutcome = { outcome: "Won", dealStage: "Won Deal", updatedAt: selectedProfile?.wonAt, repName: record.repName ?? "Not recorded" };
           const outcomeUpdatedAt = dealOutcome.updatedAt
             ? new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short" }).format(new Date(dealOutcome.updatedAt))
             : "No deal status update recorded";
           return (
-            <><div className="cp-section-intro"><div><span>CLIENT RECORD</span><h2>Outcome</h2><p>The current Deal outcome and submission history for this client.</p></div><em>Read only</em></div>
+            <><div className="cp-section-intro"><div><span>CLIENT RECORD</span><h2>Client Recap</h2><p>Client details, latest note and sale history.</p></div><em>Read only</em></div>
             <section className="cp-submission-history">
-              <header><div><span>DEAL OUTCOME</span><h3>{dealOutcome.outcome ?? "Awaiting Outcome"}</h3></div><b>{dealOutcome.dealStage}</b></header>
+              <header><div><span>Client</span><h3>{clientName}</h3></div><b>{dealOutcome.dealStage}</b></header>
               <div className="cp-submission-history-summary">
-                <article><span>Client</span><strong>{clientName}</strong></article>
+                <article><span>System Type</span><strong>{selectedProfile?.systemType || "Not recorded"}</strong></article>
+                <article><span>Location</span><strong>{[clientLocation, clientSuburb].filter(Boolean).join(", ") || "Not recorded"}</strong></article>
+                <article><span>Latest client note</span><strong>{selectedProfile?.lastNote || "No client note recorded"}</strong></article>
                 <article><span>Rep Name</span><strong>{dealOutcome.repName}</strong></article>
                 <article><span>Deal Status</span><strong>{dealOutcome.outcome ?? "Awaiting Outcome"}</strong></article>
                 <article><span>Status Last Updated</span><strong>{outcomeUpdatedAt}</strong></article>
                 {!hostedReview && <><article><span>Contract</span><strong>{contractSigned ? "Signed contract recorded" : "Awaiting signed contract"}</strong></article>
                 <article><span>Submission Path</span><strong>{submissionPath === "approved" ? "Approved Submission" : submissionPath === "management" ? "Management Approval Submission" : "Not selected"}</strong></article>
-                <article><span>Last Submission Update</span><strong>{submissionPath ? "Date and time recorded with submission" : "No submission update"}</strong></article></>}
+                <article><span>Last Submission Update</span><strong>{new Intl.DateTimeFormat("en-AU", {dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney"}).format(new Date(record.at))}</strong></article></>}
               </div>
               {hostedReview ? handoff : <div className="cp-submission-history-timeline">
                 <article className="complete"><b>1</b><div><span>Signed Contract</span><strong>{contractSigned ? "Recorded" : "Awaiting"}</strong><small>Source document attached to the client record.</small></div></article>
@@ -1118,9 +1170,25 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
           <section className="cp-register-hero"><div><span>CLIENT REGISTER</span><h1>Every Client. One Clear Record.</h1><p>Client Profiles are created only from a successfully generated Lead. Profiles are filed under Preferred Name; Legal Name remains protected for the Sales Contract.</p></div><div className="cp-register-hero-actions"><Link className="lead-create" href="/lead-creation?mode=rep">+ Create New Lead</Link><Link className="calendar" href="/rep-leads?view=calendar">▦ Calendar View</Link></div></section>
           <section className="cp-register-panel">
             <header><div><span>MY CLIENTS</span><h2>Open the client before taking the next action.</h2></div><b>{filteredRegisterProfiles.length} PROFILE{filteredRegisterProfiles.length === 1 ? "" : "S"}</b></header>
-            <nav className="cp-register-years" aria-label="Won clients by year"><span className="cp-register-filter-title">YEAR</span>{["All", "2026", "2027", "2028", "2029", "2030"].map((year) => <button key={year} type="button" aria-current={registerYear === year ? "page" : undefined} className={registerYear === year ? "active" : ""} onClick={() => { setRegisterYear(year); setRegisterPage(1); }}>{year === "All" ? "All Years" : year}</button>)}</nav>
-            <nav className="cp-register-statuses" aria-label="Filter clients by status"><span className="cp-register-filter-title">STATUS</span><div>{([['All', 'All Status'], ['Leads', 'Active Leads'], ['Deal', 'Active Deals'], ['Sale', 'Won Deals'], ['Nurture', 'Nurture'], ['Lost', 'Lost']] as const).map(([stage, label]) => <button key={stage} type="button" aria-pressed={registerStage === stage} className={registerStage === stage ? "active" : ""} onClick={() => { setRegisterStage(stage); setRegisterPage(1); }}>{label}</button>)}</div></nav>
-            <div className="cp-register-search"><label><span>SEARCH CLIENTS</span><div><b aria-hidden="true">⌕</b><input value={registerQuery} onChange={(event) => { setRegisterQuery(event.target.value); setRegisterPage(1); }} placeholder="Search by Client Name, Phone No, Address or Suburb" /></div></label></div>
+            <nav className="cp-register-statuses" aria-label="Filter clients by status"><span className="cp-register-filter-title">STATUS</span><div>{([['All', 'All Status'], ['Leads', 'Active Leads'], ['Deal', 'Active Deals'], ['Sale', 'Won Deals'], ['Nurture', 'Nurture'], ['Lost', 'Lost']] as const).map(([stage, label]) => <button key={stage} type="button" aria-pressed={registerStage === stage} className={registerStage === stage ? "active" : ""} onClick={() => { setRegisterStage(stage); setRegisterPage(1); }}><span>{label}</span><strong>{stage === "All" ? matchingProfiles.length : matchingProfiles.filter(profile => profile.stage === stage).length}</strong></button>)}</div></nav>
+            <form className="cp-register-search" onSubmit={event => {
+              event.preventDefault();
+              setRegisterQuery(draftQuery);
+              setRegisterYear(draftYear);
+              setRegisterPage(1);
+            }}>
+              <label><span>SEARCH CLIENTS</span><div><b aria-hidden="true">⌕</b><input value={draftQuery} onChange={event => setDraftQuery(event.target.value)} placeholder="Search by Client Name, Phone No, Address or Suburb" /></div></label>
+              <label className="cp-search-year"><span>YEAR WON</span><select value={draftYear} onChange={event => setDraftYear(event.target.value)}>
+                <option value="All">All Years</option>
+                {Array.from(new Set(["2026", "2027", "2028", "2029", "2030", ...registerProfiles.flatMap(profile => profile.wonAt ? [profile.wonAt.slice(0, 4)] : [])])).sort().map(year => <option key={year}>{year}</option>)}
+              </select></label>
+              <button className="primary" type="submit">Submit</button>
+              <button className="secondary" type="button" onClick={() => {
+                setDraftQuery(""); setRegisterQuery("");
+                setDraftYear("All"); setRegisterYear("All");
+                setRegisterStage("All"); setRegisterPage(1);
+              }}>Clear</button>
+            </form>
             <div className="cp-register-table" role="table" aria-label="Client profiles">
               <div className="cp-register-head" role="row"><span>Client Name / Lead ID / Contact</span><span>System</span><span>Status</span><span>Creation Date</span><span>Last Notes</span><span>Lead Activity</span><span>View Details</span></div>
               {visibleRegisterProfiles.map((profile) => <article key={profile.clientId} role="row">
@@ -1173,10 +1241,31 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
             <footer><span>{meetingTime ? `${meetingDate} · ${meetingTime}` : "Choose an available time above."}</span><button type="button" disabled={!meetingTime} onClick={confirmClientMeeting}>Confirm Meeting</button></footer>
           </section>}
 
-          {!bookingOpen && <div className="cp-layout">
-            {!salesSubmissionMode && <nav className="cp-flow" aria-label="Client profile sections">{sections.map((section, index) => { const complete = isSectionComplete(section.key); const locked = !contractSigned && ["product", "price", "submission"].includes(section.key); const selected = section.key === activeSection; return <button key={section.key} disabled={locked} aria-current={selected ? "step" : undefined} aria-label={locked ? `${section.short} locked until the signed contract is uploaded` : selected ? `${section.short} selected` : section.short} className={locked ? "locked" : selected ? "active" : complete ? "complete" : ""} onClick={() => { if (locked) return; openProfileSection(section.key); }}><b>{locked ? "🔒" : selected || complete ? "✓" : index + 1}</b><span>{section.short}</span></button>; })}</nav>}
+          {!bookingOpen && <div className={`cp-layout${salesSubmissionMode ? "" : " cp-layout-with-navigation"}`}>
+            {!salesSubmissionMode && (
+              <nav className="cp-flow" aria-label="Client profile sections">
+                {sections.map((section, index) => {
+                  const complete = isSectionComplete(section.key);
+                  const locked = !canViewSoldSections && ["product", "price", "submission"].includes(section.key);
+                  const selected = section.key === activeSection;
+                  return (
+                    <button type="button" key={section.key} disabled={locked} aria-current={selected ? "step" : undefined}
+                      aria-label={locked ? `${section.short} locked until the deal is won and submitted` : section.short}
+                      className={locked ? "locked" : selected ? "active" : complete ? "complete" : ""}
+                      onClick={() => openProfileSection(section.key)}>
+                      <b aria-hidden="true">{locked ? "🔒" : selected || complete ? "✓" : index + 1}</b><span>{section.short}</span>
+                    </button>
+                  );
+                })}
+                {isWonDeal && <button type="button" className={`cp-progress-link${activeSection === "installation-progress" ? " active" : ""}`}
+                  aria-current={activeSection === "installation-progress" ? "page" : undefined}
+                  onClick={() => openProfileSection("installation-progress")}>
+                  Installation Progress
+                </button>}
+              </nav>
+            )}
             <div className={`cp-profile-body ${activeSection === "submission" ? "submission-view" : activeSection === "documents" ? "documents-view" : "profile-view"}`}>
-              <section className="cp-card" key={activeSection}>{sectionBody()}{!salesSubmissionMode && !["activity", "submission"].includes(activeSection) && <footer className="cp-actions"><button className="secondary" disabled={activeIndex === 0} onClick={() => goTo(activeIndex - 1)}>← Previous</button><span>{profileSaveMessage || (activeSection === "grid" && !nmiValidationComplete ? nmiError : activeSection === "documents" && !contractSigned ? "Upload the signed contract to unlock Product and Price." : `Saved under Preferred Name · ${clientName || "New Client"}`)}</span><button className="save" type="button" onClick={saveCurrentProfile}>Save</button><button className="primary" disabled={activeIndex === sections.length - 1 || (activeSection === "grid" && !nmiValidationComplete) || (activeSection === "documents" && !contractSigned)} onClick={() => { saveCurrentProfile(); goTo(activeIndex + 1); }}>Save &amp; Continue →</button></footer>}</section>
+              <section className="cp-card" key={activeSection}>{sectionBody()}{!salesSubmissionMode && !["activity", "submission", "installation-progress"].includes(activeSection) && <footer className="cp-actions"><button className="secondary" disabled={activeIndex === 0} onClick={() => goTo(activeIndex - 1)}>← Previous</button><span>{profileSaveMessage || (activeSection === "grid" && !nmiValidationComplete ? nmiError : activeSection === "documents" && !canViewSoldSections ? "Product and Price open after the deal is won and submitted." : `Saved under Preferred Name · ${clientName || "New Client"}`)}</span><button className="save" type="button" onClick={saveCurrentProfile}>Save</button><button className="primary" disabled={activeIndex === sections.length - 1 || (activeSection === "grid" && !nmiValidationComplete) || (activeSection === "documents" && !canViewSoldSections)} onClick={() => { saveCurrentProfile(); goTo(activeIndex + 1); }}>Save &amp; Continue →</button></footer>}</section>
             </div>
           </div>}
         </div>

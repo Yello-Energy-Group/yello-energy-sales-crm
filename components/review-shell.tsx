@@ -9,7 +9,7 @@ const guard = `(() => {
     const current = ++generation;
     mask();
     let status = 0;
-    try { status = (await fetch(location.pathname === "/assigned-submissions" ? "/api/assigned-session" : "${sessionStatusPath}", { cache: "no-store", credentials: "same-origin" })).status; }
+    try { status = (await fetch(location.pathname === "/sales-submission" ? "/api/assigned-session" : location.pathname === "/approvals" ? "/api/approval-session" : "${sessionStatusPath}", { cache: "no-store", credentials: "same-origin" })).status; }
     catch {}
     if (current !== generation) return;
     if (status === 204) root.removeAttribute("data-review-pending");

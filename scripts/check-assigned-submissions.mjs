@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import ts from 'typescript';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -26,7 +27,7 @@ class NextResponse extends Response{
  static next(){return new Response('pass')}
  static redirect(url){return {to:url.pathname, cookies:{set(){}}}}
 }
-const modules={'server-only':{},'next/server':{NextResponse},'@/lib/hosting/review-document':{renderSignInDocument:(_,msg)=>msg}};
+const modules={'node:crypto':{createHash},'server-only':{},'next/server':{NextResponse},'@/lib/hosting/review-document':{renderSignInDocument:(_,msg)=>msg}};
 function load(path){
  const exports={};
  const src=readFileSync(new URL('../'+path+'.ts',import.meta.url),'utf8');
@@ -35,20 +36,29 @@ function load(path){
  modules['@/'+path]=exports;return exports;
 }
 load('lib/hosting/profile');const s=load('lib/hosting/session');load('lib/hosting/responses');
+let decision=null;
+s.singleApproval=async(_config,_token,admission,action='queue',expected)=>{
+ if (admission.kind!=='excluded' || !decision || (expected && expected.id!==decision.id)) return null;
+ if(action==='approve') decision.status='received';
+ return decision;
+};
 const proxy=load('proxy').proxy, pdf=load('app/api/manual-pdf/route').POST, intake=load('app/api/signed-intake/route').POST;
 function req(path,body,login=false){
  const headers={host:'fictional.invalid',origin,accept:'text/html'};
- if(!login)headers.cookie=s.sessionCookie+'='+token;
+ if(!login || path==='/approvals')headers.cookie=s.sessionCookie+'='+token;
  if(body)Object.assign(headers,{'content-type':login?'application/x-www-form-urlencoded':'application/json','content-length':String(body.length)});
  const r=new Request(origin+path,{method:body?'POST':'GET',body,headers});r.nextUrl=new URL(r.url);return r;
 }
 const login=()=>proxy(req('/prototype-sign-in','email=rep%40example.test&password=fixture',true));
-assert.equal((await login()).to,'/assigned-submissions');
-assert.equal(await (await proxy(req('/assigned-submissions'))).text(),'pass');
+assert.equal((await login()).to,'/sales-submission');
+assert.equal((await proxy(req('/assigned-submissions'))).to,'/sales-submission');
+assert.equal((await proxy(req('/assigned-approval'))).to,'/approvals');
+assert.equal((await proxy(req('/api/assigned-session'))).headers.get('X-Sales-View'),'assignment');
+assert.equal(await (await proxy(req('/sales-submission'))).text(),'pass');
 assert.equal((await proxy(req('/api/assigned-session'))).status,204);
 assert.equal((await proxy(req('/api/prototype-session'))).status,403);
 assert.equal((await proxy(req('/'))).status,403);
-assert.equal((await proxy(req('/sales-submission'))).status,403);
+assert.equal((await proxy(req('/approvals'))).status,403);
 assert.deepEqual(await (await proxy(req('/api/assigned-submissions'))).json(),rows);
 const read=(lead='lead')=>pdf(req('/api/manual-pdf',JSON.stringify({lead,client:'client',review:null})));
 assert.equal((await read('other')).status,403);
@@ -63,4 +73,21 @@ rows=[assignment,assignment];assert.equal((await login()).status,503);
 rows=[{...assignment,until:1}];assert.equal((await login()).status,503);
 rows=[assignment];mismatch=true;assert.equal((await login()).status,503);
 mismatch=false;env.YELLO_SALES_REVIEWER_IDS=actor;assert.equal((await login()).to,'/');
+assert.equal((await proxy(req('/api/approval-session'))).headers.get('X-Sales-View'),'prototype');
+env.YELLO_SALES_REVIEWER_IDS=sid;rows=[];
+decision={id:sid,sale:'sale',client:'client',revision:1,status:'pending',outstanding:['missing']};
+assert.equal((await login()).to,'/approvals');
+assert.equal((await proxy(req('/api/approval-session'))).headers.get('X-Sales-View'),'decision');
+assert.equal((await proxy(req('/sales-submission'))).status,403);
+assert.equal(await (await proxy(req('/approvals'))).text(),'pass');
+const detail=await (await proxy(req('/api/approval-detail'))).json();
+assert(!('id' in detail));assert(!JSON.stringify(detail).includes(token));
+const approve=()=>proxy(req('/approvals','binding='+detail.binding+'&decision=approve',true));
+decision.revision=2;
+assert.equal((await approve()).status,403);
+decision.revision=1;
+assert.equal((await approve()).to,'/approvals');
+assert.equal(decision.status,'received');
+decision=null;
+assert.equal((await proxy(req('/approvals'))).status,403);
 console.log('PASS assigned login, scope, session isolation, PDF, intake, Management denial, revocation, duplicate, expiry, mismatch, reviewer');
