@@ -4,6 +4,12 @@ import { hostedReview } from "@/lib/hosting/profile";
 import { CrmSidebarNav } from "./crm-sidebar-nav";
 import { AssignedSales } from "./assigned-sales";
 
+declare global {
+  interface Window {
+    __salesAdmission?: { endpoint: string; pending: Promise<Response> };
+  }
+}
+
 // Both views use the standard prototype routes. Only the server decides
 // which contents the session can open. All actions recheck their own scope.
 export function SalesWorkspace({page, children}:{page:"assignment"|"decision";children:ReactNode}) {
@@ -17,8 +23,10 @@ export function SalesWorkspace({page, children}:{page:"assignment"|"decision";ch
       const current=++generation;
       window.clearTimeout(timer);
       try {
-        const response=await fetch(page==="assignment"?"/api/assigned-session":"/api/approval-session",
-          {cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)});
+        const endpoint=page==="assignment"?"/api/assigned-session":"/api/approval-session";
+        const flight=window.__salesAdmission;
+        const response=await (flight?.endpoint===endpoint ? flight.pending :
+          fetch(endpoint,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)}));
         if(current!==generation)return;
         const scope=response.headers.get("X-Sales-View");
         if(response.status!==204 || (scope!==page && scope!=="prototype"))throw Error();

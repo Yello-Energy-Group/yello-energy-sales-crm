@@ -5,18 +5,35 @@ const guard = `(() => {
   const root = document.documentElement;
   function mask() { root.setAttribute("data-review-pending", ""); }
   let generation = 0;
+  const endpoint = location.pathname === "/sales-submission" ? "/api/assigned-session" :
+    location.pathname === "/approvals" ? "/api/approval-session" : "${sessionStatusPath}";
+  const scoped = endpoint !== "${sessionStatusPath}";
   async function admit() {
     const current = ++generation;
     mask();
     let status = 0;
-    try { status = (await fetch(location.pathname === "/sales-submission" ? "/api/assigned-session" : location.pathname === "/approvals" ? "/api/approval-session" : "${sessionStatusPath}", { cache: "no-store", credentials: "same-origin" })).status; }
-    catch {}
+    try {
+      const pending = fetch(endpoint, {
+        cache: "no-store", credentials: "same-origin", redirect: "error", signal: AbortSignal.timeout(12000)
+      });
+      // Share only a live request on this document. Never cache a permission.
+      if (scoped) window.__salesAdmission = { endpoint, pending };
+      status = (await pending).status;
+    } catch {}
     if (current !== generation) return;
+    delete window.__salesAdmission;
     if (status === 204) root.removeAttribute("data-review-pending");
     else location.replace("${signInPath}");
   }
-  window.addEventListener("pagehide", () => { ++generation; mask(); });
-  window.addEventListener("pageshow", admit);
+  window.addEventListener("pagehide", () => {
+    ++generation;
+    delete window.__salesAdmission;
+    mask();
+  });
+  window.addEventListener("pageshow", event => {
+    if (!scoped || event.persisted) void admit();
+  });
+  if (scoped) void admit();
 })();`;
 
 export function ReviewShellHead() {
