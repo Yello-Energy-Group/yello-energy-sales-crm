@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { support, fileIssue } from "./support-files";
 import { prompts } from "./manual-pdf";
 
 const fields = [
@@ -12,6 +13,8 @@ const fields = [
 export function ContractUpload({sale,lead,client,revision,onSaved}:{
   sale:string; lead:string; client:string; revision:number; onSaved:()=>void
 }) {
+  const [strata,setStrata] = useState("");
+  const [selected,setSelected] = useState<Record<string,number>>({});
   const [lines, setLines] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -26,6 +29,8 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
     if (!pdf.name.toLowerCase().includes(value("clientName")?.split(/\s+/)[0].toLowerCase() || "") ||
         !/(contract|proposal|signed).*\.pdf$/i.test(pdf.name))
       return setError("Include the customer’s first name and signed, contract or proposal in the PDF filename.");
+    const problem = fileIssue(data,value("clientName") ?? "",value("strata"),pdf);
+    if (problem) return setError(problem);
     const snapshot = Object.fromEntries(fields.map(([k])=>{
       const v = value(k);
       return [k, v && k.endsWith("Cents") ? Math.round(Number(v)*100) : v];
@@ -37,6 +42,13 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
     const body = new FormData();
     body.set("sale",sale); body.set("lead",lead); body.set("client",client); body.set("revision",String(revision));
     body.set("pdf",pdf);
+    for (const [label] of support) {
+      const file = data.get(label);
+      if (file instanceof File && file.size) {
+        body.set(label,file);
+        body.set("verified-"+label,"yes");
+      }
+    }
     body.set("fields",JSON.stringify({...snapshot,products,extras:list("extras"),openItems:list("openItems"),
       strata:value("strata"),paymentMethod:value("paymentMethod")}));
     body.set("review",JSON.stringify({date:value("date"),checks:Object.fromEntries(Object.keys(prompts).map(k=>[k,data.has(k)]))}));
@@ -50,7 +62,13 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
   return <details>
     <summary>Upload and verify signed contract · {sale} · Revision {revision}</summary>
     <p>Client {client} · Lead {lead}. Open the original contract and check it against this assignment. Enter only signed values. Leave unknown optional fields blank.</p>
-    <form onSubmit={e=>{e.preventDefault();void submit(e.currentTarget);}}>
+    <form onChange={e=>{
+      const target:EventTarget=e.target;
+      if (!(target instanceof HTMLInputElement)) return;
+      if (["pdf","clientName","location","date"].includes(target.name)) {
+        for (const box of e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) box.checked=false;
+      }
+    }} onSubmit={e=>{e.preventDefault();void submit(e.currentTarget);}}>
       <fieldset disabled={busy} style={{display:"grid",gap:12}}>
         <legend>Signed contract</legend>
         <label>Original PDF up to 4 MiB, named with the customer’s first name and contract keyword
@@ -61,7 +79,22 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
           {...(k.endsWith("Cents")?{min:0,max:999999999999.99,step:"0.01"}:{})}/></label>)}
         <label>OFP pay mode <select name="paymentMethod"><option value="">Not supplied</option>
           {["Bank","Cash","Bank + Cash","Finance"].map(x=><option key={x}>{x}</option>)}</select></label>
-        <label>Strata managed <select name="strata"><option value="">Unknown</option><option>Yes</option><option>No</option></select></label>
+        <label>Strata managed <select name="strata" value={strata} onChange={e=>{setStrata(e.target.value);setSelected(prev=>({...prev,"Strata Approval":0}));}}><option value="">Unknown</option><option>Yes</option><option>No</option></select></label>
+        <fieldset><legend>Supporting documents</legend>
+          <p>Open each original and check the customer, site, document type and revision before confirming. Leave missing files blank for Management. The combined upload limit is 4 MiB including the contract.</p>
+          {support.map(([label,word])=>label==="Strata Approval" && strata!=="Yes" ? null :
+            <div key={label}>
+              <label>{label} · include “{word}” and the customer’s first name
+                <input type="file" name={label} accept=".pdf,.png,.jpg,.jpeg" onChange={e=>{
+                  const chosen = !!e.target.files?.length;
+                  setSelected(prev=>({...prev,[label]:chosen?(prev[label]||0)+1:0}));
+                }}/></label>
+              {!!selected[label] && <label key={selected[label]}>
+                <input name={"verified-"+label} type="checkbox" value="yes" required/>
+                I checked this {label} against the customer, site and signed revision.
+              </label>}
+            </div>)}
+        </fieldset>
         {Array.from({length:lines},(_,i)=><fieldset key={i}><legend>Product {i+1}</legend>
           <label>Group <input required name={"group"+i}/></label>
           <label>Product <input required name={"name"+i}/></label>
@@ -75,7 +108,7 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
         <label>Customer acceptance date <input type="date" required name="date"/></label>
         {Object.entries(prompts).map(([k,label])=><label key={k}>
           <input type="checkbox" required={k==="signature"||k==="customerSite"} name={k}/> {label}</label>)}
-        <p>Signature, date, customer and site must match. Unticked checks, supporting documents and unverified checklist items go to Management after your separate declaration. This saves a permanent signed version.</p>
+        <p>Signature, date, customer and site must match. Unticked checks, missing supporting documents and unverified checklist items go to Management after your separate declaration. This saves a permanent signed version.</p>
         <button type="submit" className="primary">{busy?"Saving…":"Save contract and verification"}</button>
         {error && <p role="alert">{error}</p>}
       </fieldset>

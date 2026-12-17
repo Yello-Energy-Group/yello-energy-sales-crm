@@ -1,3 +1,4 @@
+import { support, fileIssue } from "@/components/support-files";
 import { hostedReview } from "@/lib/hosting/profile";
 import { privateHeaders } from "@/lib/hosting/responses";
 import { assignments, currentAdmission, requestToken, reviewConfig, sameOrigin, verifyReview } from "@/lib/hosting/session";
@@ -26,7 +27,8 @@ export async function POST(request: Request) {
       parts.push(value);
     }
     const form = await new Response(Buffer.concat(parts), { headers: {"Content-Type": type} }).formData();
-    if (Array.from(form.keys()).sort().join() !== "client,fields,lead,pdf,review,revision,sale") return reply(null,400);
+    const allowed = new Set(["client","fields","lead","pdf","review","revision","sale",...support.flatMap(([label])=>[label,"verified-"+label])]);
+    for (const k of form.keys()) if (!allowed.has(k) || form.getAll(k).length!==1) return reply(null,400);
     const pdf = form.get("pdf");
     const revision = Number(form.get("revision"));
     if (!(pdf instanceof File) || pdf.type !== "application/pdf" || pdf.size > 4194304 ||
@@ -40,11 +42,20 @@ export async function POST(request: Request) {
     const name = String(fields.clientName).trim().split(/\s+/)[0].toLowerCase();
     if (!name || !pdf.name.toLowerCase().includes(name) || !/(contract|proposal|signed).*\.pdf$/i.test(pdf.name))
       return reply(null,400);
+    const review = JSON.parse(String(form.get("review")));
+    if (!review || Object.keys(review).sort().join() !== "checks,date" ||
+        fileIssue(form,fields.clientName,fields.strata,pdf)) return reply(null,400);
+    const evidence:Record<string,unknown> = {};
+    for (const [label] of support) {
+      const file = form.get(label);
+      if (file instanceof File && file.size)
+        evidence[label] = {verified:true,filename:file.name,file:Buffer.from(await file.arrayBuffer()).toString("base64")};
+    }
     const response = await fetch("https://bbkgwqoigmznxirztkii.supabase.co/rest/v1/rpc/yello_upload_contract", {
       method:"POST", cache:"no-store", redirect:"error", signal:AbortSignal.timeout(20000),
       headers:{ apikey:config.key, Authorization:"Bearer "+token, "Content-Type":"application/json" },
       body:JSON.stringify({p_sale:scope.sale,p_lead:scope.lead,p_client:scope.client,p_revision:revision,
-        p_pdf:Buffer.from(await pdf.arrayBuffer()).toString("base64"),p_fields:fields,p_review:JSON.parse(String(form.get("review")))})
+        p_pdf:Buffer.from(await pdf.arrayBuffer()).toString("base64"),p_fields:fields,p_review:{...review,evidence}})
     });
     if (!response.ok) return reply(null,409);
     const result = await response.json();
