@@ -230,9 +230,11 @@ export async function proxy(request: NextRequest) {
     return next;
   };
   const leadStatus=safe && path==="/api/lead-session";
-  if(path==="/rep-leads" && kind==="excluded" && document && !request.nextUrl.search && await repLeadAccess(config,token,admission))
+  if((path==="/rep-leads" || path==="/client-profile") && kind==="excluded" && document && !request.nextUrl.search && await repLeadAccess(config,token,admission))
     return redirect(config.origin,"/rep-leads?mode=rep");
-  if (path==="/rep-leads" && request.nextUrl.searchParams.get("mode")==="rep") {
+  if(path==="/client-profile/lead" && request.nextUrl.searchParams.get("mode")!=="rep")
+    return reviewError("excluded");
+  if ((path==="/rep-leads" || path==="/client-profile/lead") && request.nextUrl.searchParams.get("mode")==="rep") {
     if(document && kind==="inactive")return redirect(config.origin,signInPath+"?view=leads");
     if(!safe || !await repLeadAccess(config,token,admission))return reviewError("excluded");
     return allowPage();

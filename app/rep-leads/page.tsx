@@ -97,7 +97,7 @@ function RepList(){
                 const href="/lead-creation?mode=rep#"+row.lead;
                 return <article key={row.lead} role="row">
                   <div className={styles.leadClientCell}><div className={styles.leadIdentity}>
-                    <Link href={href}><strong>{row.name}</strong></Link><small>{row.lead}</small>
+                    <Link href={"/client-profile/lead?mode=rep#"+row.lead}><strong>{row.name}</strong></Link><small>{row.lead}</small>
                   </div></div>
                   <span>Unavailable</span><span>Unavailable</span>
                   <time dateTime={row.created} className={styles.leadDate}>{dateTime.format(new Date(row.created))}</time>

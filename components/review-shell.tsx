@@ -5,7 +5,7 @@ const guard = `(() => {
   const root = document.documentElement;
   function mask() { root.setAttribute("data-review-pending", ""); }
   let generation = 0;
-  const leadPage = ["/rep-leads","/lead-creation"].includes(location.pathname) && new URLSearchParams(location.search).get("mode")==="rep";
+  const leadPage = ["/rep-leads","/lead-creation","/client-profile/lead"].includes(location.pathname) && new URLSearchParams(location.search).get("mode")==="rep";
   const endpoint = leadPage ? "/api/lead-session" :
     location.pathname === "/sales-submission" ? "/api/assigned-session" :
     location.pathname === "/approvals" ? "/api/approval-session" : "${sessionStatusPath}";
