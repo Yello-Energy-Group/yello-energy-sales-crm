@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { hostedReview } from "@/lib/hosting/profile";
 import Link from "@/components/review-link";
 
 export type CrmNavPage =
@@ -258,6 +262,28 @@ const repItems: NavGroup[] = [
 ];
 
 export function CrmSidebarNav({ active, activeClass = "active", view, previewRep, restricted }: CrmSidebarNavProps) {
+  const checkAssignment=hostedReview && restricted===true && view==="rep" &&
+    (active==="lead-creation" || active==="rep-leads" || active==="client-profile");
+  const [assigned,setAssigned]=useState(false);
+  useEffect(()=>{
+    if(!checkAssignment)return;
+    let generation=0;
+    async function check(){
+      const request=++generation;
+      setAssigned(false);
+      if(document.hidden)return;
+      try{
+        const response=await fetch("/api/assigned-session",{
+          credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)
+        });
+        if(request===generation && response.status===204 && response.headers.get("X-Sales-View")==="assignment")
+          setAssigned(true);
+      }catch{ /* Leave locked. Sales Submission independently checks the current assignment. */ }
+    }
+    void check();
+    document.addEventListener("visibilitychange",check);
+    return ()=>{++generation;document.removeEventListener("visibilitychange",check);};
+  },[checkAssignment]);
   const items = view === "management" ? managementItems : repItems;
   const calculatorActive = active === "stc-calculator" || active === "prc-calculator" || active === "finance-calculator";
   const classFor = (key: CrmNavPage) => key === active || (key === "finance-calculator" && calculatorActive) ? activeClass : undefined;
@@ -271,7 +297,7 @@ export function CrmSidebarNav({ active, activeClass = "active", view, previewRep
         <details className="crm-nav-section" open={group.items.some((item) => item.key ? Boolean(classFor(item.key)) : false)} key={`${view}-${group.label}`}>
           <summary className="crm-nav-group"><span>{group.label}</span><b aria-hidden="true">⌄</b></summary>
           <div className="crm-nav-links">
-            {group.items.map((item) => item.href && item.key && (!restricted || active === item.key) ? (
+            {group.items.map((item) => item.href && item.key && (!restricted || active === item.key || (checkAssignment && assigned && item.id==="r-submission")) ? (
               <Link href={item.id === "r-notifications" && previewRep ? `/rep-notifications?rep=${encodeURIComponent(previewRep)}` : item.href} className={`crm-nav-subitem ${classFor(item.key) ?? ""}`} key={`${view}-${item.id}`}>
                 <span>{item.icon}</span><em>{item.label}</em>
               </Link>
