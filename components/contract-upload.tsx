@@ -24,8 +24,8 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
     const value = (k:string) => String(data.get(k) ?? "").trim() || null;
     const list = (k:string) => value(k)?.split(/\r?\n/).map(s=>s.trim()).filter(Boolean) ?? [];
     const pdf = data.get("pdf");
-    if (!(pdf instanceof File) || pdf.size > 4194304 || pdf.type !== "application/pdf")
-      return setError("Choose a PDF up to 4 MiB.");
+    if (!(pdf instanceof File) || !pdf.size || pdf.size > 12582912 || pdf.type !== "application/pdf")
+      return setError("Choose a PDF up to 12 MiB.");
     if (!pdf.name.toLowerCase().includes(value("clientName")?.split(/\s+/)[0].toLowerCase() || "") ||
         !/(contract|proposal|signed).*\.pdf$/i.test(pdf.name))
       return setError("Include the customer’s first name and signed, contract or proposal in the PDF filename.");
@@ -54,6 +54,22 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
     body.set("review",JSON.stringify({date:value("date"),checks:Object.fromEntries(Object.keys(prompts).map(k=>[k,data.has(k)]))}));
     setBusy(true); setError("");
     try {
+      if (pdf.size > 4194304) {
+        const bytes = pdf.size;
+        const hash = await crypto.subtle.digest("SHA-256",await pdf.arrayBuffer());
+        const digest = Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,"0")).join("");
+        for (let offset=0; offset<bytes; offset+=1048576) {
+          const end = Math.min(bytes,offset+1048576);
+          const part = new FormData();
+          for (const k of ["sale","lead","client","revision"]) part.set(k,String(body.get(k)));
+          part.set("upload",JSON.stringify({digest,bytes,offset}));
+          part.set("pdf",pdf.slice(offset,end,"application/pdf"),pdf.name);
+          const ack = await fetch("/api/upload-contract",{method:"POST",body:part,redirect:"error",cache:"no-store"});
+          if (!ack.ok || (await ack.json())?.next !== end) throw Error();
+        }
+        body.set("upload",JSON.stringify({digest,bytes,offset:bytes}));
+        body.set("pdf",pdf.slice(0,0,"application/pdf"),pdf.name);
+      }
       const res = await fetch("/api/upload-contract",{method:"POST",body,redirect:"error",cache:"no-store"});
       if (!res.ok || (await res.json())?.saved !== true) throw Error();
       onSaved();
@@ -71,7 +87,7 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
     }} onSubmit={e=>{e.preventDefault();void submit(e.currentTarget);}}>
       <fieldset disabled={busy} style={{display:"grid",gap:12}}>
         <legend>Signed contract</legend>
-        <label>Original PDF up to 4 MiB, named with the customer’s first name and contract keyword
+        <label>Original PDF up to 12 MiB, named with the customer’s first name and contract keyword
           <input required type="file" name="pdf" accept="application/pdf"/></label>
         {fields.map(([k,label])=><label key={k}>{label} <input name={k} maxLength={300}
           required={["clientName","location","priceCents"].includes(k)}
@@ -81,7 +97,7 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
           {["Bank","Cash","Bank + Cash","Finance"].map(x=><option key={x}>{x}</option>)}</select></label>
         <label>Strata managed <select name="strata" value={strata} onChange={e=>{setStrata(e.target.value);setSelected(prev=>({...prev,"Strata Approval":0}));}}><option value="">Unknown</option><option>Yes</option><option>No</option></select></label>
         <fieldset><legend>Supporting documents</legend>
-          <p>Open each original and check the customer, site, document type and revision before confirming. Leave missing files blank for Management. The combined upload limit is 4 MiB including the contract.</p>
+          <p>Open each original and check the customer, site, document type and revision before confirming. Leave missing files blank for Management. Supporting files can total 4 MiB. For contracts up to 4 MiB the combined limit remains 4 MiB.</p>
           {support.map(([label,word])=>label==="Strata Approval" && strata!=="Yes" ? null :
             <div key={label}>
               <label>{label} · include “{word}” and the customer’s first name

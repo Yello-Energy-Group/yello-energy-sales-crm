@@ -40,6 +40,7 @@ const leadSources = [
 ];
 const repLeadSources = ["Yello - Referral", "Yello - Self Generated"];
 
+type MondaySource={status:"Provisional QA only";source:string|null;received:string|null};
 type FormState = {
   leadType: string;
   siteType: string;
@@ -126,7 +127,7 @@ export default function LeadCreationPage() {
       setLookupError("Save or clear your current form first.");return;
     }
     busy.current=true;setSaving(true);setLookupError("");
-    if(createdLeadId){attempt.current="";setForm(initialForm);setCreatedLeadId("");setSubmitted(false);}
+    if(createdLeadId){attempt.current="";setForm(initialForm);setCreatedLeadId("");setMonday(null);setSubmitted(false);}
     try{
       const response=await fetch("/api/rep-lead",{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({lead}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
@@ -134,7 +135,7 @@ export default function LeadCreationPage() {
       const row=await response.json();
       if(row?.lead!==lead || row.client!=="CID-"+lead.slice(3) || !row.form ||
         Object.keys(initialForm).some(k=>typeof row.form[k]!=="string"))throw Error();
-      setForm(row.form);setCreatedLeadId(lead);setSubmitted(false);setAttempted(false);
+      setMonday(row.monday??null);setForm(row.form);setCreatedLeadId(lead);setSubmitted(false);setAttempted(false);
     }catch{setLookupError("Lead unavailable. Check the number and your current assignment.");}
     finally{busy.current=false;setSaving(false);}
   };
@@ -143,6 +144,7 @@ export default function LeadCreationPage() {
   const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState("");
   const [repMode, setRepMode] = useState(false);
+  const [monday,setMonday]=useState<MondaySource|null>(null);
   const [createdLeadId, setCreatedLeadId] = useState("");
   const previewLeadReference = formatLeadReference("PL", 1000);
 
@@ -351,7 +353,7 @@ export default function LeadCreationPage() {
                 <div><span>{form.siteType ? `${form.siteType} Client Details` : "Client Details"}</span><small>Keep the client easy to reach</small></div>
               </div>
 
-              {!form.siteType && <div className={styles.contactPrompt}><b>Choose Site Type above.</b><span>We&apos;ll open the correct Residential or Commercial client fields for you.</span></div>}
+              {!monday && !form.siteType && <div className={styles.contactPrompt}><b>Choose Site Type above.</b><span>We&apos;ll open the correct Residential or Commercial client fields for you.</span></div>}
 
               {form.siteType === "Commercial" && <div className={styles.fieldGrid}>
                 <label className={styles.field}><span>Company Name <em>Optional</em></span><input value={form.companyName} onChange={(event) => update("companyName", event.target.value)} placeholder="Search the registered company name" /></label>
@@ -366,7 +368,7 @@ export default function LeadCreationPage() {
                 <label className={`${styles.field} ${styles.wide}`}><span>ABN <em>Optional</em></span><input value={form.abn} onChange={(event) => update("abn", event.target.value)} placeholder="ABN autofill will connect to the approved business source" /></label>
               </div>}
 
-              {form.siteType && <div className={styles.contactFields}>
+              {(form.siteType||monday) && <div className={styles.contactFields}>
                 <label className={`${styles.field} ${styles.wide}`}>
                   <span>Client Name<b aria-label="required">*</b></span>
                   <input type="search" value={form.clientName} onChange={(event) => updateClientName(event.target.value)} placeholder="Start typing the client name" required />
@@ -419,19 +421,20 @@ export default function LeadCreationPage() {
                 </section>
               </div>}
 
-              {repMode && <div className={styles.success}><b>✓</b><div><strong>{hostedReview ? "The signed-in rep owns this lead." : "This lead will be allocated to Jack automatically."}</strong><span>Reps can create only their own Self Generated or Referral leads. Lead Owner is assigned by the system and cannot be changed here.</span></div></div>}
-              <div className={styles.fieldGrid}><SelectField label="Lead Source" value={form.leadSource} options={repMode ? repLeadSources : leadSources} onChange={(value) => update("leadSource", value)} /></div>
+              {repMode && !monday && <div className={styles.success}><b>✓</b><div><strong>{hostedReview ? "The signed-in rep owns this lead." : "This lead will be allocated to Jack automatically."}</strong><span>Reps can create only their own Self Generated or Referral leads. Lead Owner is assigned by the system and cannot be changed here.</span></div></div>}
+              <div className={styles.fieldGrid}><SelectField label="Lead Source" value={form.leadSource} options={monday ? (monday.source?[monday.source]:[]) : repMode ? repLeadSources : leadSources} onChange={(value) => update("leadSource", value)} /></div>
 
               </fieldset>
               {notice && <p role="alert">{notice}</p>}
               {lookupError && <p role="alert">{lookupError}</p>}
+              {monday && <p role="status">{monday.status} · Lead Source · {monday.source??"Not recorded"} · Lead Received · {monday.received??"Not recorded"}</p>}
               {hostedReview && createdLeadId && !submitted && <p role="status">Original lead · {createdLeadId} · CID-{createdLeadId.slice(3)} · Read only</p>}
               {hostedReview && submitted && <p role="status">Saved and reopened {createdLeadId} · CID-{createdLeadId.slice(3)}</p>}
               {attempted && !formReady && <div className={styles.formError}>Complete the required fields and fix the highlighted contact details.</div>}
               {!hostedReview && submitted && <div className={styles.success}><b>✓</b><div><strong>{`Lead created for review · ${createdLeadId}`}</strong><span>{repMode ? <>This lead now appears in My Lead Management on this device. <Link href={`/rep-leads?leadId=${encodeURIComponent(createdLeadId)}`}>Open the lead →</Link> Shared CRM saving and file uploads are still pending connection.</> : <>Saved on this device. The Admin and Manager inboxes show this lead. Saving to the live CRM will be connected after approval. In the live CRM, the number stays fixed while PL changes to NL, AL, DEAL or DC. <Link href={`/reactivation?leadId=${encodeURIComponent(createdLeadId)}`}>Allocate the lead →</Link></>}</span></div></div>}
 
               <div className={styles.actions}>
-                <button type="button" className={styles.secondary} disabled={saving || !!notice} onClick={() => { attempt.current=""; setForm(initialForm); setAttempted(false); setSubmitted(false); setCreatedLeadId(""); setFiles([]); setFileError(""); }}>Clear</button>
+                <button type="button" className={styles.secondary} disabled={saving || !!notice} onClick={() => { attempt.current=""; setForm(initialForm); setAttempted(false); setSubmitted(false); setCreatedLeadId("");setMonday(null); setFiles([]); setFileError(""); }}>Clear</button>
                 <div className={styles.leadId} aria-label={hostedReview || repMode ? "Lead ID assigned on creation" : `Lead ID ${previewLeadReference}`}><span>Lead ID</span><strong>{createdLeadId || (hostedReview || repMode ? "Assigned on creation" : previewLeadReference)}</strong></div>
                 <button type="submit" className={styles.primary} disabled={saving || (hostedReview && !repMode) || Boolean(createdLeadId) || submitted}>{saving ? "Saving…" : notice ? "Retry save" : "Create Lead"} <b>→</b></button>
               </div>

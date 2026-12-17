@@ -7,7 +7,8 @@ import Link from "@/components/review-link";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import "../client-profile.css";
 
-type Profile={lead:string;client:string;form:Record<string,string>};
+type MondaySource={status:"Provisional QA only";source:string|null;received:string|null};
+type Profile={monday?:MondaySource;lead:string;client:string;form:Record<string,string>};
 function details(form:Profile["form"]){
   const fields=[
     ["Site Type","siteType"],
@@ -41,7 +42,7 @@ export default function SavedLeadProfile(){
         const saved=await result.json();
         if(saved?.lead!==lead || saved.client!=="CID-"+lead.slice(3) ||
            !saved.form || typeof saved.form.clientName!=="string" || !saved.form.clientName.trim() ||
-           !["Residential","Commercial"].includes(saved.form.siteType) ||
+           !(saved.monday?.status==="Provisional QA only"&&saved.form.siteType==="")&&!["Residential","Commercial"].includes(saved.form.siteType) ||
            !Object.values(saved.form).every(v=>typeof v==="string"))throw Error();
         if(id===generation&&window.location.hash==="#"+lead)setRow(saved);
       }catch{if(id===generation)setFailed(true);}
@@ -72,6 +73,7 @@ export default function SavedLeadProfile(){
           <div className="cp-layout"><div className="cp-profile-body">
             <section className="cp-card">
               <div className="cp-section-intro"><div><span>Step 01</span><h2>Client Details</h2><p>Identity and contact information.</p></div><em>Read only</em></div>
+              {row.monday&&<p role="status">{row.monday.status} · Lead Source · {row.monday.source??"Not recorded"} · Lead Received · {row.monday.received??"Not recorded"}</p>}
               <div className="cp-form-grid">{details(row.form)}</div>
             </section>
           </div></div>}

@@ -203,6 +203,17 @@ export async function repLeadAccess(config:ReviewConfig,token:string,admission:A
   } catch { return false; }
 }
 
+type MondaySource={status:"Provisional QA only";source:string|null;received:string|null};
+function mondaySource(value:unknown):MondaySource|undefined {
+  if(value===undefined)return;
+  if(!value || typeof value!=="object" || Array.isArray(value))throw Error();
+  const record=value as Record<string,unknown>;
+  const {status,source,received}=record;
+  if(Object.keys(record).length!==3 || status!=="Provisional QA only" ||
+    (source!==null && typeof source!=="string") || (received!==null && typeof received!=="string"))throw Error();
+  return {status,source,received};
+}
+
 export async function listRepLeads(config:ReviewConfig,token:string){
   const response=await provider(config,"/rest/v1/rpc/yello_rep_lead_form",
     {p_request:null,p_form:{list:true},p_lead:null},token);
@@ -211,12 +222,13 @@ export async function listRepLeads(config:ReviewConfig,token:string){
   if(!Array.isArray(rows))throw Error();
   const seen=new Set<string>();
   return rows.map(row=>{
-    if(!row||Object.keys(row).length!==3||typeof row.lead!=="string"||
+    const monday=mondaySource(row?.monday);
+    if(!row||Object.keys(row).length!==(monday?4:3)||typeof row.lead!=="string"||
        !/^PL-[0-9]{6,16}$/.test(row.lead)||seen.has(row.lead)||
        typeof row.created!=="string"||!cutoffPattern.test(row.created)||!Number.isFinite(Date.parse(row.created))||
        typeof row.name!=="string"||!row.name.trim())throw Error();
     seen.add(row.lead);
-    return {lead:row.lead,created:row.created,name:row.name};
+    return {lead:row.lead,created:row.created,name:row.name,...(monday?{monday}:{})};
   });
 }
 
@@ -228,7 +240,9 @@ export async function reopenRepLead(config:ReviewConfig,token:string,id:string){
   const fields=["leadType","siteType","systemType","appointmentType","appointmentTimeDate","leadNotes","clientName","companyName","businessName","industry","position","abn","location","suburb","postcode","contact1","contact2","email1","email2","leadSource"];
   if(data?.lead!==id || data.client!=="CID-"+id.slice(3) || !data.form ||
      Object.keys(data.form).length!==fields.length || fields.some(k=>typeof data.form[k]!=="string"))throw Error();
-  return {lead:id,client:data.client,form:data.form};
+  const monday=mondaySource(data.monday);
+  if(monday&&data.form.leadSource!==(monday.source??""))throw Error();
+  return {lead:id,client:data.client,form:data.form,...(monday?{monday}:{})};
 }
 
 export async function saveRepLead(config: ReviewConfig, token: string, request: string, form: Record<string,string>) {

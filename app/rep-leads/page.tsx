@@ -11,7 +11,8 @@ import styles from "./rep-leads.module.css";
 
 const Prototype=dynamic(()=>import("./local-prototype"));
 const dateTime=new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",dateStyle:"medium",timeStyle:"short"});
-type Lead = {lead:string;name:string;created:string};
+type MondaySource={status:"Provisional QA only";source:string|null;received:string|null};
+type Lead = {monday?:MondaySource;lead:string;name:string;created:string};
 
 export default function RepLeadViewPage(){
   const [scoped,setScoped]=useState<boolean|null>(hostedReview?null:false);
@@ -37,7 +38,7 @@ function RepList(){
           body:JSON.stringify({list:true}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(20000)});
         if(!response.ok)throw Error();
         const {leads}=await response.json();
-        if(!Array.isArray(leads)||!leads.every(r=>r&&Object.keys(r).length===3&&typeof r.lead==="string"&&
+        if(!Array.isArray(leads)||!leads.every(r=>r&&Object.keys(r).length===(r.monday?.status==="Provisional QA only"?4:3)&&typeof r.lead==="string"&&
            /^PL-[0-9]{6,16}$/.test(r.lead)&&typeof r.name==="string"&&r.name.trim()&&
            typeof r.created==="string"&&Number.isFinite(Date.parse(r.created))))throw Error();
         if(id===generation)setRows(leads);
@@ -99,8 +100,8 @@ function RepList(){
                   <div className={styles.leadClientCell}><div className={styles.leadIdentity}>
                     <Link href={"/client-profile/lead?mode=rep#"+row.lead}><strong>{row.name}</strong></Link><small>{row.lead}</small>
                   </div></div>
-                  <span>Unavailable</span><span>Unavailable</span>
-                  <time dateTime={row.created} className={styles.leadDate}>{dateTime.format(new Date(row.created))}</time>
+                  <span>{row.monday?.status??"Unavailable"}</span><span>{row.monday?.source??"Unavailable"}</span>
+                  {row.monday?<span>Received · {row.monday.received??"Not recorded"}</span>:<time dateTime={row.created} className={styles.leadDate}>{dateTime.format(new Date(row.created))}</time>}
                   <span>Unavailable</span>
                   <Link href={href} className={styles.viewLeadButton}>View Lead →</Link>
                 </article>;

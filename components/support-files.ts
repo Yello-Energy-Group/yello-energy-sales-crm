@@ -3,7 +3,7 @@ export const support = [
 ] as const;
 
 export function fileIssue(data: FormData, customer: string, strata: string | null, contract: File) {
-  let size = contract.size;
+  let size = contract.size > 4194304 ? 0 : contract.size;
   const first = customer.trim().split(/\s+/)[0].toLowerCase();
   for (const [label,word] of support) {
     const file = data.get(label);
@@ -19,5 +19,5 @@ export function fileIssue(data: FormData, customer: string, strata: string | nul
       return "Use a PDF, JPEG or PNG named with the customer’s first name and "+word+" for "+label+".";
     size += file.size;
   }
-  return size > 4194304 ? "The contract and supporting files together exceed 4 MiB. Keep the signed original unchanged." : "";
+  return size > 4194304 ? "Supporting files exceed the available 4 MiB allowance. Keep the signed original unchanged." : "";
 }
