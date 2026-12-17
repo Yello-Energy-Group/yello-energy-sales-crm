@@ -3,15 +3,17 @@ import { hostedReview, sessionStatusPath, signInPath, signOutPath } from "@/lib/
 import { privateHeaders, reviewError } from "@/lib/hosting/responses";
 import { plainReviewDocumentCsp, renderSignInDocument, reviewDocumentCsp } from "@/lib/hosting/review-document";
 import { createHash } from "node:crypto";
-import { singleApproval, assignments, currentAdmission, isReadMethod, passwordSignIn, requestToken, retireReview, reviewConfig, reviewOrigin, sameHost, sameOrigin, sessionCookie, verifyReview } from "@/lib/hosting/session";
+import { repLeadAccess, singleApproval, assignments, currentAdmission, isReadMethod, passwordSignIn, requestToken, retireReview, reviewConfig, reviewOrigin, sameHost, sameOrigin, sessionCookie, verifyReview } from "@/lib/hosting/session";
 
+const leadPath="/lead-creation";
+const leadForm=leadPath+"?mode=rep";
 const decisionPath = "/approvals";
 const submissionPath = "/sales-submission";
 const formLimit = 8192;
 const signInNotices = {
   malformed: "Check your email and password and submit the sign-in form again.",
   rejected: "Sales CRM sign-in was rejected.",
-  excluded: "No active submission assignment or Sales reviewer access.",
+  excluded: "No active Sales access for this account.",
   throttled: "Too many sign-in attempts. Try again shortly.",
   unverified: "The Sales CRM session could not be verified. Try again.",
   "review-unavailable": "Sales CRM review is temporarily unavailable. Retry before signing in.",
@@ -167,6 +169,7 @@ export async function proxy(request: NextRequest) {
       try {
         if ((await assignments(config, token, admission)).length) return redirect(config.origin, submissionPath);
         if (await singleApproval(config, token, admission)) return redirect(config.origin, decisionPath);
+        if (await repLeadAccess(config,token,admission)) return redirect(config.origin,leadForm);
       } catch { return failure("review-unavailable", 503); }
     }
     if (!fields) {
@@ -187,6 +190,8 @@ export async function proxy(request: NextRequest) {
             return redirect(config.origin, submissionPath, result.token);
           if (await singleApproval(config, result.token, verified))
             return redirect(config.origin, decisionPath, result.token);
+          if (await repLeadAccess(config,result.token,verified))
+            return redirect(config.origin,leadForm,result.token);
         } catch {
           await retireReview(config, result.token);
           return failure("review-unavailable", 503);
@@ -215,9 +220,17 @@ export async function proxy(request: NextRequest) {
     for (const [name,value] of Object.entries(privateHeaders)) next.headers.set(name,value);
     return next;
   };
+  const leadStatus=safe && path==="/api/lead-session";
+  if(leadStatus || (kind==="excluded" && safe && path===leadPath) ||
+      (path==="/api/rep-lead" && request.method==="POST")){
+    if(path===leadPath && request.nextUrl.searchParams.get("mode")!=="rep")return reviewError("excluded");
+    if(!await repLeadAccess(config,token,admission))return reviewError("excluded");
+    if(leadStatus)return new NextResponse(null,{status:204,headers:{...privateHeaders,"X-Sales-View":"lead"}});
+    return allowPage();
+  }
   if (kind === "excluded" && asset) {
     try {
-      if ((await assignments(config,token,admission)).length || await singleApproval(config,token,admission))
+      if ((await assignments(config,token,admission)).length || await singleApproval(config,token,admission) || await repLeadAccess(config,token,admission))
         return allowPage();
       return reviewError("excluded");
     } catch { return reviewError("unavailable"); }

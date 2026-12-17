@@ -5,7 +5,8 @@ const guard = `(() => {
   const root = document.documentElement;
   function mask() { root.setAttribute("data-review-pending", ""); }
   let generation = 0;
-  const endpoint = location.pathname === "/sales-submission" ? "/api/assigned-session" :
+  const endpoint = location.pathname === "/lead-creation" && new URLSearchParams(location.search).get("mode")==="rep" ? "/api/lead-session" :
+    location.pathname === "/sales-submission" ? "/api/assigned-session" :
     location.pathname === "/approvals" ? "/api/approval-session" : "${sessionStatusPath}";
   const scoped = endpoint !== "${sessionStatusPath}";
   async function admit() {

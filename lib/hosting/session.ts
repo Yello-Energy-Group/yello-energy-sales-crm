@@ -187,3 +187,47 @@ export async function singleApproval(config: ReviewConfig, token: string, admiss
         expected.client !== row.client || JSON.stringify(expected.outstanding) !== JSON.stringify(row.outstanding)))) return null;
   return row;
 }
+
+export async function repLeadAccess(config:ReviewConfig,token:string,admission:Admission){
+  if(process.env.VERCEL_ENV!=="preview" || process.env.VERCEL_TARGET_ENV!=="preview" ||
+     process.env.VERCEL_GIT_COMMIT_REF!=="codex/signed-sales-handoff" ||
+     process.env.VERCEL_PROJECT_ID!==vercelProjectId ||
+     !("until" in admission) || admission.until<=Date.now()) return false;
+  try {
+    const result=await provider(config,"/rest/v1/rpc/yello_rep_lead_form",
+      {p_request:null,p_form:null,p_lead:null},token);
+    if(!result.ok)return false;
+    const scope=await result.json();
+    return Number.isSafeInteger(scope?.until) && Object.keys(scope).length===1 &&
+      Date.now()<Math.min(scope.until,admission.until);
+  } catch { return false; }
+}
+
+export async function reopenRepLead(config:ReviewConfig,token:string,id:string){
+  if(!/^PL-[0-9]{6,16}$/.test(id))throw Error();
+  const response=await provider(config,"/rest/v1/rpc/yello_rep_lead_form",{p_request:null,p_form:null,p_lead:id},token);
+  if(!response.ok)throw Error();
+  const data=await response.json();
+  const fields=["leadType","siteType","systemType","appointmentType","appointmentTimeDate","leadNotes","clientName","companyName","businessName","industry","position","abn","location","suburb","postcode","contact1","contact2","email1","email2","leadSource"];
+  if(data?.lead!==id || data.client!=="CID-"+id.slice(3) || !data.form ||
+     Object.keys(data.form).length!==fields.length || fields.some(k=>typeof data.form[k]!=="string"))throw Error();
+  return {lead:id,client:data.client,form:data.form};
+}
+
+export async function saveRepLead(config: ReviewConfig, token: string, request: string, form: Record<string,string>) {
+  const rpc = async (id: string | null) => {
+    const response = await provider(config, "/rest/v1/rpc/yello_rep_lead_form", id
+      ? {p_request:null,p_form:null,p_lead:id}
+      : {p_request:request,p_form:form,p_lead:null}, token);
+    if (!response.ok) throw Error();
+    return response.json();
+  };
+  const saved = await rpc(null);
+  if (typeof saved?.lead !== "string" || !/^PL-[0-9]{6,16}$/.test(saved.lead) ||
+      saved.client !== "CID-" + saved.lead.slice(3)) throw Error();
+  const confirmed = await rpc(saved.lead);
+  if (confirmed?.lead !== saved.lead || confirmed.client !== saved.client ||
+      !confirmed.form || Object.keys(confirmed.form).length !== Object.keys(form).length ||
+      Object.keys(form).some(k => confirmed.form[k] !== form[k])) throw Error();
+  return {lead:saved.lead,client:saved.client};
+}

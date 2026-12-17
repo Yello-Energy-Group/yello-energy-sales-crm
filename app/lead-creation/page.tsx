@@ -1,5 +1,7 @@
 "use client";
 
+import { hostedReview } from "@/lib/hosting/profile";
+import { useRef } from "react";
 import Image from "next/image";
 import Link from "@/components/review-link";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
@@ -110,6 +112,31 @@ function SelectField({
 
 export default function LeadCreationPage() {
   const [form, setForm] = useState<FormState>(initialForm);
+  const attempt = useRef("");
+  const busy = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [lookup, setLookup] = useState("");
+  const [lookupError, setLookupError] = useState("");
+  const reopen = async () => {
+    if(!hostedReview || !repMode || busy.current || notice)return;
+    const lead=lookup.trim().toUpperCase();
+    if(!/^PL-[0-9]{6,16}$/.test(lead)){ setLookupError("Enter a complete PL number.");return; }
+    if(!createdLeadId && Object.keys(initialForm).some(k=>k!=="leadSource" && form[k as keyof FormState])){
+      setLookupError("Save or clear your current form first.");return;
+    }
+    busy.current=true;setSaving(true);setLookupError("");
+    try{
+      const response=await fetch("/api/rep-lead",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({lead}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
+      if(!response.ok)throw Error();
+      const row=await response.json();
+      if(row?.lead!==lead || row.client!=="CID-"+lead.slice(3) || !row.form ||
+        Object.keys(initialForm).some(k=>typeof row.form[k]!=="string"))throw Error();
+      setForm(row.form);setCreatedLeadId(lead);setSubmitted(false);setAttempted(false);
+    }catch{setLookupError("Lead unavailable. Check the number and your current assignment.");}
+    finally{busy.current=false;setSaving(false);}
+  };
   const [submitted, setSubmitted] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
@@ -180,11 +207,37 @@ export default function LeadCreationPage() {
       : "");
   };
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setAttempted(true);
     if (!formReady) return;
     if (createdLeadId) return;
+    if (hostedReview) {
+      if (!repMode || busy.current || files.length || form.appointmentTimeDate) return;
+      attempt.current ||= crypto.randomUUID();
+      busy.current = true;
+      setSaving(true);
+      setNotice("");
+      try {
+        const response = await fetch("/api/rep-lead", {
+          method: "POST", headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({request:attempt.current,form}),
+          cache:"no-store", redirect:"error", signal:AbortSignal.timeout(15000)
+        });
+        if (!response.ok) throw Error();
+        const saved = await response.json();
+        if (typeof saved?.lead !== "string" || !/^PL-[0-9]{6,16}$/.test(saved.lead) ||
+            saved.client !== "CID-" + saved.lead.slice(3)) throw Error();
+        setCreatedLeadId(saved.lead);
+        setSubmitted(true);
+      } catch {
+        setNotice("Save unconfirmed. Retry this same form to check the original request. Do not start another lead.");
+      } finally {
+        busy.current = false;
+        setSaving(false);
+      }
+      return;
+    }
     const createdAt = new Date();
     const id = `LOCAL-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     const lead: LeadSummary = {
@@ -222,7 +275,7 @@ export default function LeadCreationPage() {
         <div className={styles.logoWrap}>
           <Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority />
         </div>
-        <CrmSidebarNav active="lead-creation" activeClass={styles.active} view={repMode ? "rep" : "management"} />
+        <CrmSidebarNav active="lead-creation" activeClass={styles.active} view={repMode ? "rep" : "management"} restricted={hostedReview && repMode} />
         <section className={styles.supportCard}>
           <span>Need a hand?</span>
           <strong>We&apos;re here to help.</strong>
@@ -230,14 +283,18 @@ export default function LeadCreationPage() {
           <button type="button">Open Sales Support</button>
         </section>
         <div className={styles.userCard}>
-          <b>JR</b><div><strong>Jack Rep</strong><span>Sales Representative</span></div>
+          {hostedReview ? <strong>Sales workspace</strong> : <><b>JR</b><div><strong>Jack Rep</strong><span>Sales Representative</span></div></>}
         </div>
       </aside>
 
       <section className={styles.workspace}>
         <header className={styles.topbar}>
           <div><span>Leads</span><strong>Own the Day.</strong></div>
-          <label className={styles.globalSearch}><span>⌕</span><input placeholder="Search your clients or deals" /></label>
+          <label className={styles.globalSearch}><span>⌕</span>{hostedReview && repMode ?
+            <input aria-label="Reopen lead by ID" placeholder="Enter PL number and press Enter" value={lookup}
+              disabled={saving || !!notice} onChange={event=>setLookup(event.target.value)}
+              onKeyDown={event=>{if(event.key==="Enter")void reopen();}}/> :
+            <input placeholder="Search your clients or deals" />}</label>
           <Link href={repMode ? "/rep-notifications" : "/rep-notifications?view=management"} className={styles.notification} aria-label="Notifications">●</Link>
         </header>
 
@@ -254,6 +311,8 @@ export default function LeadCreationPage() {
 
           <div className={styles.layoutGrid}>
             <form className={styles.formCard} onSubmit={submit} noValidate>
+              {hostedReview && <p role="status">{repMode ? "Only active sales reps can save their own referrals and self-generated leads. Attachments and appointment booking are unavailable here." : "Shared lead creation for Management is unavailable."}</p>}
+              <fieldset style={{border:0,margin:0,padding:0,minWidth:0,display:"contents"}} disabled={hostedReview && (!repMode || saving || !!createdLeadId || !!notice)}>
               <div className={styles.cardHeading}>
                 <div><span>Lead Details</span><h2>Tell Us About the Opportunity</h2></div>
                 <i>01</i>
@@ -267,7 +326,7 @@ export default function LeadCreationPage() {
 
                 <label className={styles.field}>
                   <span>Appointment Time/Date <em>Optional</em></span>
-                  <input type="datetime-local" value={form.appointmentTimeDate} onChange={(event) => update("appointmentTimeDate", event.target.value)} />
+                  <input type="datetime-local" disabled={hostedReview} value={form.appointmentTimeDate} onChange={(event) => update("appointmentTimeDate", event.target.value)} />
                 </label>
                 <label className={`${styles.field} ${styles.wide}`}>
                   <span>Lead Notes<b aria-label="required">*</b></span>
@@ -335,7 +394,7 @@ export default function LeadCreationPage() {
                     <input
                       type="file"
                       multiple
-                      disabled={!form.clientName.trim()}
+                      disabled={hostedReview || !form.clientName.trim()}
                       accept=".pdf,.jpg,.jpeg,.png,.heic"
                       onChange={(event) => { acceptFiles(event.currentTarget.files); event.currentTarget.value = ""; }}
                     />
@@ -347,16 +406,21 @@ export default function LeadCreationPage() {
                 </section>
               </div>}
 
-              {repMode && <div className={styles.success}><b>✓</b><div><strong>This lead will be allocated to Jack automatically.</strong><span>Reps can create only their own Self Generated or Referral leads. Lead Owner is assigned by the system and cannot be changed here.</span></div></div>}
+              {repMode && <div className={styles.success}><b>✓</b><div><strong>{hostedReview ? "The signed-in rep owns this lead." : "This lead will be allocated to Jack automatically."}</strong><span>Reps can create only their own Self Generated or Referral leads. Lead Owner is assigned by the system and cannot be changed here.</span></div></div>}
               <div className={styles.fieldGrid}><SelectField label="Lead Source" value={form.leadSource} options={repMode ? repLeadSources : leadSources} onChange={(value) => update("leadSource", value)} /></div>
 
+              </fieldset>
+              {notice && <p role="alert">{notice}</p>}
+              {lookupError && <p role="alert">{lookupError}</p>}
+              {hostedReview && createdLeadId && !submitted && <p role="status">Original lead · {createdLeadId} · CID-{createdLeadId.slice(3)} · Read only</p>}
+              {hostedReview && submitted && <p role="status">Saved and reopened {createdLeadId} · CID-{createdLeadId.slice(3)}</p>}
               {attempted && !formReady && <div className={styles.formError}>Complete the required fields and fix the highlighted contact details.</div>}
-              {submitted && <div className={styles.success}><b>✓</b><div><strong>{`Lead created for review · ${createdLeadId}`}</strong><span>{repMode ? <>This lead now appears in My Lead Management on this device. <Link href={`/rep-leads?leadId=${encodeURIComponent(createdLeadId)}`}>Open the lead →</Link> Shared CRM saving and file uploads are still pending connection.</> : <>Saved on this device. The Admin and Manager inboxes show this lead. Saving to the live CRM will be connected after approval. In the live CRM, the number stays fixed while PL changes to NL, AL, DEAL or DC. <Link href={`/reactivation?leadId=${encodeURIComponent(createdLeadId)}`}>Allocate the lead →</Link></>}</span></div></div>}
+              {!hostedReview && submitted && <div className={styles.success}><b>✓</b><div><strong>{`Lead created for review · ${createdLeadId}`}</strong><span>{repMode ? <>This lead now appears in My Lead Management on this device. <Link href={`/rep-leads?leadId=${encodeURIComponent(createdLeadId)}`}>Open the lead →</Link> Shared CRM saving and file uploads are still pending connection.</> : <>Saved on this device. The Admin and Manager inboxes show this lead. Saving to the live CRM will be connected after approval. In the live CRM, the number stays fixed while PL changes to NL, AL, DEAL or DC. <Link href={`/reactivation?leadId=${encodeURIComponent(createdLeadId)}`}>Allocate the lead →</Link></>}</span></div></div>}
 
               <div className={styles.actions}>
-                <button type="button" className={styles.secondary} onClick={() => { setForm(initialForm); setAttempted(false); setSubmitted(false); setCreatedLeadId(""); setFiles([]); setFileError(""); }}>Clear</button>
-                <div className={styles.leadId} aria-label={repMode ? "Lead ID assigned on creation" : `Lead ID ${previewLeadReference}`}><span>Lead ID</span><strong>{createdLeadId || (repMode ? "Assigned on creation" : previewLeadReference)}</strong></div>
-                <button type="submit" className={styles.primary} disabled={Boolean(createdLeadId) || submitted}>Create Lead <b>→</b></button>
+                <button type="button" className={styles.secondary} disabled={saving || !!notice} onClick={() => { attempt.current=""; setForm(initialForm); setAttempted(false); setSubmitted(false); setCreatedLeadId(""); setFiles([]); setFileError(""); }}>Clear</button>
+                <div className={styles.leadId} aria-label={hostedReview || repMode ? "Lead ID assigned on creation" : `Lead ID ${previewLeadReference}`}><span>Lead ID</span><strong>{createdLeadId || (hostedReview || repMode ? "Assigned on creation" : previewLeadReference)}</strong></div>
+                <button type="submit" className={styles.primary} disabled={saving || (hostedReview && !repMode) || Boolean(createdLeadId) || submitted}>{saving ? "Saving…" : notice ? "Retry save" : "Create Lead"} <b>→</b></button>
               </div>
             </form>
 
