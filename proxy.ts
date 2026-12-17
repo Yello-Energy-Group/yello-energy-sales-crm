@@ -5,6 +5,7 @@ import { plainReviewDocumentCsp, renderSignInDocument, reviewDocumentCsp } from 
 import { createHash } from "node:crypto";
 import { repLeadAccess, singleApproval, assignments, currentAdmission, isReadMethod, passwordSignIn, requestToken, retireReview, reviewConfig, reviewOrigin, sameHost, sameOrigin, sessionCookie, verifyReview } from "@/lib/hosting/session";
 
+const leadSignIn=signInPath+"?view=lead";
 const leadPath="/lead-creation";
 const leadForm=leadPath+"?mode=rep";
 const decisionPath = "/approvals";
@@ -35,8 +36,8 @@ function html(title: string, body: string, status: number) {
   return documentResponse(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head><body><main><h1>${title}</h1>${body}</main></body></html>`, status);
 }
 
-function signInForm(status = 200, message = "", retryAfter: string | null = null) {
-  return documentResponse(renderSignInDocument(signInPath, message), status, {
+function signInForm(status = 200, message = "", retryAfter: string | null = null, action: string = signInPath) {
+  return documentResponse(renderSignInDocument(action, message), status, {
     "Content-Security-Policy": reviewDocumentCsp,
     ...(retryAfter ? { "Retry-After": retryAfter } : {}),
   });
@@ -149,20 +150,24 @@ export async function proxy(request: NextRequest) {
   }
 
   const signIn = path === signInPath;
+  const wantsLead = signIn && request.nextUrl.searchParams.get("view")==="lead";
+  const action = wantsLead ? leadSignIn : signInPath;
+  const noticePath = action + (wantsLead ? "&notice=" : "?notice=");
   if (signIn && !safe && request.method !== "POST") {
     return new NextResponse(null, { status: 405, headers: privateHeaders });
   }
   const fields = signIn && request.method === "POST" ? await readCredentials(request) : null;
   if (fields?.status !== undefined) return formNavigation
-    ? redirect(config.origin, `${signInPath}?notice=malformed`)
-    : signInForm(fields.status, fields.message);
+    ? redirect(config.origin, noticePath+"malformed")
+    : signInForm(fields.status, fields.message, null, action);
 
   const admission = await verifyReview(config, token);
   const kind = currentAdmission(admission);
   if (signIn) {
     const failure = (name: keyof typeof signInNotices, status: number, retryAfter?: string | null) => formNavigation
-      ? redirect(config.origin, `${signInPath}?notice=${name}`)
-      : signInForm(status, signInNotices[name], retryAfter);
+      ? redirect(config.origin, noticePath+name)
+      : signInForm(status, signInNotices[name], retryAfter, action);
+    if (wantsLead && await repLeadAccess(config,token,admission)) return redirect(config.origin,leadForm);
     if (kind === "admitted") return redirect(config.origin, "/");
     if (kind === "unavailable") return failure("review-unavailable", 503);
     if (kind === "excluded") {
@@ -176,7 +181,7 @@ export async function proxy(request: NextRequest) {
       if (kind === "excluded") return failure("excluded", 403);
       const notice = request.method === "GET" ? request.nextUrl.searchParams.get("notice") : null;
       const message = notice && Object.hasOwn(signInNotices, notice) ? signInNotices[notice as keyof typeof signInNotices] : "";
-      return signInForm(200, message);
+      return signInForm(200, message, null, action);
     }
     try {
       const result = await passwordSignIn(config, fields.email, fields.password);
@@ -184,6 +189,8 @@ export async function proxy(request: NextRequest) {
       if (result.kind === "throttled") return failure("throttled", 429, result.retryAfter);
       const verified = await verifyReview(config, result.token);
       const nextAdmission = currentAdmission(verified);
+      if (wantsLead && await repLeadAccess(config,result.token,verified))
+        return redirect(config.origin,leadForm,result.token);
       if (nextAdmission === "excluded") {
         try {
           if ((await assignments(config, result.token, verified)).length)
@@ -274,7 +281,7 @@ export async function proxy(request: NextRequest) {
   }
   if (kind !== "admitted") {
     if (!document) return reviewError(kind);
-    if (kind === "inactive") return redirect(config.origin, signInPath);
+    if (kind === "inactive") return redirect(config.origin, path + request.nextUrl.search === leadForm ? leadSignIn : signInPath);
     return kind === "excluded"
       ? html("Sales CRM reviewer access denied", `<a href="${signOutPath}">Sign out</a>`, 403)
       : html("Sales CRM review unavailable", `<a href="${signOutPath}">Sign out</a>`, 503);
