@@ -176,8 +176,17 @@ export async function singleApproval(config: ReviewConfig, token: string, admiss
     { p_mode: mode, p_lead: null, p_client: null, p_id: mode === "queue" ? null : expected?.id }, token);
   if (!result.ok) throw Error("Approval check unavailable");
   const rows = await result.json();
-  if (!Array.isArray(rows) || rows.length !== 1 || currentAdmission(admission) !== "excluded") return null;
-  const row = rows[0];
+  if (!Array.isArray(rows) || currentAdmission(admission) !== "excluded") return null;
+  // Closed historical pilots can retain a separate Work read window.
+  // Never choose among pending reviews or broaden the original-user RPC.
+  const candidates = mode === "queue" && rows.length > 1
+    ? rows.filter(row => !(typeof row?.sale === "string" && row.sale.startsWith("HIST-TEST-") &&
+        row.status === "received" && typeof row.id === "string" && uuid.test(row.id)))
+    : rows;
+  if (candidates.length !== 1) return null;
+  const row = candidates[0];
+  if (rows.length > 1 && (typeof row?.sale !== "string" || row.sale.startsWith("HIST-TEST-") ||
+      rows.filter(item => item?.id === row.id).length !== 1)) return null;
   if (!row || typeof row.id !== "string" || !uuid.test(row.id) || !Number.isSafeInteger(row.revision) ||
       row.revision < 1 || row.kind !== "Management Approval Submission" || !Array.isArray(row.outstanding) ||
       !row.outstanding.length || ![row.sale,row.client,...row.outstanding].every(x => typeof x === "string" && x.trim()) ||
