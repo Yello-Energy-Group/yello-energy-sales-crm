@@ -151,8 +151,10 @@ export async function proxy(request: NextRequest) {
 
   const signIn = path === signInPath;
   const wantsLead = signIn && request.nextUrl.searchParams.get("view")==="lead";
-  const action = wantsLead ? leadSignIn : signInPath;
-  const noticePath = action + (wantsLead ? "&notice=" : "?notice=");
+  const wantsList = signIn && request.nextUrl.searchParams.get("view")==="leads";
+  const leadTarget = wantsList ? "/rep-leads?mode=rep" : leadForm;
+  const action = wantsList ? signInPath+"?view=leads" : wantsLead ? leadSignIn : signInPath;
+  const noticePath = action + (wantsLead || wantsList ? "&notice=" : "?notice=");
   if (signIn && !safe && request.method !== "POST") {
     return new NextResponse(null, { status: 405, headers: privateHeaders });
   }
@@ -167,7 +169,7 @@ export async function proxy(request: NextRequest) {
     const failure = (name: keyof typeof signInNotices, status: number, retryAfter?: string | null) => formNavigation
       ? redirect(config.origin, noticePath+name)
       : signInForm(status, signInNotices[name], retryAfter, action);
-    if (wantsLead && await repLeadAccess(config,token,admission)) return redirect(config.origin,leadForm);
+    if ((wantsLead || wantsList) && await repLeadAccess(config,token,admission)) return redirect(config.origin,leadTarget);
     if (kind === "admitted") return redirect(config.origin, "/");
     if (kind === "unavailable") return failure("review-unavailable", 503);
     if (kind === "excluded") {
@@ -189,8 +191,8 @@ export async function proxy(request: NextRequest) {
       if (result.kind === "throttled") return failure("throttled", 429, result.retryAfter);
       const verified = await verifyReview(config, result.token);
       const nextAdmission = currentAdmission(verified);
-      if (wantsLead && await repLeadAccess(config,result.token,verified))
-        return redirect(config.origin,leadForm,result.token);
+      if ((wantsLead || wantsList) && await repLeadAccess(config,result.token,verified))
+        return redirect(config.origin,leadTarget,result.token);
       if (nextAdmission === "excluded") {
         try {
           if ((await assignments(config, result.token, verified)).length)
@@ -228,6 +230,13 @@ export async function proxy(request: NextRequest) {
     return next;
   };
   const leadStatus=safe && path==="/api/lead-session";
+  if(path==="/rep-leads" && kind==="excluded" && document && !request.nextUrl.search && await repLeadAccess(config,token,admission))
+    return redirect(config.origin,"/rep-leads?mode=rep");
+  if (path==="/rep-leads" && request.nextUrl.searchParams.get("mode")==="rep") {
+    if(document && kind==="inactive")return redirect(config.origin,signInPath+"?view=leads");
+    if(!safe || !await repLeadAccess(config,token,admission))return reviewError("excluded");
+    return allowPage();
+  }
   if(leadStatus || (kind==="excluded" && safe && path===leadPath) ||
       (path==="/api/rep-lead" && request.method==="POST")){
     if(path===leadPath && request.nextUrl.searchParams.get("mode")!=="rep")return reviewError("excluded");

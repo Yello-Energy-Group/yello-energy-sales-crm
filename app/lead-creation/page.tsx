@@ -118,14 +118,15 @@ export default function LeadCreationPage() {
   const [notice, setNotice] = useState("");
   const [lookup, setLookup] = useState("");
   const [lookupError, setLookupError] = useState("");
-  const reopen = async () => {
+  const reopen = async (requested = lookup) => {
     if(!hostedReview || !repMode || busy.current || notice)return;
-    const lead=lookup.trim().toUpperCase();
+    const lead=requested.trim().toUpperCase();
     if(!/^PL-[0-9]{6,16}$/.test(lead)){ setLookupError("Enter a complete PL number.");return; }
     if(!createdLeadId && Object.keys(initialForm).some(k=>k!=="leadSource" && form[k as keyof FormState])){
       setLookupError("Save or clear your current form first.");return;
     }
     busy.current=true;setSaving(true);setLookupError("");
+    if(createdLeadId){attempt.current="";setForm(initialForm);setCreatedLeadId("");setSubmitted(false);}
     try{
       const response=await fetch("/api/rep-lead",{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({lead}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
@@ -152,6 +153,17 @@ export default function LeadCreationPage() {
       setForm((current) => ({ ...current, leadSource: "Yello - Self Generated" }));
     }
   }, []);
+
+  const requestedOnce=useRef(false);
+  useEffect(() => {
+    if(!hostedReview || !repMode || requestedOnce.current)return;
+    requestedOnce.current=true;
+    const match=/^#(PL-[0-9]{6,16})$/.exec(window.location.hash);
+    if(!match)return;
+    window.history.replaceState(null,"","/lead-creation?mode=rep");
+    setLookup(match[1]);
+    void reopen(match[1]);
+  }, [repMode]);
 
   const update = (field: keyof FormState, value: string) => {
     setSubmitted(false);
@@ -311,6 +323,7 @@ export default function LeadCreationPage() {
 
           <div className={styles.layoutGrid}>
             <form className={styles.formCard} onSubmit={submit} noValidate>
+              {hostedReview && repMode && <Link href="/rep-leads?mode=rep">My Lead Management</Link>}
               {hostedReview && <p role="status">{repMode ? "Only active sales reps can save their own referrals and self-generated leads. Attachments and appointment booking are unavailable here." : "Shared lead creation for Management is unavailable."}</p>}
               <fieldset style={{border:0,margin:0,padding:0,minWidth:0,display:"contents"}} disabled={hostedReview && (!repMode || saving || !!createdLeadId || !!notice)}>
               <div className={styles.cardHeading}>

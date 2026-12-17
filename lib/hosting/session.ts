@@ -203,6 +203,23 @@ export async function repLeadAccess(config:ReviewConfig,token:string,admission:A
   } catch { return false; }
 }
 
+export async function listRepLeads(config:ReviewConfig,token:string){
+  const response=await provider(config,"/rest/v1/rpc/yello_rep_lead_form",
+    {p_request:null,p_form:{list:true},p_lead:null},token);
+  if(!response.ok)throw Error();
+  const rows:unknown=await response.json();
+  if(!Array.isArray(rows))throw Error();
+  const seen=new Set<string>();
+  return rows.map(row=>{
+    if(!row||Object.keys(row).length!==3||typeof row.lead!=="string"||
+       !/^PL-[0-9]{6,16}$/.test(row.lead)||seen.has(row.lead)||
+       typeof row.created!=="string"||!cutoffPattern.test(row.created)||!Number.isFinite(Date.parse(row.created))||
+       typeof row.name!=="string"||!row.name.trim())throw Error();
+    seen.add(row.lead);
+    return {lead:row.lead,created:row.created,name:row.name};
+  });
+}
+
 export async function reopenRepLead(config:ReviewConfig,token:string,id:string){
   if(!/^PL-[0-9]{6,16}$/.test(id))throw Error();
   const response=await provider(config,"/rest/v1/rpc/yello_rep_lead_form",{p_request:null,p_form:null,p_lead:id},token);

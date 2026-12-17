@@ -5,7 +5,8 @@ const guard = `(() => {
   const root = document.documentElement;
   function mask() { root.setAttribute("data-review-pending", ""); }
   let generation = 0;
-  const endpoint = location.pathname === "/lead-creation" && new URLSearchParams(location.search).get("mode")==="rep" ? "/api/lead-session" :
+  const leadPage = ["/rep-leads","/lead-creation"].includes(location.pathname) && new URLSearchParams(location.search).get("mode")==="rep";
+  const endpoint = leadPage ? "/api/lead-session" :
     location.pathname === "/sales-submission" ? "/api/assigned-session" :
     location.pathname === "/approvals" ? "/api/approval-session" : "${sessionStatusPath}";
   const scoped = endpoint !== "${sessionStatusPath}";
@@ -32,6 +33,7 @@ const guard = `(() => {
     mask();
   });
   window.addEventListener("pageshow", event => {
+    if (leadPage && event.persisted) { location.reload(); return; }
     if (!scoped || event.persisted) void admit();
   });
   if (scoped) void admit();

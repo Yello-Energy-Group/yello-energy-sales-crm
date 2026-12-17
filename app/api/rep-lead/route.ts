@@ -1,4 +1,4 @@
-import { reviewConfig, sameOrigin, requestToken, verifyReview, repLeadAccess, saveRepLead, reopenRepLead } from "@/lib/hosting/session";
+import { reviewConfig, sameOrigin, requestToken, verifyReview, repLeadAccess, saveRepLead, reopenRepLead, listRepLeads } from "@/lib/hosting/session";
 import { hostedReview } from "@/lib/hosting/profile";
 
 const headers={"Cache-Control":"private, no-store"};
@@ -23,6 +23,12 @@ export async function POST(request:Request) {
       text+=decoder.decode(part.value,{stream:true});
     }
     const data=JSON.parse(text+decoder.decode());
+    if(data?.list===true && Object.keys(data).length===1){
+      if(!await repLeadAccess(config,token,admission))return fail(403);
+      const leads=await listRepLeads(config,token);
+      if(!await repLeadAccess(config,token,admission)||admission.until<=Date.now())return fail(403);
+      return Response.json({leads},{headers});
+    }
     if(typeof data?.lead==="string" && Object.keys(data).length===1){
       if(!await repLeadAccess(config,token,admission))return fail(403);
       const row=await reopenRepLead(config,token,data.lead);
