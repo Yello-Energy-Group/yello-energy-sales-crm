@@ -1,5 +1,7 @@
 "use client";
 
+import { clientProfileStorageKey, defaultClientId, defaultLeadId, readSavedProfiles } from "@/lib/client-foundation";
+import { progressExamples } from "@/lib/preview-deals";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import Link from "@/components/review-link";
@@ -64,6 +66,10 @@ type ContractExtra = {
 
 type ClientStage = "Leads" | "Deal" | "Sale" | "Nurture" | "Lost";
 type ClientProfileSummary = {
+  nmi?: string;
+  gridProvider?: GridProvider;
+  phaseType?: string;
+  height?: string;
   clientId: string;
   leadId?: string;
   isSample?: boolean;
@@ -100,26 +106,8 @@ const sections: { key: SectionKey; label: string; short: string }[] = [
   { key: "activity", label: "Client Activity Log", short: "Activity Log" },
 ];
 
-const clientProfileStorageKey = "yeg-client-profile-register-review-v1";
-const defaultClientId = "CID-001245";
-const defaultLeadId = "PL-001245";
+const loadSavedProfiles = () => readSavedProfiles<ClientProfileSummary>();
 
-function loadSavedProfiles(): ClientProfileSummary[] {
-  try {
-    const profiles = JSON.parse(window.localStorage.getItem(clientProfileStorageKey) ?? "[]");
-    if (!Array.isArray(profiles)) return [];
-    return profiles.filter((profile: ClientProfileSummary) =>
-      typeof profile?.clientId === "string" && !profile.clientId.startsWith("SAMPLE-")
-    ).map((profile: ClientProfileSummary) =>
-      // Earlier previews saved the default client with Ava Morgan's lead ID.
-      profile.clientId === defaultClientId && profile.leadId === "PL-001000"
-        ? { ...profile, leadId: defaultLeadId }
-        : profile
-    );
-  } catch {
-    return [];
-  }
-}
 
 const sampleNames = ["Ava Morgan", "Noah Bennett", "Mia Patel", "Ethan Clarke", "Sofia Nguyen", "Liam Taylor", "Isla Wilson", "Oliver Chen", "Amelia Singh", "Lucas Brown", "Grace Martin", "Henry Davis", "Chloe Evans", "Jack Harris", "Ella Robinson", "Leo Thompson", "Ruby Walker", "Aria Cooper", "Oscar Lee", "Zoe Campbell"];
 const sampleProfiles: ClientProfileSummary[] = sampleNames.map((name, index) => ({
@@ -147,6 +135,20 @@ const sampleProfiles: ClientProfileSummary[] = sampleNames.map((name, index) => 
     ? "Spoke with Ava about her rising electricity bills. She wants to compare a solar and battery option, review the roof layout with her partner, and receive a call next Tuesday before we prepare the proposal."
     : "Sample client for register review",
 }));
+const progressProfiles: ClientProfileSummary[] = progressExamples.map((deal) => {
+  const won = deal.stage === "Sale Won";
+  const activityAt = "2026-12-18T09:00:00+11:00";
+  return {
+    clientId: "SAMPLE-" + deal.id, leadId: deal.leadId, isSample: true,
+    preferredName: deal.client, legalName: deal.client, phone: deal.phone, email: deal.email,
+    address: deal.address, suburb: deal.location.split(" NSW ")[0], postcode: deal.location.slice(-4),
+    gridProvider: deal.gridProvider as GridProvider, phaseType: deal.phaseType, height: deal.height,
+    systemType: deal.system as ContractSystemType, stage: won ? "Sale" : "Deal",
+    creationDate: activityAt, lastActivity: activityAt, lastNote: deal.lastConversation,
+    ...(won && { wonAt: activityAt, submission: { at: activityAt, signed: true, path: "approved" as const, repName: deal.rep } }),
+  };
+});
+sampleProfiles.push(...progressProfiles);
 const signedSaleSnapshot = {
   systemType: "PV + Battery" as ContractSystemType,
   soldProductGroups: {
@@ -289,6 +291,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const [projectSystemType, setProjectSystemType] = useState<ContractSystemType>("PV + Battery");
   const [projectSystemTypeLoaded, setProjectSystemTypeLoaded] = useState(false);
   const [gridConnection, setGridConnection] = useState<GridConnection>("New Connect");
+  const [phaseType, setPhaseType] = useState("");
+  const [height, setHeight] = useState("");
   const [nmi, setNmi] = useState("");
   const [gridProvider, setGridProvider] = useState<GridProvider>("");
   const [retailerName, setRetailerName] = useState("Origin Energy");
@@ -378,6 +382,10 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
       setClientLocation(matchedProfile?.address ?? selectedLead?.location ?? "");
       setClientSuburb(matchedProfile?.suburb ?? "");
       setClientPostcode(matchedProfile?.postcode ?? "");
+      setNmi(matchedProfile?.nmi ?? "");
+      setGridProvider(matchedProfile?.gridProvider ?? "");
+      setPhaseType(matchedProfile?.phaseType ?? "");
+      setHeight(matchedProfile?.height ?? "");
       if (selectedLead) setLeadStatus(selectedLead.leadStatus);
       setLeadBookedAt(selectedLead?.bookDateTime);
       if (registerLead) setSiteType(registerLead.siteType);
@@ -530,6 +538,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     address: clientLocation,
     suburb: clientSuburb,
     postcode: clientPostcode,
+    nmi, gridProvider, phaseType, height,
     systemType: documents.some((document) => document.label === "Signed Contract") ? contractSystemType : projectSystemType,
     stage: clientStage,
     wonAt: selectedProfile?.wonAt,
@@ -869,6 +878,10 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     setClientLocation(profile.address);
     setClientSuburb(profile.suburb);
     setClientPostcode(profile.postcode);
+    setNmi(profile.nmi ?? "");
+    setGridProvider(profile.gridProvider ?? "");
+    setPhaseType(profile.phaseType ?? "");
+    setHeight(profile.height ?? "");
     setProjectSystemType(profile.systemType);
     setProfileCreatedAt(profile.creationDate);
     setSelectedReviewDocumentName("");
@@ -939,9 +952,9 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
             <Field label="Connection Type" required><select value={gridConnection} onChange={(event) => setGridConnection(event.target.value as GridConnection)}><option value="New Connect">New Connection</option><option value="Existing Connect">Existing Connection</option><option value="Upgrade Connect">Upgrade Connection</option><option value="Not Given">Not Given</option></select></Field>
             <div className="cp-field"><span>Building Type<b aria-label="required">*</b></span>{siteType === "Residential" ? <details className="cp-multiselect cp-building-select" data-close-on-outside="true"><summary>{residentialBuildingType.length ? residentialBuildingType.join(", ") : "Select building type"}</summary><div>{residentialBuildingTypes.map((option) => <label key={option}><input type="checkbox" checked={residentialBuildingType.includes(option)} onChange={() => toggleResidentialBuildingType(option)} />{option}</label>)}</div></details> : <select defaultValue="Warehouse" aria-label="Building Type"><option>Warehouse</option><option>Petrol Station</option><option>Supermarket</option><option>Office Suite</option><option>Other</option></select>}</div>
             <Field label="Strata Managed" required hint={torrensTitleSelected ? "Not applicable for Torrens Title" : undefined}>{torrensTitleSelected ? <div className="cp-strata-locked"><strong>No</strong></div> : <select value={strataManagedChoice} onChange={(event) => setStrataManagedChoice(event.target.value as StrataManagedChoice)}><option value="" disabled>Select Yes or No</option><option value="Yes">Yes — Strata approval required</option><option value="No">No</option></select>}</Field>
-            <Field label="Phase Type" required><select><option>One - Phase</option><option>Two - Phase</option><option>Three - Phase</option><option>Unsure</option></select></Field>
+            <Field label="Phase Type" required><select value={phaseType} onChange={(event) => setPhaseType(event.target.value)}><option value="">Select</option><option>One - Phase</option><option>Two - Phase</option><option>Three - Phase</option><option>Unsure</option></select></Field>
             <Field label="Roof Type" required><select><option>Tile</option><option>Tile - Terracotta</option><option>Tile - Spanish</option><option>Metal</option><option>Metal - Klip Lock</option><option>Metal Flat</option><option>Metal - Tilt</option><option>Metal Unsure</option><option>Concrete</option></select></Field>
-            <Field label="Height" required><select><option>Single</option><option>Double</option><option>Tripple</option><option>Scissor Lift</option></select></Field>
+            <Field label="Height" required><select value={height} onChange={(event) => setHeight(event.target.value)}><option value="">Select</option><option>Single</option><option>Double</option><option>Tripple</option><option>Scissor Lift</option></select></Field>
           </div>
           <section className="cp-visit-selectors" aria-label="Project inspection method">
             <header><span>PROJECT INSPECTION</span><strong>Select how the project was inspected.</strong></header>

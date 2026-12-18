@@ -96,7 +96,7 @@ function applyStoredDealStage(deal: Deal, after = ""): Deal {
   try {
     const saved = JSON.parse(window.localStorage.getItem(dealOutcomeStorageKey(deal.id)) ?? "null") as StoredDealOutcome | null;
     const stage = dealStages.find((item) => item === saved?.dealStage);
-    if (stage && saved?.updatedAt && saved.updatedAt > after) return { ...deal, stage, managerApproval: stage === "No Response" };
+    if (stage && saved?.updatedAt && saved.updatedAt > after) return { ...deal, stage, updatedAt: saved.updatedAt, wonAt: stage === "Sale Won" ? saved.updatedAt : undefined, managerApproval: stage === "No Response" };
   } catch {
     return deal;
   }
@@ -106,6 +106,8 @@ function applyStoredDealStage(deal: Deal, after = ""): Deal {
 export function loadPreviewDeals(qualifiedLeads: LeadSummary[], events = loadReactivationEvents()): Deal[] {
   const qualifiedDeals: Deal[] = qualifiedLeads.map((lead) => ({
     id: `DEAL-${lead.id.match(/\d+$/)?.[0] ?? lead.id}`,
+    leadId: lead.id,
+    createdAt: lead.statusChangedAt,
     client: lead.clientName,
     rep: lead.leadOwner,
     system: "To be selected",
@@ -133,7 +135,7 @@ export function loadPreviewDeals(qualifiedLeads: LeadSummary[], events = loadRea
     if (event.action === "New Deal") {
       const { client, email, phone, address, location, assessmentType } = source;
       const followUp: Deal = {
-        id: event.resultId, relatedDealId: source.id, client, email, phone, address, location, assessmentType,
+        id: event.resultId, createdAt: event.at, relatedDealId: source.id, leadId: source.leadId, client, email, phone, address, location, assessmentType,
         rep: event.assignedTo, system: "To be selected", stage: "New Deal", value: 0, comms: 0,
         progress: 10, next: event.note, due: "Follow-up to arrange", proposal: "Not started",
         signal: "Reactivation", priority: "steady", lastConversation: `Follow-up to ${source.id}`,
@@ -141,7 +143,7 @@ export function loadPreviewDeals(qualifiedLeads: LeadSummary[], events = loadRea
       deals.set(followUp.id, applyStoredDealStage(followUp, event.at));
       continue;
     }
-    const updated = { ...source, rep: event.assignedTo, next: event.note };
+    const updated = { ...source, updatedAt: event.at, rep: event.assignedTo, next: event.note };
     if (event.action === "Reopen") {
       updated.stage = "Follow Up";
       updated.due = "Follow-up to arrange";

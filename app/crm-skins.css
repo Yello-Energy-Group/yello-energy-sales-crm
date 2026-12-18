@@ -23,10 +23,13 @@ body:has(.crm-view-management) {
   --crm-active: #174e49;
   --crm-success: #237d68;
   --crm-shadow: 0 12px 32px rgba(20, 58, 55, .07);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.55;
   margin: 0;
   color: var(--crm-ink);
   background: var(--crm-canvas);
-  font-family: Bahnschrift, "Arial Nova", "Segoe UI", Arial, sans-serif;
+  font-family: Bahnschrift, "Segoe UI", Arial, sans-serif;
 }
 
 body:has(.crm-view-management) {
@@ -103,7 +106,7 @@ body:has(.crm-view-rep) * {
 
 body:has(.crm-view-rep) :is(button, input, select, textarea),
 body:has(.crm-view-management) :is(button, input, select, textarea) {
-  font-family: Bahnschrift, "Arial Nova", "Segoe UI", Arial, sans-serif;
+  font-family: Bahnschrift, "Segoe UI", Arial, sans-serif;
 }
 
 /* Shell */
@@ -150,7 +153,7 @@ body:has(.crm-view-management) aside:has(.crm-view-management) [class*="logo"] {
 .crm-view-management .crm-nav-label {
   padding: 0 8px 5px !important;
   color: var(--crm-sidebar-muted) !important;
-  font-size: 10px !important;
+  font-size: 11px !important;
   letter-spacing: .17em !important;
 }
 
@@ -164,7 +167,7 @@ body:has(.crm-view-management) aside:has(.crm-view-management) [class*="logo"] {
   align-items: center !important;
   box-sizing: border-box !important;
   text-decoration: none !important;
-  font-size: 10px !important;
+  font-size: 14px !important;
   font-weight: 800 !important;
   line-height: 1.2 !important;
 }
@@ -235,7 +238,7 @@ body:has(.crm-view-management) [class*="content"] {
 body:has(.crm-view-rep) :is(h1, h2, h3),
 body:has(.crm-view-management) :is(h1, h2, h3) {
   color: var(--crm-ink);
-  font-family: Bahnschrift, "Arial Nova", "Segoe UI", Arial, sans-serif;
+  font-family: Bahnschrift, "Segoe UI", Arial, sans-serif;
 }
 
 body:has(.crm-view-rep) [class*="hero"] > div:first-child > span,
@@ -878,7 +881,7 @@ body:has(.crm-view-rep) aside:has(.crm-view-rep) {
   align-items: center !important;
   box-sizing: border-box !important;
   border-radius: 4px !important;
-  font-size: 10px !important;
+  font-size: 14px !important;
   line-height: 1.2 !important;
 }
 
@@ -921,7 +924,7 @@ body:has(.crm-view-rep) aside:has(.crm-view-rep) {
   color: color-mix(in srgb, var(--crm-sidebar-text) 60%, transparent) !important;
   border: 1px solid rgba(255,255,255,.1) !important;
   border-radius: 3px !important;
-  font-size: 6px !important;
+  font-size: 10px !important;
   letter-spacing: .06em !important;
 }
 
@@ -936,19 +939,19 @@ body:has(.crm-view-rep) aside:has(.crm-view-rep) {
 /* CRM readability baseline — applies to page content, never the compact sidebar. */
 body:has(.crm-view-rep) aside:has(.crm-view-rep) + section :is(p, li, td, dd),
 body:has(.crm-view-management) aside:has(.crm-view-management) + section :is(p, li, td, dd) {
-  font-size: 12px !important;
+  font-size: 14px !important;
   line-height: 1.5 !important;
 }
 
 body:has(.crm-view-rep) aside:has(.crm-view-rep) + section :is(span, small, dt, th, time),
 body:has(.crm-view-management) aside:has(.crm-view-management) + section :is(span, small, dt, th, time) {
-  font-size: 10px !important;
+  font-size: 12px !important;
   line-height: 1.35 !important;
 }
 
 body:has(.crm-view-rep) aside:has(.crm-view-rep) + section :is(label, input, select, textarea, button, a),
 body:has(.crm-view-management) aside:has(.crm-view-management) + section :is(label, input, select, textarea, button, a) {
-  font-size: 11px !important;
+  font-size: 14px !important;
   line-height: 1.35 !important;
 }
 

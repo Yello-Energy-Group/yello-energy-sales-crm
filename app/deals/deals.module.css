@@ -33,3 +33,202 @@
 .reportPreviewLink{min-height:39px;padding:0 14px;display:grid;place-items:center;color:#fff;background:var(--green);text-decoration:none;font-size:8px;font-weight:900}
 @media(max-width:1100px){.assessmentFoundation{grid-template-columns:1fr}.assessmentEvidence{border-right:0;border-bottom:1px solid var(--line)}.uploadPair,.clientDetailGrid{grid-template-columns:1fr 1fr}}
 @media(max-width:720px){.uploadPair,.siteFields,.clientDetailGrid,.assessmentInputGrid,.existingSolarGrid,.inputTabs,.assessmentSettingGrid,.assumptionCards,.assumptionSection>div:first-of-type{grid-template-columns:1fr!important}.inputTabs>div,.existingSolarSection>header,.assumptionSection>header,.assessmentGenerate{align-items:flex-start;flex-direction:column}.projectionShell article{grid-template-columns:1fr}.assessmentGenerate>div{margin-right:0}}
+
+.assessmentV2 .hardRule {
+  background: #eaf2f4;
+  color: #234653;
+  border-left: 4px solid #548393;
+}
+
+.assessmentV2 .assessmentTypeSelect {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+}
+
+.assessmentV2 .assessmentTypeSelect label {
+  max-width: none;
+  min-width: 0;
+}
+
+.assessmentV2 .inputTabs {
+  grid-template-columns: 1fr;
+}
+
+.dealTable .tableHead, .dealTable article {
+  min-width: 1200px;
+  grid-template-columns: minmax(185px, 1.5fr) minmax(145px, 1.2fr) minmax(180px, 1.25fr) minmax(146px, 1fr) .8fr .9fr 1fr 1fr;
+}
+.contactDetails {
+  display: grid;
+  gap: 4px;
+  align-content: center;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.contactDetails > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.contactDetails a { color: inherit; text-underline-offset: 2px; overflow-wrap: anywhere; }
+
+.dealTable .tableHead, .dealTable article { align-items: stretch; }
+.dealTable .tableHead > span, .dealTable article > * {
+  border-right: 1px solid #d5dfe3;
+  align-content: center;
+}
+.dealTable .tableHead > span { text-align: center; }
+.dealTable .tableHead > :first-child, .dealTable .clientIdentity {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.dealTable .tableHead > :first-child { background: inherit; text-align: left; }
+.dealTable .clientIdentity { background: white; display: grid; gap: 4px; }
+.clientIdentity .clientCell {
+  width: fit-content;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.clientIdentity .clientCell strong { color: #12365a; text-decoration: underline; }
+.assessmentV2 :is(.assessmentInputs, .assessmentEvidence, .assumptionSection) header h3 {
+  font-size: 18px;
+}
+.assessmentV2 label > span {
+  font-size: 11px;
+  font-weight: 650;
+}
+.assessmentV2 :is(input, select) { font-size: 14px; min-height: 48px; }
+@media (max-width: 620px) {
+  .assessmentV2 :is(.clientDetailGrid, .assessmentInputGrid, .assessmentSettingGrid, .existingSolarGrid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.contactDetails button {
+  min-width: 32px;
+  min-height: 32px;
+  border: 1px solid #b3c7cb;
+  border-radius: 6px;
+  background: white;
+  color: #12365a;
+  cursor: pointer;
+  font-size: 16px;
+}
+.contactDetails button[aria-expanded="true"] { background: #e9eff5; border-color: #087b83; }
+.contactDetails > span { overflow-wrap: anywhere; }
+
+.dealTable .stageCell { display: grid; place-items: center; }
+.stageCell .stageBadge {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 128px;
+  min-height: 28px;
+  padding: 3px 6px;
+  border: 1px solid #c2d6eb;
+  border-radius: 4px;
+  background: #e9eff5;
+  color: #12365a;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.dealTable .clientIdentity { justify-items: start; text-align: left; }
+.clientIdentity .clientCell { margin: 0; padding-inline: 0; }
+.clientIdentity .contactDetails, .clientIdentity .contactDetails > div {
+  justify-content: start;
+  justify-items: start;
+  margin: 0;
+  padding: 0;
+}
+.clientReference { font-size: 11px; color: var(--muted); }
+
+.dealTable .clientIdentity {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 6px;
+}
+.clientIdentity .clientCell {
+  grid-area: 1 / 1;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.clientIdentity .contactDetails { display: contents; }
+.clientIdentity .contactDetails > div {
+  grid-area: 1 / 2;
+  justify-self: end;
+  gap: 4px;
+}
+.clientIdentity .clientReference { grid-area: 2 / 1 / 3 / -1; }
+.clientIdentity .contactDetails > span { grid-area: 3 / 1 / 4 / -1; }
+
+.dealFilters { display:flex; flex-wrap:wrap; gap:12px; align-items:end; padding:16px; background:#e9eff5; }
+.dealFilters label { display:grid; gap:4px; flex:1 1 100px; color:#12365a; font-weight:650; text-align:center; }
+.dealFilters label:first-child { flex:3 1 215px; }
+.dealFilters :is(input,select,button) { min-width:0; min-height:42px; padding:6px 12px; border:1px solid #bdccd6; border-radius:6px; font:inherit; }
+.dealFilters button { cursor:pointer; background:white; color:#12365a; }
+.dealFilters button[type=submit] { background:#087b83; color:white; }
+
+.dealTable article > p {
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+}
+.dealTable .stageCell .stageBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.salesMetrics { padding:16px; background:white; color:#102f36; }
+.salesMetrics header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.salesMetrics h2 { margin:0; font-size:20px; }
+.metricGrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.metricGrid button { display:grid; grid-template-rows:auto 1fr auto; width:100%; padding:0 0 8px; border:1px solid #b7d1ce; border-radius:8px; overflow:hidden; text-align:center; background:#edf6f2; color:#102f36; cursor:pointer; }
+.metricGrid button[aria-pressed=true] { outline:3px solid #087b83; outline-offset:-3px; }
+.metricGrid button span { padding:5px; color:white; background:#174e49; font-weight:650; }
+.metricGrid strong { align-self:center; margin:6px; font-size:22px; }
+.metricGrid small { padding-inline:5px; }
+.salesMetrics details { margin-top:10px; }
+.salesMetrics form { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin:10px 0; }
+@media(max-width:760px){.metricGrid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+
+.app[data-rep] { --metal: #384d68; --glint: #58738f; --on-band: #fff; }
+.app[data-rep="Jack"] { --metal: #102e76; --glint: #365bb1; }
+.app[data-rep="Phillip"] { --metal: #f6d432; --glint: #f8fa86; --on-band: #342909; }
+.app[data-rep="Jay"] { --metal: #0d495a; --glint: #206d7b; }
+.app[data-rep="Alex"] { --metal: #fa8020; --glint: #f8a345; --on-band: #351b05; }
+.app[data-rep="Charisma"] { --metal: #303287; --glint: #454fa4; }
+.app[data-rep="Nathan"] { --metal: #0b513d; --glint: #207957; }
+.app[data-rep="Sam"] { --metal: #365365; --glint: #567585; }
+.app[data-rep] .metricGrid button {
+  background: color-mix(in srgb,var(--glint) 8%,white);
+}
+.app[data-rep] .metricGrid button span {
+  background: linear-gradient(105deg,var(--metal),var(--glint));
+  color:var(--on-band);
+}
+.salesMetrics .metricGrid button[data-target-state="below"] { --target-dark:#792635; --target-light:#a03943; background:#fbebed; }
+.salesMetrics .metricGrid button[data-target-state="reached"] { --target-dark:#165746; --target-light:#29755b; background:#e8f5ed; }
+.salesMetrics .metricGrid button[data-target-state="unset"] { --target-dark:#4a5461; --target-light:#626f7e; background:#eef1f4; }
+.salesMetrics .metricGrid button[data-target-state] span { background:linear-gradient(110deg,var(--target-dark),var(--target-light),var(--target-dark)); color:white; }
+
+.app[data-rep] { --rep-band: linear-gradient(105deg,var(--metal),var(--glint)); }
+.app[data-rep] .workspace .content .hero,
+.app[data-rep] .workspace .dealTabs button.activeTab,
+.app[data-rep] .workspace .summaryPanel .tableHead {
+  background: var(--rep-band) !important;
+  color: var(--on-band) !important;
+  border-top: 2px solid color-mix(in srgb,var(--glint) 60%,white);
+}
+.app[data-rep] .workspace .dealTabs button.activeTab span,
+.app[data-rep] .workspace .summaryPanel .tableHead span,
+.app[data-rep] .workspace .hero > div:first-child :is(span,h1,p) { color: var(--on-band) !important; }
+.app[data-rep] .workspace .dealFilters { background: color-mix(in srgb,var(--glint) 8%,white); }
+.app[data-rep] .workspace .dealFilters button[type=submit] { background: var(--metal); color:var(--on-band); }
+.app[data-rep] .metricGrid button[aria-pressed=true] { outline-color:var(--metal); }
