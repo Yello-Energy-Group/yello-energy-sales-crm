@@ -13,6 +13,15 @@ const formatKw = (value: number) => value.toFixed(2);
 const formatCapacity = (value: number | undefined) => value === undefined ? "—" : Number(value.toFixed(2)).toString();
 const previewDeals = [{ id: "preview-residential", name: "Preview Residential Client" }, { id: "preview-commercial", name: "Preview Commercial Client" }];
 const lowerPriceReasons: LowerPriceReason[] = ["Price Match", "Referral Chain", "Friends", "Repeat Client", "Other"];
+const repPricingCategories = [
+  { label: "PV - Residential", site: "Residential", system: "PV" },
+  { label: "PV - Commercial", site: "Commercial", system: "PV" },
+  { label: "Battery Only", site: "Residential", system: "Battery" },
+  { label: "Battery Only C&I", site: "Commercial", system: "C&I" },
+  { label: "Combo - Residential", site: "Residential", system: "PV + Battery" },
+  { label: "Combo - Commercial", site: "Commercial", system: "PV + Battery" },
+  { label: "Combo - C&I", site: "Commercial", system: "C&I" },
+] as const;
 const weeklyMotivations = [
   ["Let's go.", "Get them."],
   ["Own the day.", "Win the week."],
@@ -62,6 +71,7 @@ function PackageCard({ item, selected, onToggle, onBuild }: { item: PricePackage
 }
 
 export default function Home() {
+  const [pricingCategory, setPricingCategory] = useState("");
   const [dealId, setDealId] = useState("");
   const [clientName, setClientName] = useState("");
   const [siteType, setSiteType] = useState<SiteType | "">("");
@@ -255,16 +265,26 @@ export default function Home() {
   return <main className="pricing-app">
     <aside className="pricing-sidebar"><div className="pricing-side-logo"><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div><CrmSidebarNav active="pricing" view="rep" /></aside>
     <section className="pricing-workspace"><header className="topbar"><nav aria-label="Pricing navigation"><a className="active" href="#pricing">Pricing</a><a href="#custom" onClick={(event) => { event.preventDefault(); openCustom(); }}>Custom PV</a><a href="#extras" onClick={(event) => { event.preventDefault(); openBuilder(undefined, true); }}>Extras</a><a href="/stc-calculator">Calculators</a></nav><div className="profile"><span>JR</span><div><strong>Jack Rep</strong><small>Sales representative</small></div></div></header>
+<fieldset className="rep-pricing-categories"><legend>Rep pricing categories</legend>
+              {repPricingCategories.map(category => <button type="button" key={category.label} aria-pressed={pricingCategory === category.label} onClick={() => {
+                if (prerequisites) changePrerequisites();
+                setPricingCategory(category.label);
+                if (siteType !== category.site) setDwellingType("");
+                setSiteType(category.site);
+                setSystemType(category.system);
+              }}>{category.label}</button>)}
+            </fieldset>
     {!prerequisites ? <section className="prerequisite-shell" id="pricing">
       <div className="prerequisite-card">
         <div className="prerequisite-copy"><div className="eyebrow"><span /> This week at Yello</div><h1>{motivation[0]}<br /><mark>{motivation[1]}</mark></h1><p>Tell us what you’re working on and we’ll take you straight to the right approved pricing.</p><div className="weekly-badge">Your weekly boost</div></div>
         <div className="prerequisite-form">
           <section className="project-requirements">
             <div className="section-title project-label"><span>Project Requirement</span><strong>Let’s set up your job</strong></div>
+            
             <div className="project-requirements-grid">
               <div className="prerequisite-step"><b>1</b><label><span>Client Name <em>*</em></span><input list="preview-deals" value={clientName} onChange={(event) => { const nextName = event.target.value; const deal = previewDeals.find((item) => item.name.toLowerCase() === nextName.trim().toLowerCase()); setClientName(nextName); setDealId(deal?.id ?? ""); setSiteFiles([]); setSiteFileError(""); }} placeholder="Type your client’s name" autoComplete="off" /><datalist id="preview-deals">{previewDeals.map((item) => <option value={item.name} key={item.id} />)}</datalist><small>{dealId ? "Ready — client selected" : "Choose a client from your Deals board"}</small></label></div>
-              <div className="prerequisite-step"><b>2</b><label><span>System Type <em>*</em></span><select value={systemType} onChange={(event) => setSystemType(event.target.value as SystemType | "")}><option value="">Choose a system</option>{systemTypes.map((item) => <option key={item}>{item}</option>)}</select><small>Choose one system for this price</small></label></div>
-              <div className="prerequisite-step"><b>3</b><label><span>Site Type <em>*</em></span><select value={siteType} onChange={(event) => { setSiteType(event.target.value as SiteType | ""); setDwellingType(""); }}><option value="">Choose the site</option>{siteTypes.map((item) => <option key={item}>{item}</option>)}</select><small>Residential or commercial</small></label></div>
+              <div className="prerequisite-step"><b>2</b><label><span>System Type <em>*</em></span><select value={systemType} onChange={(event) => { setPricingCategory(""); setSystemType(event.target.value as SystemType | ""); }}><option value="">Choose a system</option>{systemTypes.map((item) => <option key={item}>{item}</option>)}</select><small>Choose one system for this price</small></label></div>
+              <div className="prerequisite-step"><b>3</b><label><span>Site Type <em>*</em></span><select value={siteType} onChange={(event) => { setPricingCategory(""); setSiteType(event.target.value as SiteType | ""); setDwellingType(""); }}><option value="">Choose the site</option>{siteTypes.map((item) => <option key={item}>{item}</option>)}</select><small>Residential or commercial</small></label></div>
               <div className="prerequisite-step"><b>4</b><label><span>Building Type <em>*</em></span><select value={dwellingType} onChange={(event) => setDwellingType(event.target.value)} disabled={!siteType}><option value="">{siteType ? "Choose the building" : "Select Site Type first"}</option>{siteType === "Residential" ? dwellingTypes.map((item) => <option key={item}>{item}</option>) : siteType === "Commercial" ? businessTypes.map((item) => <option key={item}>{item}</option>) : null}</select><small>{siteType === "Residential" ? "Choose the residential title" : siteType === "Commercial" ? "Choose the business premises" : "This will open after Site Type"}</small></label></div>
             </div>
             {siteSystemMismatch && <div className="requirement-warning">C&amp;I pricing is available for Commercial sites only.</div>}
@@ -281,7 +301,7 @@ export default function Home() {
         </div>
       </div>
     </section> : <section className="page-shell" id="pricing">
-      <div className="prerequisite-summary"><div><span>Client Name</span><strong>{clientName}</strong></div><div><span>Site Type</span><strong>{prerequisites.siteType}</strong></div><div><span>System Type</span><strong>{prerequisites.systemType}</strong></div><div><span>Roof Type</span><strong>{prerequisites.roofType}</strong></div><button onClick={changePrerequisites}>Change requirements</button></div>
+      <div className="prerequisite-summary">{pricingCategory && <div><span>Pricing category</span><strong>{pricingCategory}</strong></div>}<div><span>Client Name</span><strong>{clientName}</strong></div><div><span>Site Type</span><strong>{prerequisites.siteType}</strong></div><div><span>System Type</span><strong>{prerequisites.systemType}</strong></div><div><span>Roof Type</span><strong>{prerequisites.roofType}</strong></div><button onClick={changePrerequisites}>Change requirements</button></div>
       <div className="eyebrow"><span /> Approved sales pricing</div>
       <div className="hero-row"><div><h1>Price it fast.<br /><mark>Close it boldly.</mark></h1><p>Choose an approved package, compare the options and take non-standard combinations to the controlled Quick Price Calc.</p><div className="hero-actions"><button onClick={openCustom}><SparkIcon /> {prerequisites.systemType === "PV" ? "Build custom PV" : "Quick Price Calc"}</button>{prerequisites.systemType === "PV" && <button className="extras-shortcut" onClick={() => openBuilder(undefined, true)}>+ Add extras</button>}</div></div><aside className="review-card"><span>Live pricing</span><strong>{prerequisites.systemType} is approved</strong><p>Every lower-price request is checked privately against GP Protection.</p><div className="pulse-line"><i /> Source verified</div></aside></div>
       <div className="status-strip" aria-label="Pricing category status"><div className="status-item ready"><span>PV</span><div><strong>Solar systems</strong><small>Approved & ready</small></div></div><div className="status-item custom"><span>NEW</span><div><strong>Custom pricing</strong><small>Quick Price Calc</small></div></div><div className="status-item ready"><span>BAT</span><div><strong>Battery systems</strong><small>Approved & ready</small></div></div><div className="status-item ready"><span>COM</span><div><strong>PV + battery</strong><small>Approved & ready</small></div></div></div>

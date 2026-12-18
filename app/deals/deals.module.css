@@ -352,3 +352,109 @@
   background: var(--rep-band, #203f83) !important;
   color: var(--on-band, white) !important;
 }
+
+.hero .assessmentStatus {
+  padding: 6px 12px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  color: var(--on-band, white);
+  white-space: nowrap;
+}
+
+.assessmentClient {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+.assessmentClient select { width: 100%; }
+.assessmentClient .contactDetails { display: contents; }
+.assessmentClient .contactDetails > div { align-self: end; min-height: 41px; align-items: center; }
+.assessmentClient .contactDetails > span { grid-column: 1 / -1; }
+.app[data-rep] .assessmentV2 .assessmentTypeSelect {
+  background: color-mix(in srgb, var(--glint) 9%, white);
+}
+.app[data-rep] .assessmentV2 :is(.assessmentTypeSelect, .clientDetailGrid, .assessmentInputs, .existingSolarGrid, .assessmentSettingGrid) label > span {
+  color: #172f50 !important;
+}
+.assessmentV2 .assessmentTypeSelect label { max-width: none; min-width: 0; }
+
+.content .assessmentV2 {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  border: 0;
+  background: transparent;
+}
+.assessmentV2 .assessmentFoundation {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  border: 0;
+}
+.assessmentV2 :is(.assessmentTypeSelect, .assessmentEvidence, .assessmentInputs, .existingSolarSection, .assumptionSection, .assessmentGenerate) {
+  min-width: 0;
+  border: 1px solid #bfccda;
+  border-radius: 8px;
+}
+.assessmentV2 :is(.assessmentEvidence, .assessmentInputs, .existingSolarSection, .assumptionSection) {
+  background: white;
+}
+.assessmentV2 .dataUploadHeader { margin-top: 0; padding-top: 0; border-top: 0; }
+
+.assessmentV2 {
+  --section-tone: #203e79;
+  --section-fill: #eaf2fc;
+}
+.assessmentV2 :is(.assessmentTypeSelect, .uploadPanel, .existingSolarSection) {
+  --section-fill: #d4e3f6;
+}
+.assessmentV2 .existingSolarSection + .assumptionSection {
+  --section-tone: #203e79;
+}
+.assessmentV2 .assessmentFoundation + .assumptionSection {
+  --section-fill: #d4e3f6;
+}
+.app .content .assessmentV2 :is(.assessmentTypeSelect, .assessmentEvidence, .assessmentInputs, .existingSolarSection, .assumptionSection) {
+  background: var(--section-fill) !important;
+  border-top: 4px solid var(--section-tone);
+}
+.app .content .assessmentV2 :is(.assessmentEvidence, .assessmentInputs, .existingSolarSection, .assumptionSection) > header {
+  background: transparent !important;
+  border-radius: 4px;
+  padding: 8px 12px;
+  margin: 0 0 12px;
+}
+.app .content .assessmentV2 :is(.assessmentEvidence, .assessmentInputs, .existingSolarSection, .assumptionSection) > header :is(h3, span) {
+  color: #172f50 !important;
+  margin: 0;
+}
+
+.content .assessmentV2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.assessmentV2 .assessmentFoundation { display: contents; }
+.assessmentV2 > :is(.assessmentTypeSelect, .assessmentGenerate) { grid-column: 1 / -1; }
+.assessmentV2 :is(.assessmentEvidence, .assessmentInputs, .existingSolarSection, .assumptionSection) {
+  padding: 16px;
+  box-shadow: 0 2px 6px #172f5012;
+}
+.assessmentV2 :is(.clientDetailGrid, .uploadPair, .assessmentInputGrid, .existingSolarGrid) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.assessmentV2 .uploadPair input { width: 100%; min-width: 0; }
+.assessmentV2 .assumptionCards { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+@media (max-width: 1150px) {
+  .content .assessmentV2 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 650px) {
+  .assessmentV2 :is(.clientDetailGrid, .uploadPair, .assessmentInputGrid, .existingSolarGrid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.savedSite { margin-bottom: 12px; padding: 8px 10px; border: 1px solid #b6c9dc; border-radius: 5px; }
+.savedSite summary { cursor: pointer; font-weight: 600; }
+.savedSite dl > div { display: flex; gap: 12px; justify-content: space-between; padding: 3px 0; }
+.savedSite dd { margin: 0; }
+.savedSite select { max-width: 100%; }
