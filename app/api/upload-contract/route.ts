@@ -56,7 +56,7 @@ export async function POST(request: Request) {
       if (!name || !pdf.name.toLowerCase().includes(name) || !/(contract|proposal|signed).*\.pdf$/i.test(pdf.name))
         return reply(null,400);
       review = JSON.parse(String(form.get("review")));
-      if (!review || Object.keys(review).sort().join() !== "checks,date" ||
+      if (!review || !["checks,date","checks,date,verification"].includes(Object.keys(review).sort().join()) ||
           fileIssue(form,fields.clientName,fields.strata,pdf)) return reply(null,400);
       for (const [label] of support) {
         const file = form.get(label);

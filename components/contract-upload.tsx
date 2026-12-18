@@ -3,12 +3,80 @@ import { useState } from "react";
 import { support, fileIssue } from "./support-files";
 import { prompts } from "./manual-pdf";
 
+const reviewGroups = {
+  "Client": [
+    "Site Type",
+    "Preferred Name",
+    "Legal Name",
+    "Contact 1",
+    "Contact 2 or confirmed absent",
+    "Email 1",
+    "Email 2 or confirmed absent",
+    "Location",
+    "Suburb",
+    "Postcode",
+    "Bill Amount",
+    "Commercial details if applicable (company, trading name, industry, position and ABN)"
+  ],
+  "Site": [
+    "System Type",
+    "Connection Type",
+    "Building Type",
+    "Strata Managed",
+    "Phase Type",
+    "Roof Type",
+    "Height",
+    "Site Visit",
+    "Remote Site Visit",
+    "Visit notes or confirmed not required"
+  ],
+  "Grid": [
+    "Grid Provider",
+    "Retailer Name",
+    "Meter Number",
+    "Pole Number if applicable",
+    "Lot/DP Number if applicable"
+  ],
+  "Product": [
+    "System type and all signed product rows",
+    "Panel quantity, size, model and brand if sold",
+    "Battery quantity, size, model and brand if sold",
+    "Each inverter size, type, quantity, brand, model and phase if sold",
+    "Racking system, rail and kit quantities and brand if sold",
+    "Cabinet size, quantity, model and brand if sold",
+    "EV charger size, quantity, model and brand if sold"
+  ],
+  "Price": [
+    "Total Price",
+    "STC Value",
+    "Discount Applied",
+    "Deposit Checked",
+    "OFP Price",
+    "OFP Balance",
+    "Total Extras",
+    "Extras Included / Discount",
+    "Extra Balance",
+    "Final OFP Balance",
+    "OFP Pay Mode",
+    "Payment Notes"
+  ],
+  "Documents": [
+    "Site Instructions / Rep Advice",
+    "All applicable details agree across the contract and supporting files"
+  ]
+} as const;
 const fields = [
   ["clientName","Customer name"],["location","Installation address"],["saleDate","Sale date"],
   ["signingRep","Rep on contract"],["site","Site type"],["systemType","System type"],
   ["gridProvider","Grid provider"],["connectionType","Connection type"],["nmi","NMI"],
   ["priceCents","Total price ($)"],["ofpCents","OFP price ($)"],["stcCents","STC value ($)"]
 ];
+
+function clearReview(form: HTMLFormElement) {
+  for (const el of form.querySelectorAll<HTMLInputElement>('input[name^="verify-"],input[name="prices"],input[name="productsQuantities"],input[name="revisionAmendments"]')) el.checked=false;
+  const source=form.querySelector<HTMLSelectElement>('select[name="nmiSource"]');
+  if(source)source.value="";
+}
 
 export function ContractUpload({sale,lead,client,revision,onSaved}:{
   sale:string; lead:string; client:string; revision:number; onSaved:()=>void
@@ -51,7 +119,10 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
     }
     body.set("fields",JSON.stringify({...snapshot,products,extras:list("extras"),openItems:list("openItems"),
       strata:value("strata"),paymentMethod:value("paymentMethod")}));
-    body.set("review",JSON.stringify({date:value("date"),checks:Object.fromEntries(Object.keys(prompts).map(k=>[k,data.has(k)]))}));
+    const rawDeposit=value("deposit");
+    const verification={depositCents:rawDeposit===null?null:Math.round(Number(rawDeposit)*100),
+      nmiSource:value("nmiSource"),items:Object.fromEntries(Object.values(reviewGroups).flat().map(k=>[k,data.has("verify-"+k)]))};
+    body.set("review",JSON.stringify({verification,date:value("date"),checks:Object.fromEntries(Object.keys(prompts).map(k=>[k,data.has(k)]))}));
     setBusy(true); setError("");
     try {
       if (pdf.size > 4194304) {
@@ -80,6 +151,10 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
     <p>Client {client} · Lead {lead}. Open the original contract and check it against this assignment. Enter only signed values. Leave unknown optional fields blank.</p>
     <form onChange={e=>{
       const target:EventTarget=e.target;
+      if (!(target instanceof HTMLInputElement && target.type==="checkbox") &&
+          !(target instanceof HTMLSelectElement && target.name==="nmiSource")) {
+        clearReview(e.currentTarget);
+      }
       if (!(target instanceof HTMLInputElement)) return;
       if (["pdf","clientName","location","date"].includes(target.name)) {
         for (const box of e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) box.checked=false;
@@ -117,11 +192,23 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
           <label>Quantity <input required type="number" min="1" max="99999999" name={"qty"+i}/></label>
           <label>Capacity with unit <input name={"capacity"+i}/></label>
         </fieldset>)}
-        <div><button type="button" onClick={()=>setLines(lines+1)}>Add product</button>
-          {lines>1 && <button type="button" onClick={()=>setLines(lines-1)}>Remove last product</button>}</div>
+        <div><button type="button" onClick={e=>{clearReview(e.currentTarget.form!);setLines(lines+1)}}>Add product</button>
+          {lines>1 && <button type="button" onClick={e=>{clearReview(e.currentTarget.form!);setLines(lines-1)}}>Remove last product</button>}</div>
         <label>Signed extras, one per line <textarea name="extras"/></label>
         <label>Other outstanding items, one per line <textarea name="openItems"/></label>
         <label>Customer acceptance date <input type="date" required name="date"/></label>
+        <label>Deposit on signed contract ($) <input type="number" min="0" step="0.01" max="999999999999.99" name="deposit"/></label>
+        <p>Enter zero only if the original confirms no deposit. This does not record payment.</p>
+        <label>I matched the NMI for this installation to
+          <select name="nmiSource"><option value="">Not verified</option>
+            {["Signed Contract","PV Design","Meter Pic","Site Legend"].map(source=><option key={source}>{source}</option>)}
+          </select>
+        </label>
+        <p>Review each item against the signed original and supporting documents. For conditional items, confirm from the evidence that they apply and match or that they do not apply. Leave uncertain items unchecked. Changes to the source details clear these checks.</p>
+        {Object.entries(reviewGroups).map(([group,items])=><fieldset key={group}>
+          <legend>{group}</legend>
+          {items.map(label=><label key={label} style={{display:"block"}}><input type="checkbox" name={"verify-"+label}/> {label}</label>)}
+        </fieldset>)}
         {Object.entries(prompts).map(([k,label])=><label key={k}>
           <input type="checkbox" required={k==="signature"||k==="customerSite"} name={k}/> {label}</label>)}
         <p>Signature, date, customer and site must match. Unticked checks, missing supporting documents and unverified checklist items go to Management after your separate declaration. This saves a permanent signed version.</p>
