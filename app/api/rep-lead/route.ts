@@ -1,4 +1,4 @@
-import { reviewConfig, sameOrigin, requestToken, verifyReview, repLeadAccess, saveRepLead, reopenRepLead, listRepLeads } from "@/lib/hosting/session";
+import { qualification, reviewConfig, sameOrigin, requestToken, verifyReview, repLeadAccess, saveRepLead, reopenRepLead, listRepLeads } from "@/lib/hosting/session";
 import { hostedReview } from "@/lib/hosting/profile";
 
 const headers={"Cache-Control":"private, no-store"};
@@ -23,6 +23,17 @@ export async function POST(request:Request) {
       text+=decoder.decode(part.value,{stream:true});
     }
     const data=JSON.parse(text+decoder.decode());
+    if(data?.action!==undefined){
+      const {lead,action,previous,request:id}=data;
+      if(typeof lead!=="string" || !/^PL-9000[0-9]{3}$/.test(lead) ||
+         !(action==="inspect" && Object.keys(data).length===2 ||
+         action==="Qualified" && Object.keys(data).length===4 && ["New Lead","Working On It"].includes(previous)
+         && typeof id==="string" && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id)))return fail(400);
+      if(!await repLeadAccess(config,token,admission))return fail(403);
+      const row=await qualification(config,token,lead,action,previous??null,id??null);
+      if(!await repLeadAccess(config,token,admission)||admission.until<=Date.now())return fail(403);
+      return Response.json(row,{headers});
+    }
     if(data?.list===true && Object.keys(data).length===1){
       if(!await repLeadAccess(config,token,admission))return fail(403);
       const leads=await listRepLeads(config,token);

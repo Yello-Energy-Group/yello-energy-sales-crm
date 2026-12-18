@@ -271,3 +271,28 @@ export async function saveRepLead(config: ReviewConfig, token: string, request: 
       Object.keys(form).some(k => confirmed.form[k] !== form[k])) throw Error();
   return {lead:saved.lead,client:saved.client};
 }
+
+export async function qualification(config:ReviewConfig,token:string,lead:string,action:"inspect"|"Qualified",
+  previous:string|null,request:string|null){
+  if(!/^PL-9000[0-9]{3}$/.test(lead))throw Error();
+  const call=async(op:string)=>{
+    const response=await provider(config,"/rest/v1/rpc/yello_qa_qualified_deal",
+      {p_lead:lead,p_action:op,p_previous:op==="Qualified"?previous:null,p_request:op==="Qualified"?request:null},token);
+    if(!response.ok)throw Error();
+    const row=await response.json();
+    if(row?.lead!==lead || row.client!=="CID-"+lead.slice(3))throw Error();
+    if(row.status!=="Qualified"){
+      if(op!=="inspect" || row.canQualify!==true || !["New Lead","Working On It"].includes(row.status) || Object.keys(row).length!==4)throw Error();
+      return {lead,client:row.client,status:row.status,canQualify:true};
+    }
+    if(Object.keys(row).length!==8 || row.canQualify!==false || row.deal!=="DEAL-"+lead.slice(3) || row.initialStage!=="New Deal" ||
+       typeof row.event!=="string" || !uuid.test(row.event) || typeof row.qualifiedAt!=="string" ||
+       !cutoffPattern.test(row.qualifiedAt) || !Number.isFinite(Date.parse(row.qualifiedAt)))throw Error();
+    return {lead,client:row.client,status:row.status,deal:row.deal,initialStage:row.initialStage,
+      qualifiedAt:row.qualifiedAt,event:row.event,canQualify:false};
+  };
+  const result=await call(action);
+  if(action==="Qualified" && JSON.stringify(await call("read"))!==JSON.stringify(result))throw Error();
+  const {event,...view}=result;
+  return view;
+}

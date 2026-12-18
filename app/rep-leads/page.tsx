@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "@/components/review-link";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { hostedReview } from "@/lib/hosting/profile";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import base from "../lead-management/lead-management.module.css";
 import styles from "./rep-leads.module.css";
 
@@ -100,7 +100,7 @@ function RepList(){
                   <div className={styles.leadClientCell}><div className={styles.leadIdentity}>
                     <Link href={"/client-profile/lead?mode=rep#"+row.lead}><strong>{row.name}</strong></Link><small>{row.lead}</small>
                   </div></div>
-                  <span>{row.monday?.status??"Unavailable"}</span><span>{row.monday?.source??"Unavailable"}</span>
+                  {row.monday?<span>{row.monday.status}</span>:/^PL-9000[0-9]{3}$/.test(row.lead)?<Qualification lead={row.lead}/>:<span>Unavailable</span>}<span>{row.monday?.source??"Unavailable"}</span>
                   {row.monday?<span>Received · {row.monday.received??"Not recorded"}</span>:<time dateTime={row.created} className={styles.leadDate}>{dateTime.format(new Date(row.created))}</time>}
                   <span>Unavailable</span>
                   <Link href={href} className={styles.viewLeadButton}>View Lead →</Link>
@@ -113,4 +113,40 @@ function RepList(){
       </section>
     </main>
   );
+}
+
+type LeadState={status:"New Lead"|"Working On It"|"Qualified";canQualify:boolean;deal?:string;initialStage?:string;qualifiedAt?:string};
+
+function Qualification({lead}:{lead:string}){
+  const [saved,setSaved]=useState<LeadState|null>(null);
+  const [failed,setFailed]=useState(false);
+  const [pending,setPending]=useState(false);
+  const busy=useRef(false);
+  async function inspect(qualify:boolean){
+    if(busy.current || (qualify&&(!saved?.canQualify||saved.status==="Qualified")))return;
+    busy.current=true;
+    setPending(true);setFailed(false);
+    try{
+      const body=qualify?{lead,action:"Qualified",previous:saved?.status,request:crypto.randomUUID()}:{lead,action:"inspect"};
+      const response=await fetch("/api/rep-lead",{method:"POST",body:JSON.stringify(body),
+        headers:{"Content-Type":"application/json"},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(22000)});
+      if(!response.ok)throw Error();
+      const row=await response.json();
+      if(row?.lead!==lead||row.client!=="CID-"+lead.slice(3)||
+         !["New Lead","Working On It","Qualified"].includes(row.status)||
+         row.canQualify!==(row.status!=="Qualified") || (qualify && row.status!=="Qualified")||
+         (row.status==="Qualified" && (row.deal!=="DEAL-"+lead.slice(3)||row.initialStage!=="New Deal"||
+           typeof row.qualifiedAt!=="string"||!Number.isFinite(Date.parse(row.qualifiedAt)))))throw Error();
+      setSaved(row);
+    }catch{setSaved(null);setFailed(true);}
+    finally{busy.current=false;setPending(false);}
+  }
+  return <span>
+    {failed&&<span role="alert">Status unconfirmed. </span>}
+    {saved&&<strong>{saved.status}</strong>}
+    {saved?.status==="Qualified"&&<small> · {saved.deal} · {saved.initialStage} · {dateTime.format(new Date(saved.qualifiedAt!))}</small>}
+    <button type="button" disabled={pending} onClick={()=>void inspect(saved?.canQualify===true)}>
+      {pending?"Checking…":!saved?"Check status":saved.status==="Qualified"?"Reopen deal":"Mark Qualified"}
+    </button>
+  </span>;
 }
