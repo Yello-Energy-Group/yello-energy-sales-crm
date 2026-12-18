@@ -323,3 +323,33 @@ export async function beginContract(config:ReviewConfig,token:string,admission:A
      matches[0].until<=Date.now() || currentAdmission(admission)!=="excluded")throw Error();
   return {lead,client,deal,sale,status:"Awaiting signed contract",until:matches[0].until};
 }
+
+// Approval routing is separate from general prototype access and from deciding a sale.
+export async function ownerReview(config:ReviewConfig,token:string,admission:Admission,mode:"access"|"list"|"assign"|"revoke",
+  action?:{entry:string;version:number;choice:string;expected:number}){
+  if(process.env.YELLO_OWNER_ASSIGNMENTS!=="1" || process.env.YELLO_ASSIGNED_APPROVAL!=="1" ||
+    process.env.YELLO_SALES_REVIEW_ORIGIN!=="vercel-preview" || process.env.VERCEL_GIT_COMMIT_REF!=="codex/signed-sales-handoff" ||
+    (admission.kind!=="admitted" && admission.kind!=="excluded") || Date.now()>=admission.until)return null;
+  if(action&&(!uuid.test(action.entry)||!uuid.test(action.choice)||!Number.isSafeInteger(action.version)||
+    action.version<1||!Number.isSafeInteger(action.expected)||action.expected<0))return null;
+  const response=await provider(config,"/rest/v1/rpc/yello_sales_owner",{mode,entry:action?.entry??null,
+    version_no:action?.version??null,choice:action?.choice??null,expected:action?.expected??null},token);
+  if(!response.ok)return null;
+  const data=await response.json();
+  if(!data||Date.now()>=admission.until)return null;
+  if(action)return data.operation===mode&&data.sequence===action.expected+1?{saved:true}:null;
+  if(!Number.isSafeInteger(data.until)||Date.now()>=data.until)return null;
+  const until=Math.min(data.until,admission.until);
+  if(mode==="access")return {until};
+  if(mode!=="list"||!Array.isArray(data.rows))return null;
+  const person=(d:{id:string;label:string})=>{
+    if(!d||typeof d.id!=="string"||!uuid.test(d.id)||typeof d.label!=="string"||!d.label.trim())throw Error("Invalid reviewer");
+    return {id:d.id,label:d.label};
+  };
+  return {until,rows:data.rows.map((r:{id:string;sale:string;revision:number;sequence:number;options:Parameters<typeof person>[0][];assigned:Parameters<typeof person>[0]|null})=>{
+    if(!r||!uuid.test(r.id)||typeof r.sale!=="string"||!r.sale.trim()||!Number.isSafeInteger(r.revision)||r.revision<1||
+      !Number.isSafeInteger(r.sequence)||r.sequence<0||!Array.isArray(r.options))throw Error("Invalid submission");
+    return {id:r.id,sale:r.sale,revision:r.revision,sequence:r.sequence,options:r.options.map(person),
+      assigned:r.assigned===null?null:person(r.assigned)};
+  })};
+}

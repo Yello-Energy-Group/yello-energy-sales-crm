@@ -29,7 +29,7 @@ export function SalesWorkspace({page, children}:{page:"assignment"|"decision";ch
           fetch(endpoint,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)}));
         if(current!==generation)return;
         const scope=response.headers.get("X-Sales-View");
-        if(response.status!==204 || (scope!==page && scope!=="prototype"))throw Error();
+        if(response.status!==204 || (scope!==page && scope!=="prototype" && !(scope==="owner" && page==="decision")))throw Error();
         setView(scope);
         timer=window.setTimeout(check,30000);
       }catch{if(current===generation)setView("denied");}
@@ -42,6 +42,7 @@ export function SalesWorkspace({page, children}:{page:"assignment"|"decision";ch
   },[page]);
   if (!hostedReview || view==="prototype") return <>{children}</>;
   if (!view) return <p role="status">Checking access…</p>;
+  if (view==="owner" && page==="decision") return <ReviewerAssignments/>;
   if (view!==page) return <p role="alert">Access unavailable. Sign in again.</p>;
   if (page==="decision") return <AssignedApproval/>;
   return <main className="cp-app">
@@ -99,6 +100,75 @@ function AssignedApproval(){
               <button name="decision" className="approve" value="approve">Approve Sale With Outstanding Items</button>
             </form> : <p role="status">{row.status==="received"?"Received by Work Management":"Returned to rep"}</p>}
           </section>}
+      </div>
+    </section>
+  </main>;
+}
+
+type Reviewer={id:string;label:string};
+type ReviewEntry={id:string;sale:string;revision:number;sequence:number;options:Reviewer[];assigned:Reviewer|null};
+type OwnerQueue={binding:string;until:number;rows:ReviewEntry[]};
+function ReviewerAssignments(){
+  const [queue,setQueue]=useState<OwnerQueue|null>(null);
+  const [notice,setNotice]=useState("Checking reviewer assignments…");
+  const [reload,setReload]=useState(0);
+  const [busy,setBusy]=useState(false);
+  useEffect(()=>{
+    let current=true;
+    let timer:number;
+    const hide=()=>{current=false;clearTimeout(timer);setQueue(null);};
+    const refresh=async()=>{
+      try{
+        const response=await fetch("/api/reviewer-assignment",{headers:{"X-Sales-Owner":"1"},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)});
+        if(!response.ok)throw Error();
+        const data:OwnerQueue=await response.json();
+        if(!current)return;
+        if(!Array.isArray(data.rows)||!data.binding||!(data.until>Date.now()))throw Error();
+        setQueue(data);
+        timer=window.setTimeout(()=>{if(current){setQueue(null);setNotice("Assignment access expired.");}},Math.min(data.until-Date.now(),2147483647));
+      }catch{if(current){setQueue(null);setNotice("Assignments unavailable. Refresh to check access.");}}
+    };
+    void refresh();
+    window.addEventListener("pagehide",hide);
+    return ()=>{current=false;window.clearTimeout(timer);window.removeEventListener("pagehide",hide);};
+  },[reload]);
+  async function save(entry:ReviewEntry,choice:string){
+    if(!queue||busy||Date.now()>=queue.until||!choice)return;
+    const mode=entry.assigned?"revoke":"assign";
+    setBusy(true);setNotice("Saving…");
+    try{
+      const result=await fetch("/api/reviewer-assignment",{method:"POST",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000),
+        headers:{"Content-Type":"application/json","X-Sales-Owner":"1"},body:JSON.stringify({mode,choice,entry:entry.id,
+          version:entry.revision,expected:entry.sequence,binding:queue.binding})});
+      if(result.status!==204)throw Error();
+      setNotice(mode==="assign"?"Reviewer assigned.":"Review access revoked.");
+    }catch{setNotice("Save unconfirmed. Check the refreshed assignment before retrying.");}
+    finally{setBusy(false);setQueue(null);setReload(n=>n+1);}
+  }
+  return <main className="ap-app">
+    <aside className="ap-sidebar">
+      <div className="ap-logo"><img src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139}/></div>
+      <CrmSidebarNav active="approvals" view="management" restricted/>
+    </aside>
+    <section className="ap-workspace">
+      <header><div><span>MANAGEMENT APPROVALS</span><strong>Assign submission reviewers</strong></div></header>
+      <div className="ap-content">
+        <nav className="ap-tabs" aria-label="Approval types"><button className="active">Submission Approvals</button></nav>
+        <p>Access covers the listed revision only. Revoking access preserves any recorded decision.</p>
+        <p role="status">{queue&&notice.startsWith("Checking")?"":notice}</p>
+        <button disabled={busy} onClick={()=>{setQueue(null);setNotice("Checking reviewer assignments…");setReload(n=>n+1);}}>Refresh assignments</button>
+        {queue?.rows.length===0&&<p>No submissions need assignment or have active owner-managed access.</p>}
+        {queue?.rows.map(row=><section key={row.id+":"+row.sequence} className="ap-submission-approval">
+          <h2>{row.sale} · Revision {row.revision}</h2>
+          {row.assigned?<><p>Assigned to {row.assigned.label}</p>
+            <button disabled={busy} onClick={()=>void save(row,row.assigned!.id)}>Revoke access</button></>:
+            !row.options.length?<p>No active, eligible reviewer available.</p>:
+            <form className="ap-approval-actions" onSubmit={event=>{event.preventDefault();void save(row,String(new FormData(event.currentTarget).get("reviewer")||""));}}>
+              <label>Reviewer <select name="reviewer" required defaultValue="" disabled={busy}><option value="">Choose reviewer</option>
+                {row.options.map(d=><option key={d.id} value={d.id}>{d.label}</option>)}</select></label>
+              <button className="approve" disabled={busy}>Assign reviewer</button>
+            </form>}
+        </section>)}
       </div>
     </section>
   </main>;

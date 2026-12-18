@@ -3,7 +3,7 @@ import { hostedReview, sessionStatusPath, signInPath, signOutPath } from "@/lib/
 import { privateHeaders, reviewError } from "@/lib/hosting/responses";
 import { plainReviewDocumentCsp, renderSignInDocument, reviewDocumentCsp } from "@/lib/hosting/review-document";
 import { createHash } from "node:crypto";
-import { repLeadAccess, singleApproval, assignments, currentAdmission, isReadMethod, passwordSignIn, requestToken, retireReview, reviewConfig, reviewOrigin, sameHost, sameOrigin, sessionCookie, verifyReview } from "@/lib/hosting/session";
+import { ownerReview, repLeadAccess, singleApproval, assignments, currentAdmission, isReadMethod, passwordSignIn, requestToken, retireReview, reviewConfig, reviewOrigin, sameHost, sameOrigin, sessionCookie, verifyReview } from "@/lib/hosting/session";
 
 const leadSignIn=signInPath+"?view=lead";
 const leadPath="/lead-creation";
@@ -177,6 +177,7 @@ export async function proxy(request: NextRequest) {
         if ((await assignments(config, token, admission)).length) return redirect(config.origin, submissionPath);
         if (await singleApproval(config, token, admission)) return redirect(config.origin, decisionPath);
         if (await repLeadAccess(config,token,admission)) return redirect(config.origin,leadForm);
+        if (await ownerReview(config,token,admission,"access")) return redirect(config.origin,decisionPath);
       } catch { return failure("review-unavailable", 503); }
     }
     if (!fields) {
@@ -201,6 +202,7 @@ export async function proxy(request: NextRequest) {
             return redirect(config.origin, decisionPath, result.token);
           if (await repLeadAccess(config,result.token,verified))
             return redirect(config.origin,leadForm,result.token);
+          if (await ownerReview(config,result.token,verified,"access")) return redirect(config.origin,decisionPath,result.token);
         } catch {
           await retireReview(config, result.token);
           return failure("review-unavailable", 503);
@@ -222,6 +224,36 @@ export async function proxy(request: NextRequest) {
   const approvalStatus = path === "/api/approval-session";
   const asset = safe && (path === "/yello-energy-group-logo.jpg" ||
     /^\/_next\/static\/[a-zA-Z0-9_./~%()\[\]-]+\.(js|css|woff2)$/.test(path));
+  if(path==="/api/reviewer-assignment"){
+    try{
+      if(request.nextUrl.search||request.headers.get("sec-fetch-site")!=="same-origin"||
+        request.headers.get("x-sales-owner")!=="1")return reviewError("excluded");
+      const binding=createHash("sha256").update("review-owner-v1:"+token).digest("hex");
+      if(request.method==="GET"){
+        const result=await ownerReview(config,token,admission,"list");
+        if(!result||!("rows" in result))return reviewError("excluded");
+        return NextResponse.json({...result,binding},{headers:privateHeaders});
+      }
+      if(request.method!=="POST"||request.headers.get("content-type")!=="application/json"||
+        !/^[1-9][0-9]{1,2}$/.test(request.headers.get("content-length")??""))return reviewError("excluded");
+      const body=await request.json();
+      if(!body||Object.keys(body).sort().join(",")!=="binding,choice,entry,expected,mode,version"||
+        body.binding!==binding||!["assign","revoke"].includes(body.mode)||
+        typeof body.choice!=="string"||typeof body.entry!=="string")return reviewError("excluded");
+      const saved=await ownerReview(config,token,admission,body.mode,body);
+      return saved?new NextResponse(null,{status:204,headers:privateHeaders}):reviewError("excluded");
+    }catch{return reviewError("unavailable");}
+  }
+  if(safe&&(approvalStatus||(kind==="excluded"&&path===decisionPath))&&(kind==="admitted"||kind==="excluded")){
+    try{
+      if(await ownerReview(config,token,admission,"access")){
+        if(approvalStatus)return new NextResponse(null,{status:204,headers:{...privateHeaders,"X-Sales-View":"owner"}});
+        const next=NextResponse.next();
+        for(const [name,value] of Object.entries(privateHeaders))next.headers.set(name,value);
+        return next;
+      }
+    }catch{return reviewError("unavailable");}
+  }
   if (kind === "admitted" && safe && (assignedStatus || approvalStatus))
     return new NextResponse(null, {status:204, headers:{...privateHeaders,"X-Sales-View":"prototype"}});
   const allowPage = () => {
@@ -248,7 +280,7 @@ export async function proxy(request: NextRequest) {
   }
   if (kind === "excluded" && asset) {
     try {
-      if ((await assignments(config,token,admission)).length || await singleApproval(config,token,admission) || await repLeadAccess(config,token,admission))
+      if ((await assignments(config,token,admission)).length || await singleApproval(config,token,admission) || await repLeadAccess(config,token,admission) || await ownerReview(config,token,admission,"access"))
         return allowPage();
       return reviewError("excluded");
     } catch { return reviewError("unavailable"); }
