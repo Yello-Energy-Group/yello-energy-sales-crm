@@ -42,7 +42,7 @@ create trigger retire_reviewer before update on sales_intake.review_designation 
 create trigger keep_designation before delete on sales_intake.review_designation for each row execute function sales_intake.immutable();
 create function public.yello_sales_owner(mode text,entry uuid,version_no integer,choice uuid,expected integer)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare ident jsonb; a uuid; sid uuid; owner_row record;
+declare ident jsonb; a uuid; sid uuid; owner_row record; rep_end timestamptz;
  person sales_intake.review_designation; s sales_intake.signed_submission; head integer; ref uuid; cutoff timestamptz; output jsonb;
 begin
  ident:=public.yello_sales_prototype_session();a:=(ident->>'actor')::uuid;sid:=(ident->>'session_id')::uuid;
@@ -65,6 +65,9 @@ begin
   if expected is distinct from head or s.rep in (a,person.actor) or person.actor=a or s.snapshot->>'kind'<>'Management Approval Submission'
     or not exists(select from sales_intake.declaration where submission=entry and actor=s.rep) then raise insufficient_privilege;end if;
   if mode='assign' then
+   select b.expires into strict rep_end from sales_intake.assignment b
+    where b.sale_id=s.sale_id and b.actor=s.rep and b.revoked is null
+      and b.starts<=clock_timestamp() and b.expires>clock_timestamp() for share;
    if person.revoked is not null or person.starts>clock_timestamp() or person.ends<=clock_timestamp()
     or not exists(select from auth.users where id=person.actor and deleted_at is null and email_confirmed_at is not null
       and (banned_until is null or banned_until<=clock_timestamp()))
@@ -81,10 +84,10 @@ begin
    if not found then raise insufficient_privilege;end if;
   end if;
   insert into sales_intake.review_assignment_log(submission,sequence_no,reviewer,assigned_by,session_id,operation,ends)
-   values(entry,head+1,choice,owner_row.id,sid,mode,least(person.ends,owner_row.ends)) returning id into ref;
+   values(entry,head+1,choice,owner_row.id,sid,mode,least(person.ends,owner_row.ends,rep_end)) returning id into ref;
   if mode='assign' then
    insert into sales_intake.management_scope(submission,actor,authority_ref,expires_at)
-    values(entry,person.actor,ref::text,least(person.ends,owner_row.ends))
+    values(entry,person.actor,ref::text,least(person.ends,owner_row.ends,rep_end))
     on conflict(submission,actor) do update set authority_ref=excluded.authority_ref,expires_at=excluded.expires_at,revoked_at=null
     where sales_intake.management_scope.revoked_at is not null or sales_intake.management_scope.expires_at<=clock_timestamp();
    if not found then raise insufficient_privilege;end if;
@@ -107,7 +110,10 @@ begin
  left join sales_intake.management_scope assigned on assigned.submission=t.id and assigned.revoked_at is null and assigned.expires_at>clock_timestamp()
  left join sales_intake.review_designation active on active.id=last_op.reviewer and last_op.id::text=assigned.authority_ref and active.actor=assigned.actor
  where t.rep<>a and t.snapshot->>'kind'='Management Approval Submission'
- and (active.id is not null or (assigned.actor is null and not exists(select from sales_intake.decision where submission=t.id)
+ and (active.id is not null or (assigned.actor is null and exists(
+ select from sales_intake.assignment b where b.sale_id=t.sale_id and b.actor=t.rep
+ and b.revoked is null and b.starts<=clock_timestamp() and b.expires>clock_timestamp())
+ and not exists(select from sales_intake.decision where submission=t.id)
  and not exists(select from sales_intake.receipt where submission=t.id)
  and not exists(select from sales_intake.signed_submission newer where newer.sale_id=t.sale_id and newer.revision>t.revision)));
  if cutoff<=clock_timestamp() then raise insufficient_privilege;end if;
