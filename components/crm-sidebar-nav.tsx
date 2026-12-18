@@ -242,13 +242,6 @@ const repItems: NavGroup[] = [
     ],
   },
   {
-    label: "12 · MY COMMS",
-    items: [
-      { id: "r-my-comms", key: "commissions", href: "/rep-commissions", icon: "%", label: "My Comms" },
-      { id: "r-my-rules", key: "commissions", href: "/rep-commissions", icon: "i", label: "My Comms Rules" },
-    ],
-  },
-  {
     label: "MY ACCOUNT",
     items: [
       { id: "r-access", key: "my-access", href: "/my-access?role=Sales%20Rep", icon: "◉", label: "My Access" },
@@ -265,7 +258,7 @@ export function CrmSidebarNav({ active, activeClass = "active", view, previewRep
     <nav className={`crm-view-${view}`} aria-label={`${view === "management" ? "Management" : "Rep"} CRM navigation`}>
       <span className="crm-nav-label">1 · DASHBOARDS</span>
       <Link href="/management-dashboard" className={`crm-nav-pinned ${view === "management" ? "crm-nav-pinned-active" : ""}`}><span>▣</span>Management View</Link>
-      <Link href="/rep-dashboard" className={`crm-nav-pinned ${view === "rep" ? "crm-nav-pinned-active" : ""}`}><span>▶</span>Rep View</Link>
+      <Link href={previewRep ? `/rep-dashboard?rep=${encodeURIComponent(previewRep)}` : "/rep-dashboard"} className={`crm-nav-pinned ${view === "rep" ? "crm-nav-pinned-active" : ""}`}><span>▶</span>Rep View</Link>
       {items.map((group) => (
         <details className="crm-nav-section" open={group.items.some((item) => item.key ? Boolean(classFor(item.key)) : false)} key={`${view}-${group.label}`}>
           <summary className="crm-nav-group"><span>{group.label}</span><b aria-hidden="true">⌄</b></summary>

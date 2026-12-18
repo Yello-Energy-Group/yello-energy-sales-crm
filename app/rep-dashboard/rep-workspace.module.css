@@ -1,0 +1,15 @@
+.workspace {margin:16px 0;padding:16px;background:white;border:1px solid #c3d0df;border-radius:10px;color:#162c49;}
+.workspace h2 {margin:0 0 12px;font-size:20px;}
+.workspace nav,.overview,.desk {display:grid;gap:8px;}
+.workspace nav {grid-template-columns:repeat(6,minmax(0,1fr));margin-bottom:12px;}
+.workspace button,.workspace input {font:inherit;border:1px solid #b8c9dc;border-radius:5px;padding:8px;background:white;color:#162c49;}
+.workspace button {cursor:pointer;}
+.workspace button[aria-pressed=true],.workspace h3 {background:#203f83;color:white;}
+.overview {grid-template-columns:repeat(2,minmax(0,1fr));}
+.desk {grid-template-columns:minmax(135px,20%) 1fr;}
+.workspace section,.desk aside {padding:12px;background:#f0f5fc;border-radius:6px;}
+.workspace h3 {margin:-12px -12px 12px;padding:10px 12px;border-radius:6px 6px 0 0;}
+.desk aside button {display:block;width:100%;margin-bottom:4px;text-align:left;}
+.workspace article {display:flex;align-items:center;justify-content:space-between;background:white;border-bottom:1px solid #c3d0df;padding:8px;margin-top:5px;}
+.workspace article p {margin:3px 0;white-space:pre-wrap;overflow-wrap:anywhere;}
+@media(max-width:700px){.overview,.desk {grid-template-columns:1fr;}.workspace nav {grid-template-columns:1fr 1fr;}}
