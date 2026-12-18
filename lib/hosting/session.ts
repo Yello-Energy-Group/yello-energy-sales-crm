@@ -177,16 +177,20 @@ export async function singleApproval(config: ReviewConfig, token: string, admiss
   if (!result.ok) throw Error("Approval check unavailable");
   const rows = await result.json();
   if (!Array.isArray(rows) || currentAdmission(admission) !== "excluded") return null;
-  // Closed historical pilots can retain a separate Work read window.
-  // Never choose among pending reviews or broaden the original-user RPC.
-  const candidates = mode === "queue" && rows.length > 1
-    ? rows.filter(row => !(typeof row?.sale === "string" && row.sale.startsWith("HIST-TEST-") &&
-        row.status === "received" && typeof row.id === "string" && uuid.test(row.id)))
-    : rows;
+  // A completed assignment can overlap a new review until its read window ends.
+  // Validate every row before narrowing. Never choose between pending decisions.
+  if (rows.length > 1 && (mode !== "queue" ||
+      rows.some(item => !item || typeof item.id !== "string" || !uuid.test(item.id) ||
+        typeof item.sale !== "string" || !item.sale.trim() ||
+        !Number.isSafeInteger(item.revision) || item.revision < 1 ||
+        !["pending", "received", "returned"].includes(item.status)) ||
+      new Set(rows.map(item => item.id)).size !== rows.length)) return null;
+  const pending = rows.filter(item => item?.status === "pending");
+  const candidates = rows.length <= 1 ? rows : pending.length ? pending :
+    rows.filter(item => !(item.status === "received" &&
+      (item.sale.startsWith("HIST-TEST-") || item.sale.startsWith("QA-MONDAY-"))));
   if (candidates.length !== 1) return null;
   const row = candidates[0];
-  if (rows.length > 1 && (typeof row?.sale !== "string" || row.sale.startsWith("HIST-TEST-") ||
-      rows.filter(item => item?.id === row.id).length !== 1)) return null;
   if (!row || typeof row.id !== "string" || !uuid.test(row.id) || !Number.isSafeInteger(row.revision) ||
       row.revision < 1 || row.kind !== "Management Approval Submission" || !Array.isArray(row.outstanding) ||
       !row.outstanding.length || ![row.sale,row.client,...row.outstanding].every(x => typeof x === "string" && x.trim()) ||
