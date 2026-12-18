@@ -296,3 +296,26 @@ export async function qualification(config:ReviewConfig,token:string,lead:string
   const {event,...view}=result;
   return view;
 }
+
+// Only the server looks up the immutable qualification and the live assignment.
+// The client supplies no identity, sale ID, qualification event or redirect URL.
+export async function beginContract(config:ReviewConfig,token:string,admission:Admission,lead:string){
+  if(currentAdmission(admission)!=="excluded" || !/^PL-9000[0-9]{3}$/.test(lead))throw Error();
+  const response=await provider(config,"/rest/v1/rpc/yello_qa_begin_contract",{p_lead:lead},token);
+  if(!response.ok)throw Error();
+  const receipt=await response.json();
+  const suffix=lead.slice(3),client="CID-"+suffix,deal="DEAL-"+suffix,sale="YEG-"+suffix;
+  if(receipt?.lead!==lead || receipt.client!==client || receipt.deal!==deal || receipt.sale!==sale ||
+     receipt.status!=="Awaiting signed contract" || typeof receipt.event!=="string" ||
+     !uuid.test(receipt.event) || Object.keys(receipt).length!==6)throw Error();
+  const verified=await provider(config,"/rest/v1/rpc/yello_qa_qualified_deal",
+    {p_lead:lead,p_action:"read",p_previous:null,p_request:null},token);
+  if(!verified.ok)throw Error();
+  const row=await verified.json();
+  if(row?.lead!==lead || row.client!==client || row.deal!==deal || row.event!==receipt.event ||
+     row.status!=="Qualified" || row.canQualify!==false || row.initialStage!=="New Deal")throw Error();
+  const matches=(await assignments(config,token,admission)).filter(a=>a.lead===lead || a.client===client || a.sale===sale);
+  if(matches.length!==1 || matches[0].lead!==lead || matches[0].client!==client || matches[0].sale!==sale ||
+     matches[0].until<=Date.now() || currentAdmission(admission)!=="excluded")throw Error();
+  return {lead,client,deal,sale,status:"Awaiting signed contract",until:matches[0].until};
+}

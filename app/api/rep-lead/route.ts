@@ -1,4 +1,4 @@
-import { qualification, reviewConfig, sameOrigin, requestToken, verifyReview, repLeadAccess, saveRepLead, reopenRepLead, listRepLeads } from "@/lib/hosting/session";
+import { beginContract, qualification, reviewConfig, sameOrigin, requestToken, verifyReview, repLeadAccess, saveRepLead, reopenRepLead, listRepLeads } from "@/lib/hosting/session";
 import { hostedReview } from "@/lib/hosting/profile";
 
 const headers={"Cache-Control":"private, no-store"};
@@ -23,6 +23,13 @@ export async function POST(request:Request) {
       text+=decoder.decode(part.value,{stream:true});
     }
     const data=JSON.parse(text+decoder.decode());
+    if(data?.action==="begin-contract"){
+      if(Object.keys(data).length!==2 || typeof data.lead!=="string" || !/^PL-9000[0-9]{3}$/.test(data.lead))return fail(400);
+      if(admission.kind!=="excluded" || !await repLeadAccess(config,token,admission))return fail(403);
+      const row=await beginContract(config,token,admission,data.lead);
+      if(!await repLeadAccess(config,token,admission)||row.until<=Date.now())return fail(403);
+      return Response.json(row,{headers});
+    }
     if(data?.action!==undefined){
       const {lead,action,previous,request:id}=data;
       if(typeof lead!=="string" || !/^PL-9000[0-9]{3}$/.test(lead) ||

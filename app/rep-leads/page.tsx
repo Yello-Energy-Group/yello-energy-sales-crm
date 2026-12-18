@@ -119,13 +119,35 @@ type LeadState={status:"New Lead"|"Working On It"|"Qualified";canQualify:boolean
 
 function Qualification({lead}:{lead:string}){
   const [saved,setSaved]=useState<LeadState|null>(null);
+  const [contract,setContract]=useState<{sale:string;until:number}|null>(null);
+  const [unconfirmed,setUnconfirmed]=useState(false);
+  useEffect(()=>{
+    if(!contract)return;
+    const timer=window.setTimeout(()=>setContract(null),Math.max(0,contract.until-Date.now()));
+    return ()=>window.clearTimeout(timer);
+  },[contract]);
   const [failed,setFailed]=useState(false);
   const [pending,setPending]=useState(false);
   const busy=useRef(false);
+  async function startContract(){
+    if(busy.current||saved?.status!=="Qualified"||saved.canQualify||saved.deal!=="DEAL-"+lead.slice(3))return;
+    busy.current=true;setPending(true);setContract(null);setUnconfirmed(false);
+    try{
+      const response=await fetch("/api/rep-lead",{method:"POST",body:JSON.stringify({lead,action:"begin-contract"}),
+        headers:{"Content-Type":"application/json"},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(35000)});
+      if(!response.ok)throw Error();
+      const result=await response.json();
+      if(result?.lead!==lead || result.client!=="CID-"+lead.slice(3)||result.deal!==saved.deal||
+         result.sale!=="YEG-"+lead.slice(3)||result.status!=="Awaiting signed contract"||
+         !Number.isSafeInteger(result.until)||result.until<=Date.now())throw Error();
+      setContract({sale:result.sale,until:result.until});
+    }catch{setUnconfirmed(true);}
+    finally{busy.current=false;setPending(false);}
+  }
   async function inspect(qualify:boolean){
     if(busy.current || (qualify&&(!saved?.canQualify||saved.status==="Qualified")))return;
     busy.current=true;
-    setPending(true);setFailed(false);
+    setPending(true);setFailed(false);setContract(null);setUnconfirmed(false);
     try{
       const body=qualify?{lead,action:"Qualified",previous:saved?.status,request:crypto.randomUUID()}:{lead,action:"inspect"};
       const response=await fetch("/api/rep-lead",{method:"POST",body:JSON.stringify(body),
@@ -148,5 +170,9 @@ function Qualification({lead}:{lead:string}){
     <button type="button" disabled={pending} onClick={()=>void inspect(saved?.canQualify===true)}>
       {pending?"Checking…":!saved?"Check status":saved.status==="Qualified"?"Reopen deal":"Mark Qualified"}
     </button>
+    {saved?.status==="Qualified" && !saved.canQualify && !contract &&
+      <button type="button" disabled={pending} onClick={()=>void startContract()}>Start contract</button>}
+    {unconfirmed&&<small role="alert">Assignment unconfirmed. Check the deal and retry.</small>}
+    {contract&&<small role="status">Awaiting signed contract · {contract.sale} · <Link href="/sales-submission">Open Sales Submission</Link>. If prompted, select {contract.sale}.</small>}
   </span>;
 }
