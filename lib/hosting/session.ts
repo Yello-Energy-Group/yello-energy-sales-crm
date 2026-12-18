@@ -3,6 +3,9 @@ import "server-only";
 export const sessionCookie = "__Host-yello_sales_prototype";
 const project = "https://bbkgwqoigmznxirztkii.supabase.co";
 const vercelProjectId = "prj_wPPiZDXXXNGXMTiFi4U9ZyeyKeIC";
+// The protected branch alias stays constant across builds. Never derive the
+// trusted host from a request header, wildcard domain or user-supplied URL.
+const salesHandoffHost = "yello-energy-sales-crm-git-codex-sign-5d0ffb-yello-energy-group.vercel.app";
 const vercelDeploymentHost = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.vercel\.app$/;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const jwt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
@@ -19,7 +22,8 @@ export function reviewOrigin(): ReviewOrigin | null {
     if (process.env.VERCEL !== "1" || process.env.VERCEL_ENV !== "preview" ||
       process.env.VERCEL_TARGET_ENV !== "preview" || process.env.VERCEL_PROJECT_ID !== vercelProjectId ||
       !vercelDeploymentHost.test(host)) return null;
-    origin = `https://${host}`;
+    const handoff = process.env.VERCEL_GIT_COMMIT_REF === "codex/signed-sales-handoff";
+    origin = `https://${handoff ? salesHandoffHost : host}`;
   }
   try {
     const url = new URL(origin);
