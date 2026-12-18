@@ -28,16 +28,16 @@ const pages = [
 
 for (const [label, href] of [
   ["Management View", "/management-dashboard"],
-  ["Rep View", "/rep-dashboard"],
+  // The rep dashboard link optionally preserves the selected rep.
   ["Lead Form", "/lead-creation"],
   ["Client Profile", "/client-profile"],
   ["Client Activity Log", "/client-activity"],
-  ["Price Sheet", "/"],
+  ["Approved Price Sheet", "/"],
   ["Approval Centre", "/approvals"],
   ["Training & Assessments", "/rep-tools"],
   ["Inventory", "/inventory"],
   ["Contractors & Technicians", "/contractors"],
-  ["GP Protection", "/gp-protection"],
+  ["Management Pricing & GP Protection", "/gp-protection"],
   ["Quote Custom — Easy", "/quick-price"],
   ["Price Match Calculator", "/price-match"],
   ["STC Calculator", "/stc-calculator"],
@@ -51,6 +51,8 @@ for (const [label, href] of [
   assert.ok(nav.includes(`href: "${href}"`) || nav.includes(`href="${href}"`), `${href} is missing from the shared sidebar`);
 }
 
+assert.match(nav, /href=\{previewRep \? `\/rep-dashboard\?rep=\$\{encodeURIComponent\(previewRep\)\}` : "\/rep-dashboard"\}/);
+assert.match(nav, /id: "m-gp", key: "gp-protection", href: "\/gp-protection", icon: "◇", label: "Management Pricing & GP Protection"/);
 assert.match(nav, /const managementItems/);
 for (const section of ["CLIENT PROFILE", "LEAD MANAGEMENT", "DEAL MANAGEMENT", "PRICING & GP", "CALCULATORS", "APPROVALS", "SALES SUBMISSION", "COMMUNICATION", "DOCUMENTS & TRAINING", "REPORTS", "COMMS MANAGEMENT"]) {
   assert.ok(nav.includes(section), `${section} is missing from the Aaina sidebar hierarchy`);

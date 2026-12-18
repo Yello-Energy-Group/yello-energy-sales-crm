@@ -85,14 +85,10 @@ const managementItems: NavGroup[] = [
   {
     label: "5 · PRICING & GP",
     items: [
-      { id: "m-pricing", key: "pricing", href: "/", icon: "◎", label: "Price Sheet" },
-      { id: "m-gp", key: "gp-protection", href: "/gp-protection", icon: "◇", label: "GP Protection" },
+      { id: "m-gp", key: "gp-protection", href: "/gp-protection", icon: "◇", label: "Management Pricing & GP Protection" },
       { id: "m-inventory", key: "inventory", href: "/inventory", icon: "▦", label: "Inventory" },
       { id: "m-addons", key: "extras-addons", href: "/extras-addons", icon: "+", label: "Extras & Add-ons" },
       { id: "m-labour", key: "contractors", href: "/contractors", icon: "⚒", label: "Contractors & Technicians" },
-      { id: "m-stc-prc", key: "stc-calculator", href: "/gp-protection", icon: "∑", label: "STC / PRC Rules" },
-      { id: "m-cabinet", icon: "□", label: "Cabinet Rules", status: "inside" },
-      { id: "m-price-logs", icon: "≡", label: "Pricing Activity Logs", status: "inside" },
     ],
   },
   {
