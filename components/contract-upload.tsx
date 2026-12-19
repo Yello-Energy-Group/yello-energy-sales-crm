@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { support, fileIssue } from "./support-files";
+import { supportFor, fileIssue } from "./support-files";
 import { prompts } from "./manual-pdf";
 
 const reviewGroups = {
@@ -88,9 +88,10 @@ function clearReview(form: HTMLFormElement) {
   if(source)source.value="";
 }
 
-export function ContractUpload({sale,lead,client,revision,onSaved}:{
-  sale:string; lead:string; client:string; revision:number; onSaved:()=>void
+export function ContractUpload({sale,lead,client,revision,onSaved,staffEvidence=false}:{
+  sale:string; lead:string; client:string; revision:number; onSaved:()=>void; staffEvidence?:boolean
 }) {
+  const support=supportFor(staffEvidence);
   const [strata,setStrata] = useState("");
   const [selected,setSelected] = useState<Record<string,number>>({});
   const [lines, setLines] = useState(1);
@@ -107,7 +108,7 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
     if (!pdf.name.toLowerCase().includes(value("clientName")?.split(/\s+/)[0].toLowerCase() || "") ||
         !/(contract|proposal|signed).*\.pdf$/i.test(pdf.name))
       return setError("Include the customer’s first name and signed, contract or proposal in the PDF filename.");
-    const problem = fileIssue(data,value("clientName") ?? "",value("strata"),pdf);
+    const problem = fileIssue(data,value("clientName") ?? "",value("strata"),pdf,staffEvidence);
     if (problem) return setError(problem);
     // Convert exact decimal digits. Never round signed amounts or infer a zero from a blank.
     const cents:Record<string,number|null> = {};
@@ -194,9 +195,10 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
         <label>Strata managed <select name="strata" value={strata} onChange={e=>{setStrata(e.target.value);setSelected(prev=>({...prev,"Strata Approval":0}));}}><option value="">Unknown</option><option>Yes</option><option>No</option></select></label>
         <fieldset><legend>Supporting documents</legend>
           <p>Open each original and check the customer, site, document type and revision before confirming. Leave missing files blank for Management. Supporting files can total 4 MiB. For contracts up to 4 MiB the combined limit remains 4 MiB.</p>
+          {staffEvidence===true && <p>Electricity Bill, Battery Location and Identification are optional. Confirm each file you attach.</p>}
           {support.map(([label,word])=>label==="Strata Approval" && strata!=="Yes" ? null :
             <div key={label}>
-              <label>{label} · include “{word}” and the customer’s first name
+              <label>{label} · include “{word}”{label==="Identification"?" or a separate “ID”":""} and the customer’s first name
                 <input type="file" name={label} accept=".pdf,.png,.jpg,.jpeg" onChange={e=>{
                   const chosen = !!e.target.files?.length;
                   setSelected(prev=>({...prev,[label]:chosen?(prev[label]||0)+1:0}));

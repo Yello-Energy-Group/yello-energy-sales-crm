@@ -147,7 +147,7 @@ export async function retireReview(config: ReviewConfig, token: string) {
   }
 }
 
-type Assignment = { lead: string; client: string; sale: string; until: number };
+type Assignment = { lead: string; client: string; sale: string; until: number; staffEvidence?: boolean };
 
 // Only after original-user verification. This never confers reviewer admission.
 export async function assignments(config: ReviewConfig, token: string, admission: Admission): Promise<Assignment[]> {
@@ -164,7 +164,8 @@ export async function assignments(config: ReviewConfig, token: string, admission
     const until = Math.min(row.until, admission.until);
     if (seen.has(key) || until <= Date.now()) throw Error("Ambiguous or expired assignment");
     seen.add(key);
-    return { lead: row.lead, client: row.client, sale: row.sale, until };
+    return { lead: row.lead, client: row.client, sale: row.sale, until,
+      ...(row.staffEvidence === true && leadIntake().staff ? {staffEvidence:true} : {}) };
   });
 }
 

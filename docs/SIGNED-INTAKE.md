@@ -2,6 +2,8 @@
 
 ## Staff intake candidate
 
+The three optional Client Profile files are Electricity Bill, Battery Location and Identification. They require staff intake and an exact active assignment carrying `staffEvidence: true`. Install Work's `database/review/staff-supporting-documents.sql` after the staff receipt prerequisites and before enabling the workflow. This test-only transaction updates the assignment, upload and Work document readers together. Until then the upload offers the original labels. Retain the existing required files, strata rule, NMI choices and 4 MiB supporting file limit. Each selected file needs its own customer and label filename check, review confirmation and distinct content. The signed submission, rep declaration and Management decision stay separate. A file does not verify identity, the NMI or a location approval by itself.
+
 This is a protected preview candidate. Leave `SALES_STAFF_INTAKE` unset to keep the existing QA flow. Only the server value `1` selects staff intake. An unknown value or unavailable staff function denies access. The switch affects the entire preview, so use a coordinated test window. It does not grant access. Production admission remains disabled.
 
 1. Confirm the signed upload, rep verification, assignment selector, session and signed price baseline. Apply [staff lead intake](../supabase/manual-review/staff-lead.sql), then [staff qualification](../supabase/manual-review/staff-qualified.sql) in an authorised test environment. Install Work's `database/review/admin-staff-origin.sql` before admitting staff. No functions are granted on install.

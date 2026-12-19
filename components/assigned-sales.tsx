@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { SignedHandoff } from "@/components/signed-handoff";
 import { hostedReview } from "@/lib/hosting/profile";
 
-type Assignment = { lead: string; client: string; sale: string; until: number };
+type Assignment = { lead: string; client: string; sale: string; until: number; staffEvidence?: boolean };
 export function AssignedSales() {
   const [rows, setRows] = useState<Assignment[] | null>(null);
   const [selected, select] = useState("");
@@ -51,7 +51,7 @@ export function AssignedSales() {
         <option value="">Select a sale</option>
         {rows.map(row => <option key={row.sale} value={row.sale}>{row.sale}</option>)}
       </select></label>}
-    {active && <SignedHandoff key={JSON.stringify([active.sale, active.lead, active.client])}
-      assignedSale={active.sale} lead={active.lead} client={active.client}/>}
+    {active && <SignedHandoff key={JSON.stringify([active.sale, active.lead, active.client, active.staffEvidence===true])}
+      assignedSale={active.sale} lead={active.lead} client={active.client} staffEvidence={active.staffEvidence===true}/>}
   </section>;
 }
