@@ -1,6 +1,6 @@
 import { hostedReview } from "@/lib/hosting/profile";
 import { privateHeaders } from "@/lib/hosting/responses";
-import { assignments, currentAdmission, requestToken, reviewConfig, sameOrigin, verifyReview } from "@/lib/hosting/session";
+import { assignments, currentAdmission, requestToken, reviewConfig, sameOrigin, verifyReview, decisionBinding, reviewerQueue } from "@/lib/hosting/session";
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const key = (s: unknown) => typeof s === "string" && s.length <= 128 && !!s.trim() && s.trim() === s;
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     const raw = await request.text();
     if (raw.length > 2048) return reply(null, 400);
     const input = JSON.parse(raw);
-    if (!input || Object.keys(input).sort().join() !== "client,id,lead,mode") return reply(null, 400);
+    if (!input) return reply(null, 400);
     const { mode, lead, client, id } = input;
     const rep = mode === "review" || mode === "declare";
     const write = ["declare", "approve", "return"].includes(mode);
@@ -27,6 +27,14 @@ export async function POST(request: Request) {
         (rep ? !key(lead) || !key(client) : lead !== null || client !== null) ||
         (write ? typeof id !== "string" || !uuid.test(id) : id !== null)) return reply(null, 400);
     if (!rep && kind !== "admitted") return reply(null, 403);
+    if (Object.keys(input).sort().join() !== (!rep && write ? "binding,client,id,lead,mode" : "client,id,lead,mode"))
+      return reply(null, 400);
+    if (!rep) {
+      const decisions = await reviewerQueue(config, token, admission, mode, id, input.binding);
+      if (!decisions) return reply(null, 403);
+      return reply(decisions.map(row => ({id:row.id,sale:row.sale,revision:row.revision,client:row.client,
+        kind:row.kind,outstanding:row.outstanding,status:row.status,binding:decisionBinding(token,row)})));
+    }
     const scoped = kind === "excluded";
     const exact = async () => (await assignments(config, token, admission))
       .find(row => row.lead === lead && row.client === client);
@@ -50,9 +58,7 @@ export async function POST(request: Request) {
           row.kind !== (row.outstanding.length ? "Management Approval Submission" : "Approved Submission") ||
           !["ready", "pending", "returned", "received"].includes(row.status) ||
           (!row.outstanding.length && !["ready", "received"].includes(row.status)) ||
-          (!rep && (!row.outstanding.length || row.status === "ready")) ||
-          (mode === "declare" && row.status === "ready") ||
-          (mode === "approve" && row.status !== "received") || (mode === "return" && row.status !== "returned"))
+          (mode === "declare" && row.status === "ready"))
         throw Error();
       return { id: row.id, sale: row.sale, revision: row.revision, client: row.client,
         kind: row.kind, outstanding: row.outstanding, status: row.status };

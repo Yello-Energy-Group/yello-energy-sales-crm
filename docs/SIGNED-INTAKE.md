@@ -34,3 +34,11 @@ All four migrations were installed in the shared test project on 16 December 202
 The Sales repository specifies an approved e-signature as the conversion event. The client-profile upload builds a temporary object URL. Neither that label, the proposal template nor the retired pilot constitutes verification. No named signing provider, verified completion webhook, signed PDF location, current assignment feed or exception reviewer designation was identified. Do not create these from demo records. Supply a provider-verified signing event and immutable evidence, authoritative current sale assignment with its source and expiry, and a specific reviewer scope for exceptions. Reconcile actual Work Management record access separately. The receiver does not assign roles.
 
 Offline tests exercised this SQL against the matching Work receiver with simulated identities, including return, repeated receipt, conflict, revoked assignment, expired session and retained obligations. The shared project received no synthetic submissions. Positive end-to-end verification is pending the evidence sources.
+
+## Assignment changes and delivery history
+
+Pair the [test-only decision update](../supabase/manual-review/signed-decision-binding.sql) with this Sales build. The update checks the existing function versions and permissions, retains both signatures and requires no grants. Deploy during a quiet test window. A prior form must be reopened. If either side is missing, leave decisions paused and restore the matching build. Do not re-enable unbound approvals.
+
+Both reviewer pages bind the pending revision to its original session, exact items and current assignment. Approval and return recheck that assignment under the sale lock. Reassigning the same reviewer creates a new assignment. A stale form cannot use it. The rep declaration stays separate.
+
+Received means the exact original Work order and receipt exist. A later Work amendment under the same Sales submission preserves that receipt. It does not deliver a second order or confer approval on the amendment. Only Work Job Crossover can apply a replacement contract.

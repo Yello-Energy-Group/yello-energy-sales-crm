@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 
 export const sessionCookie = "__Host-yello_sales_prototype";
 const project = "https://bbkgwqoigmznxirztkii.supabase.co";
@@ -167,8 +168,49 @@ export async function assignments(config: ReviewConfig, token: string, admission
   });
 }
 
-type DecisionRow = { id: string; sale: string; revision: number; client: string;
+type DecisionRow = { id: string; sale: string; revision: number; client: string; assignment: string;
   kind: "Management Approval Submission"; outstanding: string[]; status: "pending" | "returned" | "received" };
+
+export function decisionBinding(token: string, row: DecisionRow) {
+  return createHash("sha256").update(JSON.stringify(["sales-decision-v2", token, row.id, row.revision,
+    row.assignment, row.sale, row.client, row.outstanding])).digest("hex");
+}
+
+// Both reviewer paths require the exact authority returned by the queue.
+// SQL compares it again under lock. Never send the assignment to the browser.
+async function decisionRows(config: ReviewConfig, token: string, admission: Admission,
+  mode: "queue" | "approve" | "return", expected?: DecisionRow): Promise<DecisionRow[] | null> {
+  const digest = (value: unknown) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+  if (mode !== "queue" && (expected?.status !== "pending" || !digest(expected.assignment))) return null;
+  const result = await provider(config, "/rest/v1/rpc/yello_signed_intake",
+    { p_mode: mode === "queue" ? mode : mode + ":" + expected?.assignment,
+      p_lead: null, p_client: null, p_id: mode === "queue" ? null : expected?.id }, token);
+  if (!result.ok) throw Error("Approval check unavailable");
+  const rows = await result.json();
+  if (!Array.isArray(rows) || currentAdmission(admission) !== admission.kind ||
+      new Set(rows.map(row => row?.id)).size !== rows.length ||
+      !rows.every(row => row && typeof row.id === "string" && uuid.test(row.id) &&
+        digest(row.assignment) && Number.isSafeInteger(row.revision) && row.revision > 0 &&
+        row.kind === "Management Approval Submission" && Array.isArray(row.outstanding) &&
+        row.outstanding.length && [row.sale,row.client].every(x => typeof x === "string" && x.length > 0 && x.length <= 128 && x.trim() === x) &&
+        row.outstanding.every((x: unknown) => typeof x === "string" && x.trim()) &&
+        ["pending","received","returned"].includes(row.status))) return null;
+  if (mode !== "queue" && (!expected || rows.length !== 1 ||
+      rows[0].status !== (mode === "approve" ? "received" : "returned") ||
+      decisionBinding(token, rows[0]) !== decisionBinding(token, expected))) return null;
+  return rows;
+}
+
+export async function reviewerQueue(config: ReviewConfig, token: string, admission: Admission,
+  mode: "queue" | "approve" | "return", id: string | null, binding?: string) {
+  if (currentAdmission(admission) !== "admitted") return null;
+  const rows = await decisionRows(config, token, admission, "queue");
+  if (!rows || mode === "queue") return rows;
+  const row = rows.find(item => item.id === id);
+  if (!row || row.status !== "pending" || decisionBinding(token, row) !== binding ||
+      currentAdmission(admission) !== "admitted") return null;
+  return decisionRows(config, token, admission, mode, row);
+}
 
 // Separate from full reviewer admission. The original-user RPC filters by
 // immutable submission, independent actor, live assignment and declaration.
@@ -176,33 +218,15 @@ export async function singleApproval(config: ReviewConfig, token: string, admiss
   mode: "queue" | "approve" | "return" = "queue", expected?: DecisionRow): Promise<DecisionRow | null> {
   if (process.env.YELLO_ASSIGNED_APPROVAL !== "1" || process.env.YELLO_SALES_REVIEW_ORIGIN !== "vercel-preview" ||
       currentAdmission(admission) !== "excluded" || (mode !== "queue" && expected?.status !== "pending")) return null;
-  const result = await provider(config, "/rest/v1/rpc/yello_signed_intake",
-    { p_mode: mode, p_lead: null, p_client: null, p_id: mode === "queue" ? null : expected?.id }, token);
-  if (!result.ok) throw Error("Approval check unavailable");
-  const rows = await result.json();
-  if (!Array.isArray(rows) || currentAdmission(admission) !== "excluded") return null;
+  const rows = await decisionRows(config, token, admission, mode, expected);
+  if (!rows) return null;
   // A completed assignment can overlap a new review until its read window ends.
   // Validate every row before narrowing. Never choose between pending decisions.
-  if (rows.length > 1 && (mode !== "queue" ||
-      rows.some(item => !item || typeof item.id !== "string" || !uuid.test(item.id) ||
-        typeof item.sale !== "string" || !item.sale.trim() ||
-        !Number.isSafeInteger(item.revision) || item.revision < 1 ||
-        !["pending", "received", "returned"].includes(item.status)) ||
-      new Set(rows.map(item => item.id)).size !== rows.length)) return null;
   const pending = rows.filter(item => item?.status === "pending");
   const candidates = rows.length <= 1 ? rows : pending.length ? pending :
     rows.filter(item => !(item.status === "received" &&
       (item.sale.startsWith("HIST-TEST-") || item.sale.startsWith("QA-MONDAY-"))));
-  if (candidates.length !== 1) return null;
-  const row = candidates[0];
-  if (!row || typeof row.id !== "string" || !uuid.test(row.id) || !Number.isSafeInteger(row.revision) ||
-      row.revision < 1 || row.kind !== "Management Approval Submission" || !Array.isArray(row.outstanding) ||
-      !row.outstanding.length || ![row.sale,row.client,...row.outstanding].every(x => typeof x === "string" && x.trim()) ||
-      !["pending","received","returned"].includes(row.status) ||
-      (mode === "approve" && row.status !== "received") || (mode === "return" && row.status !== "returned") ||
-      (expected && (expected.id !== row.id || expected.revision !== row.revision || expected.sale !== row.sale ||
-        expected.client !== row.client || JSON.stringify(expected.outstanding) !== JSON.stringify(row.outstanding)))) return null;
-  return row;
+  return candidates.length === 1 ? candidates[0] : null;
 }
 
 // Fixed server-only RPCs. Only an absent switch selects the existing QA workflow.

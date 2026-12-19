@@ -3,7 +3,7 @@ import { hostedReview, sessionStatusPath, signInPath, signOutPath } from "@/lib/
 import { privateHeaders, reviewError } from "@/lib/hosting/responses";
 import { plainReviewDocumentCsp, renderSignInDocument, reviewDocumentCsp } from "@/lib/hosting/review-document";
 import { createHash } from "node:crypto";
-import { ownerReview, repLeadAccess, singleApproval, assignments, currentAdmission, isReadMethod, passwordSignIn, requestToken, retireReview, reviewConfig, reviewOrigin, sameHost, sameOrigin, sessionCookie, verifyReview } from "@/lib/hosting/session";
+import { decisionBinding, ownerReview, repLeadAccess, singleApproval, assignments, currentAdmission, isReadMethod, passwordSignIn, requestToken, retireReview, reviewConfig, reviewOrigin, sameHost, sameOrigin, sessionCookie, verifyReview } from "@/lib/hosting/session";
 
 const leadSignIn=signInPath+"?view=lead";
 const leadPath="/lead-creation";
@@ -291,7 +291,7 @@ export async function proxy(request: NextRequest) {
       if ((request.nextUrl.search && !safe) || (request.method !== "GET" && request.method !== "POST")) return reviewError("excluded");
       const row = await singleApproval(config, token, admission);
       if (!row) return reviewError("excluded");
-      const binding = createHash("sha256").update(JSON.stringify([token,row.id,row.revision])).digest("hex");
+      const binding = decisionBinding(token,row);
       if (request.method === "POST") {
         if (row.status !== "pending" || request.headers.get("content-type") !== "application/x-www-form-urlencoded" ||
             !/^[1-9][0-9]?$/.test(request.headers.get("content-length") ?? "")) return reviewError("excluded");
