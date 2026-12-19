@@ -298,7 +298,13 @@ export async function proxy(request: NextRequest) {
         const body = await request.text();
         const mode = body === "binding=" + binding + "&decision=approve" ? "approve" :
           body === "binding=" + binding + "&decision=return" ? "return" : null;
-        if (!mode || !await singleApproval(config, token, admission, mode, row)) return reviewError("excluded");
+        if (!mode) return reviewError("excluded");
+        const saved = await singleApproval(config, token, admission, mode, row);
+        if (!saved) return reviewError("excluded");
+        // A new queue read may already select another sale. Acknowledge only
+        // the exact decision checked by singleApproval in the write response.
+        if (request.headers.get("accept") === "application/json")
+          return NextResponse.json({binding,status:saved.status},{headers:privateHeaders});
         return redirect(config.origin, decisionPath);
       }
       if (approvalStatus) return new NextResponse(null,{status:204,headers:{...privateHeaders,"X-Sales-View":"decision"}});

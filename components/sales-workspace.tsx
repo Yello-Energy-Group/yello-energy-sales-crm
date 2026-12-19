@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { hostedReview } from "@/lib/hosting/profile";
 import { CrmSidebarNav } from "./crm-sidebar-nav";
 import { AssignedSales } from "./assigned-sales";
@@ -43,7 +43,7 @@ export function SalesWorkspace({page, children}:{page:"assignment"|"decision";ch
   if (!hostedReview || view==="prototype") return <>{children}</>;
   if (!view) return <p role="status">Checking access…</p>;
   if (view==="owner" && page==="decision") return <ReviewerAssignments/>;
-  if (view!==page) return <p role="alert">Access unavailable. Sign in again.</p>;
+  if (view!==page) return <p role="alert">Access unavailable. <a href="/prototype-sign-in">Sign in again</a>.</p>;
   if (page==="decision") return <AssignedApproval/>;
   return <main className="cp-app">
     <aside className="cp-sidebar">
@@ -61,6 +61,27 @@ type Decision={sale:string;revision:number;client:string;outstanding:string[];st
 function AssignedApproval(){
   const [row,setRow]=useState<Decision|null>(null);
   const [failed,setFailed]=useState(false);
+  const [outcome,setOutcome]=useState<"saving"|"received"|"returned"|"unknown"|null>(null);
+  const submitted=useRef(false);
+  async function decide(item:Decision,decision:"approve"|"return"){
+    if(submitted.current || item.status!=="pending")return;
+    submitted.current=true;
+    setRow(null);
+    setOutcome("saving");
+    try{
+      const response=await fetch("/approvals",{method:"POST",cache:"no-store",redirect:"error",
+        signal:AbortSignal.timeout(20000),
+        headers:{"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"},
+        body:new URLSearchParams({binding:item.binding,decision}).toString()});
+      if(!response.ok)throw Error();
+      const ack=await response.json();
+      const status=decision==="return"?"returned":"received";
+      if(ack?.binding!==item.binding || ack.status!==status)throw Error();
+      setOutcome(status);
+    }catch{
+      setOutcome("unknown");
+    }
+  }
   useEffect(()=>{
     let current=true;
     let timer:number;
@@ -70,16 +91,16 @@ function AssignedApproval(){
         const response=await fetch("/api/approval-detail",{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)});
         if(!response.ok)throw Error();
         const data=await response.json();
-        if(!current)return;
+        if(!current || submitted.current)return;
         if(!data?.binding || !Array.isArray(data.outstanding) || (original && original!==data.binding))throw Error();
         original=data.binding;
         setRow(data);
         timer=window.setTimeout(refresh,30000);
-      }catch{if(current){setRow(null);setFailed(true);}}
+      }catch{if(current && !submitted.current){setRow(null);setFailed(true);}}
     }
-    void refresh();
+    if(!outcome)void refresh();
     return ()=>{current=false;window.clearTimeout(timer);};
-  },[]);
+  },[outcome]);
   return <main className="ap-app">
     <aside className="ap-sidebar">
       <div className="ap-logo"><img src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139}/></div>
@@ -89,16 +110,18 @@ function AssignedApproval(){
       <header><div><span>MANAGEMENT APPROVALS</span><strong>Review the assigned sale.</strong></div></header>
       <div className="ap-content">
         <nav className="ap-tabs" aria-label="Approval types"><button className="active">Submission Approvals</button></nav>
-        {!row ? <p role="status">{failed?"Approval unavailable. Reopen your assignment.":"Checking assignment…"}</p> :
+        {outcome==="unknown" ? <p role="alert">Decision unconfirmed. <a href="/approvals">Check the assignment</a> before trying again.</p> :
+        outcome==="saving" ? <p role="status">Saving decision…</p> :
+        outcome ? <p role="status">{outcome==="returned"?"Returned to rep.":"Received by Work Management."} Outstanding items remain open.</p> :
+        !row ? <p role="status">{failed?"Approval unavailable. Reopen your assignment.":"Checking assignment…"}</p> :
           <section className="ap-submission-approval" key={row.binding}>
             <h2>{row.sale} · Revision {row.revision}</h2><p>Client {row.client}</p>
             <aside className="ap-exception-note"><b>Outstanding items remain open</b>
               <ul>{row.outstanding.map((x,i)=><li key={i}>{x}</li>)}</ul></aside>
-            {row.status==="pending" ? <form method="post" action="/approvals" className="ap-approval-actions">
-              <input type="hidden" name="binding" value={row.binding}/>
-              <button name="decision" className="return" value="return">Return to Rep</button>
-              <button name="decision" className="approve" value="approve">Approve Sale With Outstanding Items</button>
-            </form> : <p role="status">{row.status==="received"?"Received by Work Management":"Returned to rep"}</p>}
+            {row.status==="pending" ? <div className="ap-approval-actions">
+              <button type="button" className="return" onClick={()=>void decide(row,"return")}>Return to Rep</button>
+              <button type="button" className="approve" onClick={()=>void decide(row,"approve")}>Approve Sale With Outstanding Items</button>
+            </div> : <p role="status">{row.status==="received"?"Received by Work Management":"Returned to rep"}</p>}
           </section>}
       </div>
     </section>

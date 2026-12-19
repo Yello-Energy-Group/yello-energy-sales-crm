@@ -12,7 +12,7 @@ const env={YELLO_SALES_REVIEW_ORIGIN:origin,SUPABASE_URL:'https://bbkgwqoigmznxi
 const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
 const token=enc({alg:'fixture'})+'.'+enc({sub:actor,session_id:sid,exp})+'.fixture';
 const assignment={lead:'lead',client:'client',sale:'sale',until:exp*1000};
-let rows=[assignment], mismatch=false, revoke=false,calls=0, intakeRows=[], browser;
+let rows=[assignment], mismatch=false, revoke=false,calls=0, intakeRows=[], browser,reviewRpc;
 async function provider(url,opts){
  if(url==='/api/signed-intake')return browser(opts);
  if(url.includes('/auth/v1/token'))return Response.json({access_token:token});
@@ -20,6 +20,7 @@ async function provider(url,opts){
  assert.equal(opts.headers.Authorization,'Bearer '+token);
  if(url.endsWith('prototype_session'))return Response.json({actor,session_id:mismatch?actor:sid,expires_at:exp,not_after:null});
  if(url.endsWith('assigned_submissions'))return Response.json(rows);
+ if(reviewRpc && url.endsWith('signed_intake'))return Response.json(reviewRpc(JSON.parse(opts.body)));
  if(url.endsWith('manual_pdf')||url.endsWith('signed_intake')){
    calls++;
    if(revoke)rows=[];
@@ -42,18 +43,13 @@ function load(path){
  modules['@/'+path]=exports;return exports;
 }
 load('lib/hosting/profile');const s=load('lib/hosting/session');load('lib/hosting/responses');
-let decision=null;
-s.singleApproval=async(_config,_token,admission,action='queue',expected)=>{
- if (admission.kind!=='excluded' || !decision || (expected && expected.id!==decision.id)) return null;
- if(action==='approve') decision.status='received';
- return decision;
-};
 const proxy=load('proxy').proxy, pdf=load('app/api/manual-pdf/route').POST, intake=load('app/api/signed-intake/route').POST;
 function req(path,body,login=false){
- const headers={host:'fictional.invalid',origin,accept:'text/html'};
+ const host=env.VERCEL_URL??'fictional.invalid';
+ const headers={host,origin:'https://'+host,accept:'text/html'};
  if(!login || path==='/approvals')headers.cookie=s.sessionCookie+'='+token;
  if(body)Object.assign(headers,{'content-type':login?'application/x-www-form-urlencoded':'application/json','content-length':String(body.length)});
- const r=new Request(origin+path,{method:body?'POST':'GET',body,headers});r.nextUrl=new URL(r.url);return r;
+ const r=new Request(headers.origin+path,{method:body?'POST':'GET',body,headers});r.nextUrl=new URL(r.url);return r;
 }
 const login=()=>proxy(req('/prototype-sign-in','email=rep%40example.test&password=fixture',true));
 assert.equal((await login()).to,'/sales-submission');
@@ -108,7 +104,17 @@ rows=[assignment];mismatch=true;assert.equal((await login()).status,503);
 mismatch=false;env.YELLO_SALES_REVIEWER_IDS=actor;assert.equal((await login()).to,'/');
 assert.equal((await proxy(req('/api/approval-session'))).headers.get('X-Sales-View'),'prototype');
 env.YELLO_SALES_REVIEWER_IDS=sid;rows=[];
-decision={id:sid,sale:'sale',client:'client',revision:1,status:'pending',outstanding:['missing']};
+Object.assign(env,{VERCEL:'1',VERCEL_ENV:'preview',VERCEL_TARGET_ENV:'preview',VERCEL_URL:'fictional.vercel.app',
+ VERCEL_PROJECT_ID:'prj_wPPiZDXXXNGXMTiFi4U9ZyeyKeIC',YELLO_ASSIGNED_APPROVAL:'1',YELLO_SALES_REVIEW_ORIGIN:'vercel-preview'});
+let decision={...exception,revision:1,status:'pending'},writes=0,changeQueue=false,wrongResult=false;
+reviewRpc=({p_mode,p_id})=>{
+ if(p_mode==='queue')return decision?[decision]:[];
+ assert.equal(p_id,decision.id);
+ writes++;
+ const saved={...decision,status:p_mode==='return'?'returned':'received'};
+ decision=changeQueue?{...decision,id:actor,sale:'next'}:saved;
+ return [wrongResult?{...saved,revision:7}:saved];
+};
 assert.equal((await login()).to,'/approvals');
 assert.equal((await proxy(req('/api/approval-session'))).headers.get('X-Sales-View'),'decision');
 assert.equal((await proxy(req('/sales-submission'))).status,403);
@@ -121,6 +127,22 @@ assert.equal((await approve()).status,403);
 decision.revision=1;
 assert.equal((await approve()).to,'/approvals');
 assert.equal(decision.status,'received');
+assert.equal(writes,1);
+const submit=async action=>{
+ const request=req('/approvals','binding='+detail.binding+'&decision='+action,true);
+ request.headers.set('accept','application/json');
+ return proxy(request);
+};
+decision={...exception,revision:1,status:'pending'};changeQueue=true;
+const ack=await submit('return');
+assert.equal(ack.status,200);
+assert.deepEqual(await ack.json(),{binding:detail.binding,status:'returned'});
+assert.equal(decision.sale,'next');
+assert.equal((await submit('return')).status,403);
+assert.equal(writes,2);
+decision={...exception,revision:1,status:'pending'};wrongResult=true;
+assert.equal((await submit('approve')).status,403);
+console.log('PASS exact reviewer confirmation despite queue changes, stale replay and mismatched receipt denied');
 decision=null;
 assert.equal((await proxy(req('/approvals'))).status,403);
 console.log('PASS assigned login, scope, session isolation, PDF, intake, Management denial, revocation, duplicate, expiry, mismatch, reviewer');

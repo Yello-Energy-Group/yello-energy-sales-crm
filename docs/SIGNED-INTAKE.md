@@ -23,6 +23,8 @@ In the hosted profile, open the exact saved lead and client. The final declarati
 
 If a signed handover loses its acknowledgement, the form checks status once under the same assignment. It never automatically repeats a declaration or decision. Only a matching submission, sale, revision, client, kind and exception list can confirm the outcome. A fully checked sale cannot show pending Management approval. If the outcome is still unknown, use Refresh status before deciding whether to retry.
 
+The individually assigned reviewer sees the result of the exact saved decision. The next queue item cannot stand in for that result. An unconfirmed response offers a fresh assignment check and never resubmits the decision. The current binding covers session, submission and revision. Removing an assignment denies decisions. A new assignment to the same reviewer on the same revision does not yet invalidate the original form independently of the session.
+
 To suspend test actions revoke execute on public.yello_signed_intake(text,text,text,uuid) from authenticated. Retain original documents, declarations, decisions and receipts. Do not deploy this test migration to production.
 
 ## Test installation and source audit
