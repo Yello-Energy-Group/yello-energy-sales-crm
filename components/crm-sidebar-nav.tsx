@@ -262,28 +262,39 @@ const repItems: NavGroup[] = [
 ];
 
 export function CrmSidebarNav({ active, activeClass = "active", view, previewRep, restricted }: CrmSidebarNavProps) {
-  const checkAssignment=hostedReview && restricted===true && view==="rep" &&
-    (active==="lead-creation" || active==="rep-leads" || active==="client-profile");
-  const [assigned,setAssigned]=useState(false);
+  const scopedRep=hostedReview && restricted===true && view==="rep";
+  const onLeadPage=scopedRep && (active==="lead-creation" || active==="rep-leads" || active==="client-profile");
+  // Each protected page has already checked its own session. Check the other
+  // workspace independently before making its existing links available.
+  const target=onLeadPage ? "assignment" : scopedRep && active==="sales-submission" ? "lead" : null;
+  const [verified,setVerified]=useState<"assignment"|"lead"|null>(null);
   useEffect(()=>{
-    if(!checkAssignment)return;
+    if(!target)return;
+    const endpoint=target==="lead"?"/api/lead-session":"/api/assigned-session";
     let generation=0;
     async function check(){
       const request=++generation;
-      setAssigned(false);
+      setVerified(null);
       if(document.hidden)return;
       try{
-        const response=await fetch("/api/assigned-session",{
+        const response=await fetch(endpoint,{
           credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)
         });
-        if(request===generation && response.status===204 && response.headers.get("X-Sales-View")==="assignment")
-          setAssigned(true);
-      }catch{ /* Leave locked. Sales Submission independently checks the current assignment. */ }
+        if(request===generation && response.status===204 && response.headers.get("X-Sales-View")===target)
+          setVerified(target);
+      }catch{ /* Leave locked. Each destination rechecks current server access. */ }
     }
     void check();
     document.addEventListener("visibilitychange",check);
     return ()=>{++generation;document.removeEventListener("visibilitychange",check);};
-  },[checkAssignment]);
+  },[target]);
+  const canOpen=(id:string,key:CrmNavPage)=>{
+    // Calendar shares the local register key, but has no protected calendar route.
+    if(scopedRep && id==="r-calendar")return false;
+    if(!restricted || active===key)return true;
+    if(id==="r-submission")return target==="assignment" && verified===target;
+    return (id==="r-lead-form" || id==="r-leads") && (onLeadPage || (target==="lead" && verified===target));
+  };
   const items = view === "management" ? managementItems : repItems;
   const calculatorActive = active === "stc-calculator" || active === "prc-calculator" || active === "finance-calculator";
   const classFor = (key: CrmNavPage) => key === active || (key === "finance-calculator" && calculatorActive) ? activeClass : undefined;
@@ -297,8 +308,8 @@ export function CrmSidebarNav({ active, activeClass = "active", view, previewRep
         <details className="crm-nav-section" open={group.items.some((item) => item.key ? Boolean(classFor(item.key)) : false)} key={`${view}-${group.label}`}>
           <summary className="crm-nav-group"><span>{group.label}</span><b aria-hidden="true">⌄</b></summary>
           <div className="crm-nav-links">
-            {group.items.map((item) => item.href && item.key && (!restricted || active === item.key || (checkAssignment && assigned && item.id==="r-submission")) ? (
-              <Link href={item.id === "r-notifications" && previewRep ? `/rep-notifications?rep=${encodeURIComponent(previewRep)}` : item.href} className={`crm-nav-subitem ${classFor(item.key) ?? ""}`} key={`${view}-${item.id}`}>
+            {group.items.map((item) => item.href && item.key && canOpen(item.id,item.key) ? (
+              <Link href={scopedRep && item.id==="r-leads" ? "/rep-leads?mode=rep" : item.id === "r-notifications" && previewRep ? `/rep-notifications?rep=${encodeURIComponent(previewRep)}` : item.href} className={`crm-nav-subitem ${classFor(item.key) ?? ""}`} key={`${view}-${item.id}`}>
                 <span>{item.icon}</span><em>{item.label}</em>
               </Link>
             ) : (
