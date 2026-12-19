@@ -71,6 +71,10 @@ const adminValues = [
   "Building Type","Phase Type","Roof Type","Height","Site Instructions / Rep Advice"
 ];
 const visitNotes = ["Site Visit Notes","Remote Visit Notes"];
+const priceAmounts = [
+  "Discount Applied","OFP Balance","Total Extras","Extras Included / Discount","Extra Balance","Final OFP Balance"
+] as const;
+const dollarInput = {type:"number",min:0,max:999999999999.99,step:"0.01"} as const;
 const fields = [
   ["clientName","Customer name"],["location","Installation address"],["saleDate","Sale date"],
   ["signingRep","Rep on contract"],["site","Site type"],["systemType","System type"],
@@ -105,10 +109,20 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
       return setError("Include the customer’s first name and signed, contract or proposal in the PDF filename.");
     const problem = fileIssue(data,value("clientName") ?? "",value("strata"),pdf);
     if (problem) return setError(problem);
-    const snapshot = Object.fromEntries(fields.map(([k])=>{
-      const v = value(k);
-      return [k, v && k.endsWith("Cents") ? Math.round(Number(v)*100) : v];
-    }));
+    // Convert exact decimal digits. Never round signed amounts or infer a zero from a blank.
+    const cents:Record<string,number|null> = {};
+    for (const [key,label] of [
+      ...fields.filter(([k])=>k.endsWith("Cents")),["deposit","Deposit"],
+      ...priceAmounts.map(k=>["price-"+k,k])
+    ]) {
+      const raw=value(key);
+      if (raw===null) {cents[key]=null;continue;}
+      if (!/^(?:[0-9]{1,12}(?:\.[0-9]{1,2})?|\.[0-9]{1,2})$/.test(raw))
+        return setError(`Check ${label}. Enter $0 to $999,999,999,999.99 with at most two decimal places.`);
+      const [dollars,fraction=""]=raw.split(".");
+      cents[key]=Number(dollars+fraction.padEnd(2,"0"));
+    }
+    const snapshot=Object.fromEntries(fields.map(([k])=>[k,k.endsWith("Cents")?cents[k]:value(k)]));
     const products = Array.from({length:lines},(_,i)=>({
       group:value("group"+i), name:value("name"+i), quantity:Number(value("qty"+i)),
       ...(value("capacity"+i) ? {capacity:value("capacity"+i)} : {})
@@ -125,9 +139,10 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
     }
     body.set("fields",JSON.stringify({...snapshot,products,extras:list("extras"),openItems:list("openItems"),
       strata:value("strata"),paymentMethod:value("paymentMethod")}));
-    const rawDeposit=value("deposit");
+    const priceDetails={...Object.fromEntries(priceAmounts.map(k=>[k,cents["price-"+k]])),
+      "Payment Notes":value("price-Payment Notes")};
     const adminDetails=Object.fromEntries([...adminValues,...visitNotes].map(k=>[k,value("admin-"+k)]));
-    const verification={adminDetails,depositCents:rawDeposit===null?null:Math.round(Number(rawDeposit)*100),
+    const verification={adminDetails,priceDetails,depositCents:cents.deposit,
       nmiSource:value("nmiSource"),items:Object.fromEntries(Object.values(reviewGroups).flat().map(k=>[k,data.has("verify-"+k)]))};
     body.set("review",JSON.stringify({verification,date:value("date"),checks:Object.fromEntries(Object.keys(prompts).map(k=>[k,data.has(k)]))}));
     setBusy(true); setError("");
@@ -173,8 +188,7 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
           <input required type="file" name="pdf" accept="application/pdf"/></label>
         {fields.map(([k,label])=><label key={k}>{label} <input name={k} maxLength={300}
           required={["clientName","location","priceCents"].includes(k)}
-          type={k==="saleDate"?"date":k.endsWith("Cents")?"number":"text"}
-          {...(k.endsWith("Cents")?{min:0,max:999999999999.99,step:"0.01"}:{})}/></label>)}
+          {...(k.endsWith("Cents")?dollarInput:{type:k==="saleDate"?"date":"text"})}/></label>)}
         <label>OFP pay mode <select name="paymentMethod"><option value="">Not supplied</option>
           {["Bank","Cash","Bank + Cash","Finance"].map(x=><option key={x}>{x}</option>)}</select></label>
         <label>Strata managed <select name="strata" value={strata} onChange={e=>{setStrata(e.target.value);setSelected(prev=>({...prev,"Strata Approval":0}));}}><option value="">Unknown</option><option>Yes</option><option>No</option></select></label>
@@ -204,8 +218,10 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
         <label>Signed extras, one per line <textarea name="extras"/></label>
         <label>Other outstanding items, one per line <textarea name="openItems"/></label>
         <label>Customer acceptance date <input type="date" required name="date"/></label>
-        <label>Deposit on signed contract ($) <input type="number" min="0" step="0.01" max="999999999999.99" name="deposit"/></label>
-        <p>Enter zero only if the original confirms no deposit. This does not record payment.</p>
+        <p>Copy amounts in dollars from the signed original. Enter zero only when explicitly stated. Leave unknown amounts blank. These entries do not record a payment.</p>
+        <label>Deposit on signed contract ($) <input {...dollarInput} name="deposit"/></label>
+        {priceAmounts.map(k=><label key={k}>{k} ($) <input {...dollarInput} name={"price-"+k}/></label>)}
+        <label>Payment Notes <textarea name="price-Payment Notes" maxLength={1500}/></label>
         <label>I matched the NMI for this installation to
           <select name="nmiSource"><option value="">Not verified</option>
             {["Signed Contract","PV Design","Meter Pic","Site Legend"].map(source=><option key={source}>{source}</option>)}

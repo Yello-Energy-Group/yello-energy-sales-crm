@@ -1,5 +1,7 @@
 # Assigned rep verification in the Sales preview
 
+Deploy the signed price form only after Work Management accepts the signed-price reader and its guarded test migration has succeeded. Copy all six additional amounts from the signed revision. Use explicit zero only when supported by the original. Keep OFP price separate from OFP balance. Payment notes are optional. The test database checks system balance, extras and final balance against the signed figures. Missing amounts and conflicting totals go to Management. Earlier saved uploads are unchanged.
+
 The assigned rep checks the exact signed original and supporting files. Record the deposit stated in the contract, including zero only when explicit. The deposit is a contract term. Only Accounts may record a receipt. Preserve the NMI as text and identify the matching document. Leave conflicting or uncertain items unchecked and list any other issues.
 
 The server determines the submission type. A separate rep declaration delivers a fully checked submission once. Incomplete cases need an independent, revision-specific Management decision. Finance remains in review until its approval source is connected. Historical and provisional tests retain their restrictions.
