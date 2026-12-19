@@ -2,9 +2,8 @@
 import { useEffect, useState } from "react";
 import { ContractUpload } from "./contract-upload";
 import { ManualPdf } from "./manual-pdf";
+import { submitHandoff, type HandoffRow as Row } from "@/lib/hosting/handoff-status";
 
-type Row = { id: string; sale: string; revision: number; client: string; kind: string;
-  outstanding: string[]; status: "ready" | "pending" | "received" | "returned" };
 const label = { ready: "Ready for rep declaration", pending: "Awaiting Management approval",
   received: "Received by Work Management", returned: "Returned to rep" };
 
@@ -22,22 +21,16 @@ export function SignedHandoff({ assignedSale, lead = null, client = null, manage
       body: JSON.stringify({ mode: management ? "queue" : "review", id: null, lead, client }) })
       .then(async res => { if (!res.ok) throw Error(); return res.json(); })
       .then(data => {
-        if (!Array.isArray(data)) throw Error();
+        if (!Array.isArray(data) || (assignedSale && (data.length > 1 || data.some(item => item.sale !== assignedSale)))) throw Error();
         if (!controller.signal.aborted) { setRows(data); setState("ready"); }
       }).catch(() => { if (!controller.signal.aborted) setState("unknown"); });
     return () => controller.abort();
-  }, [management, lead, client, refresh]);
+  }, [management, lead, client, assignedSale, refresh]);
   async function save(row: Row, mode: "declare" | "approve" | "return") {
     if (state !== "ready" || (mode === "declare" && confirmed !== row.id)) return;
     setState("saving");
     try {
-      const res = await fetch("/api/signed-intake", { method: "POST", cache: "no-store", redirect: "error",
-        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, id: row.id, lead, client }) });
-      if (!res.ok) throw Error();
-      const [saved] = await res.json();
-      if (saved.id !== row.id || saved.sale !== row.sale || saved.revision !== row.revision ||
-          saved.client !== row.client || saved.kind !== row.kind ||
-          JSON.stringify(saved.outstanding) !== JSON.stringify(row.outstanding)) throw Error();
+      const saved = await submitHandoff(row, mode, lead, client);
       setRows(old => old.map(r => r.id === row.id ? saved : r));
       setConfirmed(""); setState("ready");
     } catch { setRows([]); setState("unknown"); }
@@ -53,7 +46,7 @@ export function SignedHandoff({ assignedSale, lead = null, client = null, manage
       <ContractUpload sale={assignedSale} lead={lead} client={client} revision={(rows[0]?.revision ?? 0)+1}
         onSaved={() => { setState("loading"); setConfirmed(""); setRefresh(n=>n+1); }}/>}
     <div role="status">{state === "loading" ? "Checking signed submissions…" : state === "saving" ? "Saving…" :
-      state === "unknown" ? "Status unavailable. Refresh to check before retrying." :
+      state === "unknown" ? "Handover status unconfirmed. Refresh status before trying again." :
       rows.length ? "" : management ? "No signed exceptions assigned to you." : "No verified signed submission is available for this lead and client."}</div>
     {rows.map(row => <article key={row.id}>
       <h4>{row.sale} · Revision {row.revision} · Client {row.client}</h4>

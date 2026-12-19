@@ -21,6 +21,8 @@ Before activation, integrate the approved signature completion source and immuta
 
 In the hosted profile, open the exact saved lead and client. The final declaration and Submission Approvals use the authenticated endpoint. A missing verified record must show unavailable or empty. Check rep declaration, Management return, approval with open items, retry after a lost response, revocation and exact receipt. Verify signed detail in Work Management with independent scoped access. Existing local prototype interactions outside the hosted build are demonstrations only. This change does not assign Work Management access.
 
+If a signed handover loses its acknowledgement, the form checks status once under the same assignment. It never automatically repeats a declaration or decision. Only a matching submission, sale, revision, client, kind and exception list can confirm the outcome. A fully checked sale cannot show pending Management approval. If the outcome is still unknown, use Refresh status before deciding whether to retry.
+
 To suspend test actions revoke execute on public.yello_signed_intake(text,text,text,uuid) from authenticated. Retain original documents, declarations, decisions and receipts. Do not deploy this test migration to production.
 
 ## Test installation and source audit

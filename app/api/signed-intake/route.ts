@@ -49,6 +49,9 @@ export async function POST(request: Request) {
           !row.outstanding.every((v: unknown) => typeof v === "string" && v.trim()) ||
           row.kind !== (row.outstanding.length ? "Management Approval Submission" : "Approved Submission") ||
           !["ready", "pending", "returned", "received"].includes(row.status) ||
+          (!row.outstanding.length && !["ready", "received"].includes(row.status)) ||
+          (!rep && (!row.outstanding.length || row.status === "ready")) ||
+          (mode === "declare" && row.status === "ready") ||
           (mode === "approve" && row.status !== "received") || (mode === "return" && row.status !== "returned"))
         throw Error();
       return { id: row.id, sale: row.sale, revision: row.revision, client: row.client,
