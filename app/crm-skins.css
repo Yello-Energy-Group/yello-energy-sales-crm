@@ -502,6 +502,25 @@ body:has(.crm-view-management) :is(input, select, textarea):focus {
   outline: 0;
 }
 
+/* Signed submissions use square controls with a white tick. Keep the text
+   field height and focus background from hiding the checked state. */
+body:has(.crm-view-rep) .cp-final-submission input[type="checkbox"] {
+  min-height: 16px;
+  border-color: var(--crm-accent-strong) !important;
+}
+
+body:has(.crm-view-rep) .cp-final-submission input[type="checkbox"]:checked {
+  background: var(--crm-accent-strong) !important;
+}
+
+body:has(.crm-view-rep) .cp-final-disclaimer + button.primary:disabled {
+  color: #49596a !important;
+  border-color: var(--crm-line) !important;
+  background: #e4eaf0 !important;
+  box-shadow: none !important;
+  cursor: not-allowed;
+}
+
 /* Primary actions */
 body:has(.crm-view-rep) :is([class*="primary"], [class*="submitFilter"], [class*="addDealNote"], [class*="saveConversation"] button, [class*="prepare"] button),
 body:has(.crm-view-management) :is([class*="primary"], [class*="submitFilter"], [class*="addDealNote"], [class*="saveConversation"] button, [class*="prepare"] button) {
