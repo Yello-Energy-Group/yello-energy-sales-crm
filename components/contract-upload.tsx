@@ -65,6 +65,12 @@ const reviewGroups = {
     "All applicable details agree across the contract and supporting files"
   ]
 } as const;
+// These are transcriptions for the assigned Admin review, never inferred from a tick.
+const adminValues = [
+  "Preferred Name","Legal Name","Contact 1","Email 1","Suburb","Postcode",
+  "Building Type","Phase Type","Roof Type","Height","Site Instructions / Rep Advice"
+];
+const visitNotes = ["Site Visit Notes","Remote Visit Notes"];
 const fields = [
   ["clientName","Customer name"],["location","Installation address"],["saleDate","Sale date"],
   ["signingRep","Rep on contract"],["site","Site type"],["systemType","System type"],
@@ -120,7 +126,8 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
     body.set("fields",JSON.stringify({...snapshot,products,extras:list("extras"),openItems:list("openItems"),
       strata:value("strata"),paymentMethod:value("paymentMethod")}));
     const rawDeposit=value("deposit");
-    const verification={depositCents:rawDeposit===null?null:Math.round(Number(rawDeposit)*100),
+    const adminDetails=Object.fromEntries([...adminValues,...visitNotes].map(k=>[k,value("admin-"+k)]));
+    const verification={adminDetails,depositCents:rawDeposit===null?null:Math.round(Number(rawDeposit)*100),
       nmiSource:value("nmiSource"),items:Object.fromEntries(Object.values(reviewGroups).flat().map(k=>[k,data.has("verify-"+k)]))};
     body.set("review",JSON.stringify({verification,date:value("date"),checks:Object.fromEntries(Object.keys(prompts).map(k=>[k,data.has(k)]))}));
     setBusy(true); setError("");
@@ -156,7 +163,7 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
         clearReview(e.currentTarget);
       }
       if (!(target instanceof HTMLInputElement)) return;
-      if (["pdf","clientName","location","date"].includes(target.name)) {
+      if (["pdf","clientName","location","date"].includes(target.name)||target.name.startsWith("admin-")) {
         for (const box of e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) box.checked=false;
       }
     }} onSubmit={e=>{e.preventDefault();void submit(e.currentTarget);}}>
@@ -205,9 +212,18 @@ export function ContractUpload({sale,lead,client,revision,onSaved}:{
           </select>
         </label>
         <p>Review each item against the signed original and supporting documents. For conditional items, confirm from the evidence that they apply and match or that they do not apply. Leave uncertain items unchecked. Changes to the source details clear these checks.</p>
+        <p>Copy the details below from this revision’s evidence before ticking the checks. Leave unknown values blank for Management. For inapplicable details, record the reason only when supported. Leave visit notes blank when no visit was required.</p>
         {Object.entries(reviewGroups).map(([group,items])=><fieldset key={group}>
           <legend>{group}</legend>
-          {items.map(label=><label key={label} style={{display:"block"}}><input type="checkbox" name={"verify-"+label}/> {label}</label>)}
+          {items.map(label=><div key={label}>
+            {(label==="Visit notes or confirmed not required"?visitNotes:adminValues.includes(label)?[label]:[]).map(k=>
+              <label key={k} style={{display:"block"}}>{k} from evidence{" "}
+                {visitNotes.includes(k)||k==="Site Instructions / Rep Advice"
+                  ?<textarea name={"admin-"+k} maxLength={1500}/>
+                  :<input name={"admin-"+k} maxLength={300} type={k==="Email 1"?"email":"text"}/>}
+              </label>)}
+            <label style={{display:"block"}}><input type="checkbox" name={"verify-"+label}/> {label}</label>
+          </div>)}
         </fieldset>)}
         {Object.entries(prompts).map(([k,label])=><label key={k}>
           <input type="checkbox" required={k==="signature"||k==="customerSite"} name={k}/> {label}</label>)}
