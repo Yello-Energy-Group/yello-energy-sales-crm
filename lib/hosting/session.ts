@@ -205,13 +205,31 @@ export async function singleApproval(config: ReviewConfig, token: string, admiss
   return row;
 }
 
+// Fixed server-only RPCs. Only an absent switch selects the existing QA workflow.
+function leadIntake(){
+  switch(process.env.SALES_STAFF_INTAKE){
+    case undefined:return {staff:false,form:"/rest/v1/rpc/yello_rep_lead_form",
+      deal:"/rest/v1/rpc/yello_qa_qualified_deal",contract:"/rest/v1/rpc/yello_qa_begin_contract"};
+    case "1":return {staff:true,form:"/rest/v1/rpc/yello_staff_lead_form",
+      deal:"/rest/v1/rpc/yello_staff_qualified_deal",contract:"/rest/v1/rpc/yello_staff_begin_contract"};
+    default:throw Error("Lead intake unavailable");
+  }
+}
+
+export function validRepLead(id:unknown,qualificationOnly=false):id is string{
+  if(typeof id!=="string"||!/^PL-[0-9]{6,16}$/.test(id))return false;
+  if(!leadIntake().staff)return !qualificationOnly||/^PL-9000[0-9]{3}$/.test(id);
+  const n=Number(id.slice(3));
+  return Number.isSafeInteger(n)&&n>0&&(n<9000000||n>9000999)&&id==="PL-"+String(n).padStart(6,"0");
+}
+
 export async function repLeadAccess(config:ReviewConfig,token:string,admission:Admission){
   if(process.env.VERCEL_ENV!=="preview" || process.env.VERCEL_TARGET_ENV!=="preview" ||
      process.env.VERCEL_GIT_COMMIT_REF!=="codex/signed-sales-handoff" ||
      process.env.VERCEL_PROJECT_ID!==vercelProjectId ||
      !("until" in admission) || admission.until<=Date.now()) return false;
   try {
-    const result=await provider(config,"/rest/v1/rpc/yello_rep_lead_form",
+    const result=await provider(config,leadIntake().form,
       {p_request:null,p_form:null,p_lead:null},token);
     if(!result.ok)return false;
     const scope=await result.json();
@@ -232,7 +250,8 @@ function mondaySource(value:unknown):MondaySource|undefined {
 }
 
 export async function listRepLeads(config:ReviewConfig,token:string){
-  const response=await provider(config,"/rest/v1/rpc/yello_rep_lead_form",
+  const intake=leadIntake();
+  const response=await provider(config,intake.form,
     {p_request:null,p_form:{list:true},p_lead:null},token);
   if(!response.ok)throw Error();
   const rows:unknown=await response.json();
@@ -240,51 +259,54 @@ export async function listRepLeads(config:ReviewConfig,token:string){
   const seen=new Set<string>();
   return rows.map(row=>{
     const monday=mondaySource(row?.monday);
-    if(!row||Object.keys(row).length!==(monday?4:3)||typeof row.lead!=="string"||
-       !/^PL-[0-9]{6,16}$/.test(row.lead)||seen.has(row.lead)||
+    if(!row||Object.keys(row).length!==(monday?4:3)||(intake.staff&&monday)||
+       !validRepLead(row.lead)||seen.has(row.lead)||
        typeof row.created!=="string"||!cutoffPattern.test(row.created)||!Number.isFinite(Date.parse(row.created))||
        typeof row.name!=="string"||!row.name.trim())throw Error();
     seen.add(row.lead);
-    return {lead:row.lead,created:row.created,name:row.name,...(monday?{monday}:{})};
+    return {lead:row.lead,created:row.created,name:row.name,...(monday?{monday}:{}),...(intake.staff?{canInspect:true}:{})};
   });
 }
 
 export async function reopenRepLead(config:ReviewConfig,token:string,id:string){
-  if(!/^PL-[0-9]{6,16}$/.test(id))throw Error();
-  const response=await provider(config,"/rest/v1/rpc/yello_rep_lead_form",{p_request:null,p_form:null,p_lead:id},token);
+  if(!validRepLead(id))throw Error();
+  const intake=leadIntake();
+  const response=await provider(config,intake.form,{p_request:null,p_form:null,p_lead:id},token);
   if(!response.ok)throw Error();
   const data=await response.json();
   const fields=["leadType","siteType","systemType","appointmentType","appointmentTimeDate","leadNotes","clientName","companyName","businessName","industry","position","abn","location","suburb","postcode","contact1","contact2","email1","email2","leadSource"];
   if(data?.lead!==id || data.client!=="CID-"+id.slice(3) || !data.form ||
      Object.keys(data.form).length!==fields.length || fields.some(k=>typeof data.form[k]!=="string"))throw Error();
   const monday=mondaySource(data.monday);
-  if(monday&&data.form.leadSource!==(monday.source??""))throw Error();
+  if(monday&&(intake.staff||data.form.leadSource!==(monday.source??"")))throw Error();
   return {lead:id,client:data.client,form:data.form,...(monday?{monday}:{})};
 }
 
 export async function saveRepLead(config: ReviewConfig, token: string, request: string, form: Record<string,string>) {
+  const intake=leadIntake();
   const rpc = async (id: string | null) => {
-    const response = await provider(config, "/rest/v1/rpc/yello_rep_lead_form", id
+    const response = await provider(config, intake.form, id
       ? {p_request:null,p_form:null,p_lead:id}
       : {p_request:request,p_form:form,p_lead:null}, token);
     if (!response.ok) throw Error();
     return response.json();
   };
   const saved = await rpc(null);
-  if (typeof saved?.lead !== "string" || !/^PL-[0-9]{6,16}$/.test(saved.lead) ||
+  if (!validRepLead(saved?.lead) || (intake.staff&&saved.monday!==undefined) ||
       saved.client !== "CID-" + saved.lead.slice(3)) throw Error();
   const confirmed = await rpc(saved.lead);
   if (confirmed?.lead !== saved.lead || confirmed.client !== saved.client ||
-      !confirmed.form || Object.keys(confirmed.form).length !== Object.keys(form).length ||
+      (intake.staff&&confirmed.monday!==undefined) || !confirmed.form || Object.keys(confirmed.form).length !== Object.keys(form).length ||
       Object.keys(form).some(k => confirmed.form[k] !== form[k])) throw Error();
   return {lead:saved.lead,client:saved.client};
 }
 
 export async function qualification(config:ReviewConfig,token:string,lead:string,action:"inspect"|"Qualified",
   previous:string|null,request:string|null){
-  if(!/^PL-9000[0-9]{3}$/.test(lead))throw Error();
+  if(!validRepLead(lead,true))throw Error();
+  const intake=leadIntake();
   const call=async(op:string)=>{
-    const response=await provider(config,"/rest/v1/rpc/yello_qa_qualified_deal",
+    const response=await provider(config,intake.deal,
       {p_lead:lead,p_action:op,p_previous:op==="Qualified"?previous:null,p_request:op==="Qualified"?request:null},token);
     if(!response.ok)throw Error();
     const row=await response.json();
@@ -308,15 +330,16 @@ export async function qualification(config:ReviewConfig,token:string,lead:string
 // Only the server looks up the immutable qualification and the live assignment.
 // The client supplies no identity, sale ID, qualification event or redirect URL.
 export async function beginContract(config:ReviewConfig,token:string,admission:Admission,lead:string){
-  if(currentAdmission(admission)!=="excluded" || !/^PL-9000[0-9]{3}$/.test(lead))throw Error();
-  const response=await provider(config,"/rest/v1/rpc/yello_qa_begin_contract",{p_lead:lead},token);
+  if(currentAdmission(admission)!=="excluded" || !validRepLead(lead,true))throw Error();
+  const intake=leadIntake();
+  const response=await provider(config,intake.contract,{p_lead:lead},token);
   if(!response.ok)throw Error();
   const receipt=await response.json();
   const suffix=lead.slice(3),client="CID-"+suffix,deal="DEAL-"+suffix,sale="YEG-"+suffix;
   if(receipt?.lead!==lead || receipt.client!==client || receipt.deal!==deal || receipt.sale!==sale ||
      receipt.status!=="Awaiting signed contract" || typeof receipt.event!=="string" ||
      !uuid.test(receipt.event) || Object.keys(receipt).length!==6)throw Error();
-  const verified=await provider(config,"/rest/v1/rpc/yello_qa_qualified_deal",
+  const verified=await provider(config,intake.deal,
     {p_lead:lead,p_action:"read",p_previous:null,p_request:null},token);
   if(!verified.ok)throw Error();
   const row=await verified.json();
