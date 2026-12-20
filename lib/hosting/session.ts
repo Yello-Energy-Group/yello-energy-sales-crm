@@ -165,7 +165,7 @@ export async function assignments(config: ReviewConfig, token: string, admission
     if (seen.has(key) || until <= Date.now()) throw Error("Ambiguous or expired assignment");
     seen.add(key);
     return { lead: row.lead, client: row.client, sale: row.sale, until,
-      ...(row.staffEvidence === true && leadIntake().staff ? {staffEvidence:true} : {}) };
+      ...(row.staffEvidence === true && leadIntake(token).staff ? {staffEvidence:true} : {}) };
   });
 }
 
@@ -230,9 +230,20 @@ export async function singleApproval(config: ReviewConfig, token: string, admiss
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-// Fixed server-only RPCs. Only an absent switch selects the existing QA workflow.
-function leadIntake(){
-  switch(process.env.SALES_STAFF_INTAKE){
+// Select the RPC family for an already verified session. The selected RPC still checks
+// the original user and scope. A denial never retries through the other family.
+function leadIntake(token:string){
+  let mode=process.env.SALES_STAFF_INTAKE;
+  if(mode?.startsWith("pilot:")){
+    const actor=tokenClaims(token)?.actor;
+    if(!actor || !/^pilot:[0-9a-f]{64}$/.test(mode) ||
+       process.env.VERCEL_ENV!=="preview" || process.env.VERCEL_TARGET_ENV!=="preview" ||
+       process.env.VERCEL_GIT_COMMIT_REF!=="codex/signed-sales-handoff" ||
+       process.env.VERCEL_PROJECT_ID!==vercelProjectId)throw Error("Lead intake unavailable");
+    const digest=createHash("sha256").update(actor).digest("hex");
+    mode=mode==="pilot:"+digest?"1":undefined;
+  }
+  switch(mode){
     case undefined:return {staff:false,form:"/rest/v1/rpc/yello_rep_lead_form",
       deal:"/rest/v1/rpc/yello_qa_qualified_deal",contract:"/rest/v1/rpc/yello_qa_begin_contract"};
     case "1":return {staff:true,form:"/rest/v1/rpc/yello_staff_lead_form",
@@ -241,9 +252,9 @@ function leadIntake(){
   }
 }
 
-export function validRepLead(id:unknown,qualificationOnly=false):id is string{
+export function validRepLead(token:string,id:unknown,qualificationOnly=false):id is string{
   if(typeof id!=="string"||!/^PL-[0-9]{6,16}$/.test(id))return false;
-  if(!leadIntake().staff)return !qualificationOnly||/^PL-9000[0-9]{3}$/.test(id);
+  if(!leadIntake(token).staff)return !qualificationOnly||/^PL-9000[0-9]{3}$/.test(id);
   const n=Number(id.slice(3));
   return Number.isSafeInteger(n)&&n>0&&(n<9000000||n>9000999)&&id==="PL-"+String(n).padStart(6,"0");
 }
@@ -254,7 +265,7 @@ export async function repLeadAccess(config:ReviewConfig,token:string,admission:A
      process.env.VERCEL_PROJECT_ID!==vercelProjectId ||
      !("until" in admission) || admission.until<=Date.now()) return false;
   try {
-    const result=await provider(config,leadIntake().form,
+    const result=await provider(config,leadIntake(token).form,
       {p_request:null,p_form:null,p_lead:null},token);
     if(!result.ok)return false;
     const scope=await result.json();
@@ -275,7 +286,7 @@ function mondaySource(value:unknown):MondaySource|undefined {
 }
 
 export async function listRepLeads(config:ReviewConfig,token:string){
-  const intake=leadIntake();
+  const intake=leadIntake(token);
   const response=await provider(config,intake.form,
     {p_request:null,p_form:{list:true},p_lead:null},token);
   if(!response.ok)throw Error();
@@ -285,7 +296,7 @@ export async function listRepLeads(config:ReviewConfig,token:string){
   return rows.map(row=>{
     const monday=mondaySource(row?.monday);
     if(!row||Object.keys(row).length!==(monday?4:3)||(intake.staff&&monday)||
-       !validRepLead(row.lead)||seen.has(row.lead)||
+       !validRepLead(token,row.lead)||seen.has(row.lead)||
        typeof row.created!=="string"||!cutoffPattern.test(row.created)||!Number.isFinite(Date.parse(row.created))||
        typeof row.name!=="string"||!row.name.trim())throw Error();
     seen.add(row.lead);
@@ -294,8 +305,8 @@ export async function listRepLeads(config:ReviewConfig,token:string){
 }
 
 export async function reopenRepLead(config:ReviewConfig,token:string,id:string){
-  if(!validRepLead(id))throw Error();
-  const intake=leadIntake();
+  if(!validRepLead(token,id))throw Error();
+  const intake=leadIntake(token);
   const response=await provider(config,intake.form,{p_request:null,p_form:null,p_lead:id},token);
   if(!response.ok)throw Error();
   const data=await response.json();
@@ -308,7 +319,7 @@ export async function reopenRepLead(config:ReviewConfig,token:string,id:string){
 }
 
 export async function saveRepLead(config: ReviewConfig, token: string, request: string, form: Record<string,string>) {
-  const intake=leadIntake();
+  const intake=leadIntake(token);
   const rpc = async (id: string | null) => {
     const response = await provider(config, intake.form, id
       ? {p_request:null,p_form:null,p_lead:id}
@@ -317,7 +328,7 @@ export async function saveRepLead(config: ReviewConfig, token: string, request: 
     return response.json();
   };
   const saved = await rpc(null);
-  if (!validRepLead(saved?.lead) || (intake.staff&&saved.monday!==undefined) ||
+  if (!validRepLead(token,saved?.lead) || (intake.staff&&saved.monday!==undefined) ||
       saved.client !== "CID-" + saved.lead.slice(3)) throw Error();
   const confirmed = await rpc(saved.lead);
   if (confirmed?.lead !== saved.lead || confirmed.client !== saved.client ||
@@ -328,8 +339,8 @@ export async function saveRepLead(config: ReviewConfig, token: string, request: 
 
 export async function qualification(config:ReviewConfig,token:string,lead:string,action:"inspect"|"Qualified",
   previous:string|null,request:string|null){
-  if(!validRepLead(lead,true))throw Error();
-  const intake=leadIntake();
+  if(!validRepLead(token,lead,true))throw Error();
+  const intake=leadIntake(token);
   const call=async(op:string)=>{
     const response=await provider(config,intake.deal,
       {p_lead:lead,p_action:op,p_previous:op==="Qualified"?previous:null,p_request:op==="Qualified"?request:null},token);
@@ -355,8 +366,8 @@ export async function qualification(config:ReviewConfig,token:string,lead:string
 // Only the server looks up the immutable qualification and the live assignment.
 // The client supplies no identity, sale ID, qualification event or redirect URL.
 export async function beginContract(config:ReviewConfig,token:string,admission:Admission,lead:string){
-  if(currentAdmission(admission)!=="excluded" || !validRepLead(lead,true))throw Error();
-  const intake=leadIntake();
+  if(currentAdmission(admission)!=="excluded" || !validRepLead(token,lead,true))throw Error();
+  const intake=leadIntake(token);
   const response=await provider(config,intake.contract,{p_lead:lead},token);
   if(!response.ok)throw Error();
   const receipt=await response.json();

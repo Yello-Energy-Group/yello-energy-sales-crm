@@ -24,7 +24,7 @@ export async function POST(request:Request) {
     }
     const data=JSON.parse(text+decoder.decode());
     if(data?.action==="begin-contract"){
-      if(Object.keys(data).length!==2 || !validRepLead(data.lead,true))return fail(400);
+      if(Object.keys(data).length!==2 || !validRepLead(token,data.lead,true))return fail(400);
       if(admission.kind!=="excluded" || !await repLeadAccess(config,token,admission))return fail(403);
       const row=await beginContract(config,token,admission,data.lead);
       if(!await repLeadAccess(config,token,admission)||row.until<=Date.now())return fail(403);
@@ -32,7 +32,7 @@ export async function POST(request:Request) {
     }
     if(data?.action!==undefined){
       const {lead,action,previous,request:id}=data;
-      if(!validRepLead(lead,true) ||
+      if(!validRepLead(token,lead,true) ||
          !(action==="inspect" && Object.keys(data).length===2 ||
          action==="Qualified" && Object.keys(data).length===4 && ["New Lead","Working On It"].includes(previous)
          && typeof id==="string" && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id)))return fail(400);
@@ -48,7 +48,7 @@ export async function POST(request:Request) {
       return Response.json({leads},{headers});
     }
     if(typeof data?.lead==="string" && Object.keys(data).length===1){
-      if(!validRepLead(data.lead))return fail(400);
+      if(!validRepLead(token,data.lead))return fail(400);
       if(!await repLeadAccess(config,token,admission))return fail(403);
       const row=await reopenRepLead(config,token,data.lead);
       if(admission.until<=Date.now())return fail(403);
