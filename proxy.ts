@@ -290,7 +290,10 @@ export async function proxy(request: NextRequest) {
     try {
       if ((request.nextUrl.search && !safe) || (request.method !== "GET" && request.method !== "POST")) return reviewError("excluded");
       const row = await singleApproval(config, token, admission);
-      if (!row) return reviewError("excluded");
+      if (!row) return document && path === decisionPath
+        ? html("No active Sales approval assignment",
+            `<p>This account has no submission available for review.</p><a href="${signInPath}">Return to Sales sign-in</a> · <a href="${signOutPath}">Sign out</a>`, 403)
+        : reviewError("excluded");
       const binding = decisionBinding(token,row);
       if (request.method === "POST") {
         if (row.status !== "pending" || request.headers.get("content-type") !== "application/x-www-form-urlencoded" ||

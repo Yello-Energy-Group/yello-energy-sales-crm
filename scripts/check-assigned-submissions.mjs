@@ -158,7 +158,19 @@ decision={...pending};wrongResult=false;wrongAssignment=true;
 assert.equal((await submit('return')).status,403);
 console.log('PASS exact reviewer confirmation despite queue changes, stale replay and mismatched receipt denied');
 decision=null;
-assert.equal((await proxy(req('/approvals'))).status,403);
+const closed=await proxy(req('/approvals'));
+assert.equal(closed.status,403);
+assert.match(closed.headers.get('content-type'),/^text\/html/);
+assert.match(closed.headers.get('cache-control'),/no-store/);
+const deniedPage=await closed.text();
+assert.match(deniedPage,/href="\/prototype-sign-in"/);
+assert(!deniedPage.includes(detail.binding) && !deniedPage.includes(token));
+for(const request of [req('/api/approval-detail'),req('/approvals','binding='+detail.binding+'&decision=approve',true)]){
+ const denied=await proxy(request);
+ assert.equal(denied.status,403);
+ assert.equal((await denied.json()).code,'excluded');
+}
+console.log('PASS expired assignment keeps the browser on a private 403 page and rejects API reads and stale decisions');
 env.YELLO_SALES_REVIEWER_IDS=actor;
 decision={...pending};changeQueue=false;wrongAssignment=false;
 const fullQueue=async()=> {
