@@ -82,10 +82,13 @@ const fields = [
   ["priceCents","Total price ($)"],["ofpCents","OFP price ($)"],["stcCents","STC value ($)"]
 ];
 
-function clearReview(form: HTMLFormElement) {
+function clearReview(form: HTMLFormElement, notifyNmiReset:()=>void) {
   for (const el of form.querySelectorAll<HTMLInputElement>('input[name^="verify-"],input[name="prices"],input[name="productsQuantities"],input[name="revisionAmendments"]')) el.checked=false;
   const source=form.querySelector<HTMLSelectElement>('select[name="nmiSource"]');
-  if(source)source.value="";
+  if(source?.value){
+    source.value="";
+    notifyNmiReset();
+  }
 }
 
 export function ContractUpload({sale,lead,client,revision,onSaved,staffEvidence=false}:{
@@ -97,6 +100,8 @@ export function ContractUpload({sale,lead,client,revision,onSaved,staffEvidence=
   const [lines, setLines] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [nmiReset,setNmiReset] = useState(false);
+  const resetChecks=(form:HTMLFormElement)=>clearReview(form,()=>setNmiReset(true));
   async function submit(form: HTMLFormElement) {
     if (busy) return;
     const data = new FormData(form);
@@ -176,7 +181,7 @@ export function ContractUpload({sale,lead,client,revision,onSaved,staffEvidence=
       const target:EventTarget=e.target;
       if (!(target instanceof HTMLInputElement && target.type==="checkbox") &&
           !(target instanceof HTMLSelectElement && target.name==="nmiSource")) {
-        clearReview(e.currentTarget);
+        resetChecks(e.currentTarget);
       }
       if (!(target instanceof HTMLInputElement)) return;
       if (["pdf","clientName","location","date"].includes(target.name)||target.name.startsWith("admin-")) {
@@ -215,8 +220,8 @@ export function ContractUpload({sale,lead,client,revision,onSaved,staffEvidence=
           <label>Quantity <input required type="number" min="1" max="99999999" name={"qty"+i}/></label>
           <label>Capacity with unit <input name={"capacity"+i}/></label>
         </fieldset>)}
-        <div><button type="button" onClick={e=>{clearReview(e.currentTarget.form!);setLines(lines+1)}}>Add product</button>
-          {lines>1 && <button type="button" onClick={e=>{clearReview(e.currentTarget.form!);setLines(lines-1)}}>Remove last product</button>}</div>
+        <div><button type="button" onClick={e=>{resetChecks(e.currentTarget.form!);setLines(lines+1)}}>Add product</button>
+          {lines>1 && <button type="button" onClick={e=>{resetChecks(e.currentTarget.form!);setLines(lines-1)}}>Remove last product</button>}</div>
         <label>Signed extras, one per line <textarea name="extras"/></label>
         <label>Other outstanding items, one per line <textarea name="openItems"/></label>
         <label>Customer acceptance date <input type="date" required name="date"/></label>
@@ -225,7 +230,7 @@ export function ContractUpload({sale,lead,client,revision,onSaved,staffEvidence=
         {priceAmounts.map(k=><label key={k}>{k} ($) <input {...dollarInput} name={"price-"+k}/></label>)}
         <label>Payment Notes <textarea name="price-Payment Notes" maxLength={1500}/></label>
         <label>I matched the NMI for this installation to
-          <select name="nmiSource"><option value="">Not verified</option>
+          <select name="nmiSource" onChange={e=>{if(e.currentTarget.value)setNmiReset(false)}}><option value="">Not verified</option>
             {["Signed Contract","PV Design","Meter Pic","Site Legend"].map(source=><option key={source}>{source}</option>)}
           </select>
         </label>
@@ -246,6 +251,7 @@ export function ContractUpload({sale,lead,client,revision,onSaved,staffEvidence=
         {Object.entries(prompts).map(([k,label])=><label key={k}>
           <input type="checkbox" required={k==="signature"||k==="customerSite"} name={k}/> {label}</label>)}
         <p>Signature, date, customer and site must match. Unticked checks, missing supporting documents and unverified checklist items go to Management after your separate declaration. This saves a permanent signed version.</p>
+        {nmiReset && <p role="status"><strong>Your edits cleared the NMI check.</strong> Check the number against the document again and reselect its source, or leave it unverified for Management review.</p>}
         <button type="submit" className="primary">{busy?"Saving…":"Save contract and verification"}</button>
         {error && <p role="alert">{error}</p>}
       </fieldset>
