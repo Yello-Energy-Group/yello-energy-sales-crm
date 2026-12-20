@@ -195,7 +195,7 @@ export function ContractUpload({sale,lead,client,revision,onSaved,staffEvidence=
         <label>Strata managed <select name="strata" value={strata} onChange={e=>{setStrata(e.target.value);setSelected(prev=>({...prev,"Strata Approval":0}));}}><option value="">Unknown</option><option>Yes</option><option>No</option></select></label>
         <fieldset><legend>Supporting documents</legend>
           <p>Open each original and check the customer, site, document type and revision before confirming. Leave missing files blank for Management. Supporting files can total 4 MiB. For contracts up to 4 MiB the combined limit remains 4 MiB.</p>
-          {staffEvidence===true && <p>Electricity Bill, Battery Location and Identification are optional. Confirm each file you attach.</p>}
+          {staffEvidence===true && <p>Attach PV Design if the sale includes panels and Battery Location if it includes a battery. Check every product against the signed contract. List any conflicts under Other outstanding items for Management review.</p>}
           {support.map(([label,word])=>label==="Strata Approval" && strata!=="Yes" ? null :
             <div key={label}>
               <label>{label} · include “{word}”{label==="Identification"?" or a separate “ID”":""} and the customer’s first name
