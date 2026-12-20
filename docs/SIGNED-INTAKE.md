@@ -54,3 +54,9 @@ Pair the [test-only decision update](../supabase/manual-review/signed-decision-b
 Both reviewer pages bind the pending revision to its original session, exact items and current assignment. Approval and return recheck that assignment under the sale lock. Reassigning the same reviewer creates a new assignment. A stale form cannot use it. The rep declaration stays separate.
 
 Received means the exact original Work order and receipt exist. A later Work amendment under the same Sales submission preserves that receipt. It does not deliver a second order or confer approval on the amendment. Only Work Job Crossover can apply a replacement contract.
+
+## Staff visit information
+
+For staff assignments only, transcribe Site Visit and Remote Site Visit under the existing review prompts. Start blank and use only documented choices. Recheck after a change. A request, scheduled visit or rep selection alone cannot close the Work inspection check.
+
+Keep staff intake off until the compatible Work Admin reader and the final test-only Work migration `database/review/staff-inspection.sql` are in place. Earlier upload functions reject the additional review field. Reopen the form after activation. If an issue arises, pause intake and keep both the historical and new evidence readable. Ordinary trial submissions omit this field.

@@ -71,6 +71,9 @@ const adminValues = [
   "Building Type","Phase Type","Roof Type","Height","Site Instructions / Rep Advice"
 ];
 const visitNotes = ["Site Visit Notes","Remote Visit Notes"];
+// Keep the original Client Profile choices separate from the review checkboxes.
+const visitStatuses = ["Visit Done","Visit Post Contract","Visit Pre Contract","Scheduled Visit","Request Inspection","Visit not Required"];
+const remoteMethods = ["Pictures Given","Video Given","Video Call","Google View","Request Inspection"];
 const priceAmounts = [
   "Discount Applied","OFP Balance","Total Extras","Extras Included / Discount","Extra Balance","Final OFP Balance"
 ] as const;
@@ -149,6 +152,7 @@ export function ContractUpload({sale,lead,client,revision,onSaved,staffEvidence=
       "Payment Notes":value("price-Payment Notes")};
     const adminDetails=Object.fromEntries([...adminValues,...visitNotes].map(k=>[k,value("admin-"+k)]));
     const verification={adminDetails,priceDetails,depositCents:cents.deposit,
+      ...(staffEvidence?{inspection:{site:value("inspectionSite"),remote:data.getAll("inspectionRemote")}}:{}),
       nmiSource:value("nmiSource"),items:Object.fromEntries(Object.values(reviewGroups).flat().map(k=>[k,data.has("verify-"+k)]))};
     body.set("review",JSON.stringify({verification,date:value("date"),checks:Object.fromEntries(Object.keys(prompts).map(k=>[k,data.has(k)]))}));
     setBusy(true); setError("");
@@ -179,13 +183,17 @@ export function ContractUpload({sale,lead,client,revision,onSaved,staffEvidence=
     <p>Client {client} · Lead {lead}. Open the original contract and check it against this assignment. Enter only signed values. Leave unknown optional fields blank.</p>
     <form onChange={e=>{
       const target:EventTarget=e.target;
-      if (!(target instanceof HTMLInputElement && target.type==="checkbox") &&
+      if (!(target instanceof HTMLInputElement && target.type==="checkbox" && target.name!=="inspectionRemote") &&
           !(target instanceof HTMLSelectElement && target.name==="nmiSource")) {
         resetChecks(e.currentTarget);
       }
       if (!(target instanceof HTMLInputElement)) return;
-      if (["pdf","clientName","location","date"].includes(target.name)||target.name.startsWith("admin-")) {
-        for (const box of e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) box.checked=false;
+      const newSource=["pdf","clientName","location","date"].includes(target.name);
+      if (newSource||target.name.startsWith("admin-")) {
+        for (const box of e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'))
+          if(newSource||box.name!=="inspectionRemote")box.checked=false;
+        const site=e.currentTarget.querySelector<HTMLSelectElement>('select[name="inspectionSite"]');
+        if(newSource&&site)site.value="";
       }
     }} onSubmit={e=>{e.preventDefault();void submit(e.currentTarget);}}>
       <fieldset disabled={busy} style={{display:"grid",gap:12}}>
@@ -239,6 +247,19 @@ export function ContractUpload({sale,lead,client,revision,onSaved,staffEvidence=
         {Object.entries(reviewGroups).map(([group,items])=><fieldset key={group}>
           <legend>{group}</legend>
           {items.map(label=><div key={label}>
+            {staffEvidence && label==="Site Visit" && <label style={{display:"block"}}>Site Visit from evidence{" "}
+              <select name="inspectionSite" defaultValue="">
+                <option value="">Not supplied</option>
+                {visitStatuses.map(status=><option key={status}>{status}</option>)}
+              </select>
+            </label>}
+            {staffEvidence && label==="Remote Site Visit" && <details>
+              <summary>Remote Site Visit from evidence</summary>
+              {remoteMethods.map(method=><label key={method} style={{display:"block"}}>
+                <input type="checkbox" name="inspectionRemote" value={method}/> {method}
+              </label>)}
+              <small>Select only recorded options. A request or booking does not confirm an inspection.</small>
+            </details>}
             {(label==="Visit notes or confirmed not required"?visitNotes:adminValues.includes(label)?[label]:[]).map(k=>
               <label key={k} style={{display:"block"}}>{k} from evidence{" "}
                 {visitNotes.includes(k)||k==="Site Instructions / Rep Advice"
