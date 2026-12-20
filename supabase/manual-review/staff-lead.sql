@@ -41,25 +41,38 @@ create trigger keep_staff_numbering before update or delete on sales_intake.staf
 create trigger keep_staff_origin before update or delete on sales_intake.staff_lead_origin
  for each row execute function sales_intake.immutable();
 
--- Run with intake paused. Historical aliases and different zero padding still
--- consume the same number. The external reconciliation remains mandatory.
-create function sales_intake.check_staff_numbering() returns trigger
-language plpgsql security invoker set search_path=pg_catalog,pg_temp as $range$
-begin
- if exists(
+-- Recognised IDs determine the high water mark. Also reject a range hit
+-- anywhere in a legacy reference, even when its prefix or padding differs.
+create function sales_intake.staff_number_conflict(lo bigint,hi bigint,verified bigint)
+returns boolean language sql stable security invoker set search_path=pg_catalog,pg_temp as $check$
+ select exists(
    with identifiers(id) as (
      select lead_id from public.yello_rep_leads
      union all select lead_id from sales_intake.lead_profile
+     union all select client_id from sales_intake.lead_profile
+     union all select number::text from sales_intake.lead_profile
      union all select lead_id from sales_intake.sale
      union all select client_id from sales_intake.sale
      union all select sale_id from sales_intake.sale
      union all select client_id from wm_endpoint.root
      union all select sale_id from wm_endpoint.root
    ), numbers as (
-     select substring(upper(btrim(id)) from '^(?:PL|NL|AL|DEAL|DC|CID|YEG)-([0-9]+)$')::numeric n from identifiers
+     select upper(btrim(id)) ~ '^(PL|NL|AL|DEAL|DC|CID|YEG)-[0-9]+$' canonical,
+            digits[1]::numeric n
+     from identifiers cross join lateral regexp_matches(id,'[0-9]+','g') as r(digits)
    )
-   select from numbers where n not between 9000000 and 9000999 and n>new.verified_high
- ) then raise exception 'Unreconciled staff numbering';end if;
+   select from numbers where n between lo and hi
+     or (canonical and n not between 9000000 and 9000999 and n>verified)
+ );
+$check$;
+revoke all on function sales_intake.staff_number_conflict(bigint,bigint,bigint) from public,anon,authenticated,service_role;
+
+-- Run with intake paused. The external reconciliation remains mandatory.
+create function sales_intake.check_staff_numbering() returns trigger
+language plpgsql security invoker set search_path=pg_catalog,pg_temp as $range$
+begin
+ if sales_intake.staff_number_conflict(new.first_number,new.last_number,new.verified_high)
+ then raise exception 'Unreconciled staff numbering';end if;
  return new;
 end$range$;
 revoke all on function sales_intake.check_staff_numbering() from public,anon,authenticated,service_role;
@@ -142,11 +155,7 @@ begin
      if seq between 9000000 and 9000999 then seq:=9001000;end if;
      if seq not between policy.first_number and policy.last_number then raise exception 'Numbering unavailable';end if;
      suffix:=lpad(seq::text,greatest(6,length(seq::text)),'0');
-     if exists(select from public.yello_rep_leads where lead_id ~ ('^(PL|NL|AL|DEAL|DC)-0*'||seq||'$'))
-       or exists(select from sales_intake.sale where client_id ~ ('^CID-0*'||seq||'$')
-        or sale_id ~ ('^YEG-0*'||seq||'$') or lead_id ~ ('^(PL|NL|AL|DEAL|DC)-0*'||seq||'$'))
-       or exists(select from sales_intake.lead_profile where number=seq)
-       or exists(select from wm_endpoint.root where client_id ~ ('^CID-0*'||seq||'$') or sale_id ~ ('^YEG-0*'||seq||'$'))
+     if sales_intake.staff_number_conflict(seq,seq,null)
      then raise exception 'Number conflict'; end if;
      insert into public.yello_rep_leads(lead_id,assigned_rep_id,client_display_name,lead_status,next_action)
      values('PL-'||suffix,a,btrim(p_form->>'clientName'),'New Lead','Contact the client');
