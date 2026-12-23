@@ -315,7 +315,9 @@ export async function reopenRepLead(config:ReviewConfig,token:string,id:string){
      Object.keys(data.form).length!==fields.length || fields.some(k=>typeof data.form[k]!=="string"))throw Error();
   const monday=mondaySource(data.monday);
   if(monday&&(intake.staff||data.form.leadSource!==(monday.source??"")))throw Error();
-  return {lead:id,client:data.client,form:data.form,...(monday?{monday}:{})};
+  const handover=data.handover;
+  if(handover!==undefined&&(!intake.staff||typeof handover!=="string"||!handover.trim()||handover.length>500))throw Error();
+  return {lead:id,client:data.client,form:data.form,...(monday?{monday}:{}),...(handover?{handover}:{})};
 }
 
 export async function saveRepLead(config: ReviewConfig, token: string, request: string, form: Record<string,string>) {
@@ -416,3 +418,58 @@ export async function ownerReview(config:ReviewConfig,token:string,admission:Adm
       assigned:r.assigned===null?null:person(r.assigned)};
   })};
 }
+
+// Allocation uses the original user token. No general reviewer or rep admission is implied.
+type Recipient = { id:string; name:string; selection:string };
+export async function allocatorRoster(config:ReviewConfig,token:string,admission:Admission):Promise<Recipient[]|null>{
+  if(process.env.SALES_STAFF_ALLOCATION!=="1" || process.env.VERCEL_ENV!=="preview" ||
+     process.env.VERCEL_TARGET_ENV!=="preview" || process.env.VERCEL_PROJECT_ID!==vercelProjectId ||
+     process.env.VERCEL_GIT_COMMIT_REF!=="codex/signed-sales-handoff" || config.host!==salesHandoffHost ||
+     !("until" in admission) || admission.until<=Date.now())return null;
+  try{
+    const response=await provider(config,"/rest/v1/rpc/yello_staff_allocate",
+      {p_request:null,p_form:null,p_rep:null,p_note:null},token);
+    if(!response.ok)return null;
+    const result=await response.json();
+    if(!Number.isSafeInteger(result?.until)||Math.min(admission.until,result.until)<=Date.now()||
+       !Array.isArray(result.reps)||Object.keys(result).length!==2)return null;
+    const seen=new Set<string>(), names=new Set<string>();
+    const rows:Recipient[]=[];
+    for(const item of result.reps){
+      if(!item||Object.keys(item).length!==2||typeof item.id!=="string"||!uuid.test(item.id)||seen.has(item.id)||
+         typeof item.name!=="string"||!item.name.trim()||item.name.length>100) return null;
+      seen.add(item.id);
+      // Only reps routed to the staff intake reader can receive these profiles.
+      const mode=process.env.SALES_STAFF_INTAKE;
+      if(mode!=="1"&&mode!=="pilot:"+createHash("sha256").update(item.id).digest("hex"))continue;
+      const label=item.name.trim().toLowerCase();
+      if(names.has(label))return null;
+      names.add(label);
+      const selection=createHash("sha256").update(JSON.stringify([token,item.id,item.name])).digest("hex");
+      rows.push({id:item.id,name:item.name,selection});
+    }
+    return rows;
+  }catch{return null}
+}
+
+export async function allocateLead(config:ReviewConfig,token:string,admission:Admission,
+  roster:Recipient[],body:{request:string;selection:string;note:string;form:Record<string,string>}){
+  if(!body||Object.keys(body).sort().join()!=="form,note,request,selection" ||
+     typeof body.request!=="string"||!uuid.test(body.request)||typeof body.note!=="string"||
+     !body.note.trim()||body.note.length>500||typeof body.selection!=="string"||
+     !body.form||typeof body.form!=="object"||Array.isArray(body.form)||
+     !("until" in admission)||admission.until<=Date.now())return null;
+  const recipient=roster.find(r=>r.selection===body.selection);
+  if(!recipient)return null;
+  const response=await provider(config,"/rest/v1/rpc/yello_staff_allocate",{
+    p_request:body.request,p_form:body.form,p_rep:recipient.id,p_note:body.note.trim()
+  },token);
+  if(!response.ok)return null;
+  const x=await response.json();
+  if(!x||Object.keys(x).sort().join()!=="client,lead,recipient,request"||
+     x.recipient!==recipient.id||x.request!==body.request||typeof x.lead!=="string"||
+     !/^PL-[0-9]{6,16}$/.test(x.lead)||x.client!=="CID-"+x.lead.slice(3) ||
+     !(await allocatorRoster(config,token,admission))?.some(r=>r.selection===body.selection))return null;
+  return {lead:x.lead,client:x.client,selection:recipient.selection};
+}
+

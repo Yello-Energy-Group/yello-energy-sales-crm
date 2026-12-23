@@ -3,7 +3,7 @@ import { hostedReview, sessionStatusPath, signInPath, signOutPath } from "@/lib/
 import { privateHeaders, reviewError } from "@/lib/hosting/responses";
 import { plainReviewDocumentCsp, renderSignInDocument, reviewDocumentCsp } from "@/lib/hosting/review-document";
 import { createHash } from "node:crypto";
-import { decisionBinding, ownerReview, repLeadAccess, singleApproval, assignments, currentAdmission, isReadMethod, passwordSignIn, requestToken, retireReview, reviewConfig, reviewOrigin, sameHost, sameOrigin, sessionCookie, verifyReview } from "@/lib/hosting/session";
+import { allocatorRoster, allocateLead, decisionBinding, ownerReview, repLeadAccess, singleApproval, assignments, currentAdmission, isReadMethod, passwordSignIn, requestToken, retireReview, reviewConfig, reviewOrigin, sameHost, sameOrigin, sessionCookie, verifyReview } from "@/lib/hosting/session";
 
 const leadSignIn=signInPath+"?view=lead";
 const leadPath="/lead-creation";
@@ -151,11 +151,13 @@ export async function proxy(request: NextRequest) {
   }
 
   const signIn = path === signInPath;
+  const wantsAllocation = signIn && request.nextUrl.searchParams.get("view")==="allocate";
+  const allocationPage=leadPath+"?mode=allocate";
   const wantsLead = signIn && request.nextUrl.searchParams.get("view")==="lead";
   const wantsList = signIn && request.nextUrl.searchParams.get("view")==="leads";
   const leadTarget = wantsList ? "/rep-leads?mode=rep" : leadForm;
-  const action = wantsList ? signInPath+"?view=leads" : wantsLead ? leadSignIn : signInPath;
-  const noticePath = action + (wantsLead || wantsList ? "&notice=" : "?notice=");
+  const action = wantsAllocation ? signInPath+"?view=allocate" : wantsList ? signInPath+"?view=leads" : wantsLead ? leadSignIn : signInPath;
+  const noticePath = action + (wantsAllocation || wantsLead || wantsList ? "&notice=" : "?notice=");
   if (signIn && !safe && request.method !== "POST") {
     return new NextResponse(null, { status: 405, headers: privateHeaders });
   }
@@ -170,6 +172,7 @@ export async function proxy(request: NextRequest) {
     const failure = (name: keyof typeof signInNotices, status: number, retryAfter?: string | null) => formNavigation
       ? redirect(config.origin, noticePath+name)
       : signInForm(status, signInNotices[name], retryAfter, action);
+    if (wantsAllocation && await allocatorRoster(config,token,admission))return redirect(config.origin,allocationPage);
     if ((wantsLead || wantsList) && await repLeadAccess(config,token,admission)) return redirect(config.origin,leadTarget);
     if (kind === "admitted") return redirect(config.origin, "/");
     if (kind === "unavailable") return failure("review-unavailable", 503);
@@ -178,6 +181,7 @@ export async function proxy(request: NextRequest) {
         if ((await assignments(config, token, admission)).length) return redirect(config.origin, submissionPath);
         if (await singleApproval(config, token, admission)) return redirect(config.origin, decisionPath);
         if (await repLeadAccess(config,token,admission)) return redirect(config.origin,leadForm);
+        if (!wantsAllocation && await allocatorRoster(config,token,admission))return redirect(config.origin,allocationPage);
         if (await ownerReview(config,token,admission,"access")) return redirect(config.origin,decisionPath);
       } catch { return failure("review-unavailable", 503); }
     }
@@ -193,6 +197,7 @@ export async function proxy(request: NextRequest) {
       if (result.kind === "throttled") return failure("throttled", 429, result.retryAfter);
       const verified = await verifyReview(config, result.token);
       const nextAdmission = currentAdmission(verified);
+      if (wantsAllocation && await allocatorRoster(config,result.token,verified))return redirect(config.origin,allocationPage,result.token);
       if ((wantsLead || wantsList) && await repLeadAccess(config,result.token,verified))
         return redirect(config.origin,leadTarget,result.token);
       if (nextAdmission === "excluded") {
@@ -203,6 +208,7 @@ export async function proxy(request: NextRequest) {
             return redirect(config.origin, decisionPath, result.token);
           if (await repLeadAccess(config,result.token,verified))
             return redirect(config.origin,leadForm,result.token);
+          if (!wantsAllocation && await allocatorRoster(config,result.token,verified))return redirect(config.origin,allocationPage,result.token);
           if (await ownerReview(config,result.token,verified,"access")) return redirect(config.origin,decisionPath,result.token);
         } catch {
           await retireReview(config, result.token);
@@ -262,6 +268,34 @@ export async function proxy(request: NextRequest) {
     for (const [name,value] of Object.entries(privateHeaders)) next.headers.set(name,value);
     return next;
   };
+  if(path==="/api/lead-allocation"||path==="/api/allocator-session"||
+     (path===leadPath&&request.nextUrl.searchParams.get("mode")==="allocate")){
+    if(path===leadPath&&document&&kind==="inactive")return redirect(config.origin,signInPath+"?view=allocate");
+    const roster=await allocatorRoster(config,token,admission);
+    if(!roster)return reviewError("excluded");
+    if(path===leadPath)return safe&&request.nextUrl.search==="?mode=allocate"?allowPage():reviewError("excluded");
+    if(request.nextUrl.search||request.headers.get("sec-fetch-site")!=="same-origin")return reviewError("excluded");
+    if(path==="/api/allocator-session")return safe?new NextResponse(null,{status:204,headers:privateHeaders}):reviewError("excluded");
+    if(request.method==="GET")return NextResponse.json(roster.map(({selection,name})=>({selection,name})),{headers:privateHeaders});
+    if(request.method!=="POST"||request.headers.get("content-type")!=="application/json"||
+       request.headers.has("content-encoding")||!request.body)return reviewError("excluded");
+    try{
+      const reader=request.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});
+      let size=0,raw="";
+      for(;;){
+        const {done,value}=await reader.read();
+        if(done)break;
+        size+=value.length;
+        if(size>32768){await reader.cancel();return reviewError("excluded")}
+        raw+=decoder.decode(value,{stream:true});
+      }
+      const row=await allocateLead(config,token,admission,roster,JSON.parse(raw+decoder.decode()));
+      if(!row)return reviewError("excluded");
+      return NextResponse.json(row,{headers:privateHeaders});
+    }catch{return reviewError("unavailable")}
+  }
+
+  if(document&&path===leadPath&&!request.nextUrl.search&&await allocatorRoster(config,token,admission))return redirect(config.origin,allocationPage);
   const leadStatus=safe && path==="/api/lead-session";
   if((path==="/rep-leads" || path==="/client-profile") && kind==="excluded" && document && !request.nextUrl.search && await repLeadAccess(config,token,admission))
     return redirect(config.origin,"/rep-leads?mode=rep");
@@ -280,6 +314,7 @@ export async function proxy(request: NextRequest) {
     return allowPage();
   }
   if (kind === "excluded" && asset) {
+    if(await allocatorRoster(config,token,admission))return allowPage();
     try {
       if ((await assignments(config,token,admission)).length || await singleApproval(config,token,admission) || await repLeadAccess(config,token,admission) || await ownerReview(config,token,admission,"access"))
         return allowPage();

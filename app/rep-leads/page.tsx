@@ -75,7 +75,7 @@ function RepList(){
             <div>
               <span className={base.kicker}>Your Allocated Leads</span>
               <h1>Start the Conversation.</h1>
-              <p>Only leads you created that are still assigned to you appear here.</p>
+              <p>Leads you create or receive appear here while they are assigned to you.</p>
             </div>
             {rows && <div className={styles.heroStats}><span>TOTAL LEADS</span><strong>{rows.length}</strong></div>}
           </section>

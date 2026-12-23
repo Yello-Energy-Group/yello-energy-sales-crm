@@ -6,7 +6,8 @@ const guard = `(() => {
   function mask() { root.setAttribute("data-review-pending", ""); }
   let generation = 0;
   const leadPage = ["/rep-leads","/lead-creation","/client-profile/lead"].includes(location.pathname) && new URLSearchParams(location.search).get("mode")==="rep";
-  const endpoint = leadPage ? "/api/lead-session" :
+  const allocating = location.pathname==="/lead-creation" && location.search==="?mode=allocate";
+  const endpoint = allocating ? "/api/allocator-session" : leadPage ? "/api/lead-session" :
     location.pathname === "/sales-submission" ? "/api/assigned-session" :
     location.pathname === "/approvals" ? "/api/approval-session" : "${sessionStatusPath}";
   const scoped = endpoint !== "${sessionStatusPath}";
@@ -33,7 +34,7 @@ const guard = `(() => {
     mask();
   });
   window.addEventListener("pageshow", event => {
-    if (leadPage && event.persisted) { location.reload(); return; }
+    if ((allocating || leadPage) && event.persisted) { location.reload(); return; }
     if (!scoped || event.persisted) void admit();
   });
   if (scoped) void admit();

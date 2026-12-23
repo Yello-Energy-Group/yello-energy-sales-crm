@@ -127,7 +127,7 @@ export default function LeadCreationPage() {
       setLookupError("Save or clear your current form first.");return;
     }
     busy.current=true;setSaving(true);setLookupError("");
-    if(createdLeadId){attempt.current="";setForm(initialForm);setCreatedLeadId("");setMonday(null);setSubmitted(false);}
+    if(createdLeadId){attempt.current="";setForm(initialForm);setCreatedLeadId("");setHandover("");setMonday(null);setSubmitted(false);}
     try{
       const response=await fetch("/api/rep-lead",{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({lead}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
@@ -135,7 +135,7 @@ export default function LeadCreationPage() {
       const row=await response.json();
       if(row?.lead!==lead || row.client!=="CID-"+lead.slice(3) || !row.form ||
         Object.keys(initialForm).some(k=>typeof row.form[k]!=="string"))throw Error();
-      setMonday(row.monday??null);setForm(row.form);setCreatedLeadId(lead);setSubmitted(false);setAttempted(false);
+      setHandover(row.handover??"");setMonday(row.monday??null);setForm(row.form);setCreatedLeadId(lead);setSubmitted(false);setAttempted(false);
     }catch{setLookupError("Lead unavailable. Check the number and your current assignment.");}
     finally{busy.current=false;setSaving(false);}
   };
@@ -143,6 +143,11 @@ export default function LeadCreationPage() {
   const [attempted, setAttempted] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState("");
+  const [allocating,setAllocating]=useState(false);
+  const [roster,setRoster]=useState<{selection:string;name:string}[]|null>(null);
+  const [rosterError,setRosterError]=useState(false);
+  const [recipient,setRecipient]=useState("");
+  const [handover,setHandover]=useState("");
   const [repMode, setRepMode] = useState(false);
   const [monday,setMonday]=useState<MondaySource|null>(null);
   const [createdLeadId, setCreatedLeadId] = useState("");
@@ -150,6 +155,18 @@ export default function LeadCreationPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    if(hostedReview && window.location.search==="?mode=allocate"){
+      setAllocating(true);
+      const abort=new AbortController();
+      fetch("/api/lead-allocation",{cache:"no-store",redirect:"error",signal:abort.signal})
+        .then(async r=>{
+          if(!r.ok)throw Error();
+          const list=await r.json();
+          if(!Array.isArray(list)||list.some(x=>!x||typeof x.name!=="string"||typeof x.selection!=="string"))throw Error();
+          if(!abort.signal.aborted)setRoster(list);
+        }).catch(()=>{if(!abort.signal.aborted)setRosterError(true)});
+      return ()=>abort.abort();
+    }
     if (params.get("mode") === "rep") {
       setRepMode(true);
       setForm((current) => ({ ...current, leadSource: "Yello - Self Generated" }));
@@ -227,21 +244,22 @@ export default function LeadCreationPage() {
     if (!formReady) return;
     if (createdLeadId) return;
     if (hostedReview) {
-      if (!repMode || busy.current || files.length || form.appointmentTimeDate) return;
+      if ((!repMode && !allocating) || busy.current || files.length || form.appointmentTimeDate) return;
+      if(allocating&&(!roster?.some(r=>r.selection===recipient)||!handover.trim()))return;
       attempt.current ||= crypto.randomUUID();
       busy.current = true;
       setSaving(true);
       setNotice("");
       try {
-        const response = await fetch("/api/rep-lead", {
+        const response = await fetch(allocating?"/api/lead-allocation":"/api/rep-lead", {
           method: "POST", headers: {"Content-Type":"application/json"},
-          body: JSON.stringify({request:attempt.current,form}),
+          body: JSON.stringify({request:attempt.current,form,...(allocating?{selection:recipient,note:handover.trim()}:{})}),
           cache:"no-store", redirect:"error", signal:AbortSignal.timeout(15000)
         });
         if (!response.ok) throw Error();
         const saved = await response.json();
         if (typeof saved?.lead !== "string" || !/^PL-[0-9]{6,16}$/.test(saved.lead) ||
-            saved.client !== "CID-" + saved.lead.slice(3)) throw Error();
+            saved.client !== "CID-" + saved.lead.slice(3) || (allocating && saved.selection!==recipient)) throw Error();
         setCreatedLeadId(saved.lead);
         setSubmitted(true);
       } catch {
@@ -289,7 +307,7 @@ export default function LeadCreationPage() {
         <div className={styles.logoWrap}>
           <Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority />
         </div>
-        <CrmSidebarNav active="lead-creation" activeClass={styles.active} view={repMode ? "rep" : "management"} restricted={hostedReview && repMode} />
+        <CrmSidebarNav active="lead-creation" activeClass={styles.active} view={repMode ? "rep" : "management"} restricted={hostedReview && (repMode || allocating)} />
         <section className={styles.supportCard}>
           <span>Need a hand?</span>
           <strong>We&apos;re here to help.</strong>
@@ -326,8 +344,8 @@ export default function LeadCreationPage() {
           <div className={styles.layoutGrid}>
             <form className={styles.formCard} onSubmit={submit} noValidate>
               {hostedReview && repMode && <Link href="/rep-leads?mode=rep">My Lead Management</Link>}
-              {hostedReview && <p role="status">{repMode ? "Only active sales reps can save their own referrals and self-generated leads. Attachments and appointment booking are unavailable here." : "Shared lead creation for Management is unavailable."}</p>}
-              <fieldset style={{border:0,margin:0,padding:0,minWidth:0,display:"contents"}} disabled={hostedReview && (!repMode || saving || !!createdLeadId || !!notice)}>
+              {allocating ? <p role="status">{rosterError?"Rep list unavailable. Reload to try again.":!roster?"Checking available reps…":!roster.length?"No active reps have lead intake access.":"Choose an active rep and enter a handover note. The lead will be assigned when you save."}</p> : hostedReview && <p role="status">{repMode ? "Only active sales reps can save their own referrals and self-generated leads. Attachments and appointment booking are unavailable here." : "Shared lead creation for Management is unavailable."}</p>}
+              <fieldset style={{border:0,margin:0,padding:0,minWidth:0,display:"contents"}} disabled={hostedReview && ((!repMode && !(allocating && roster?.length)) || saving || !!createdLeadId || !!notice)}>
               <div className={styles.cardHeading}>
                 <div><span>Lead Details</span><h2>Tell Us About the Opportunity</h2></div>
                 <i>01</i>
@@ -422,21 +440,33 @@ export default function LeadCreationPage() {
               </div>}
 
               {repMode && !monday && <div className={styles.success}><b>✓</b><div><strong>{hostedReview ? "The signed-in rep owns this lead." : "This lead will be allocated to Jack automatically."}</strong><span>Reps can create only their own Self Generated or Referral leads. Lead Owner is assigned by the system and cannot be changed here.</span></div></div>}
-              <div className={styles.fieldGrid}><SelectField label="Lead Source" value={form.leadSource} options={monday ? (monday.source?[monday.source]:[]) : repMode ? repLeadSources : leadSources} onChange={(value) => update("leadSource", value)} /></div>
+              <div className={styles.fieldGrid}><SelectField label="Lead Source" value={form.leadSource} options={monday ? (monday.source?[monday.source]:[]) : repMode && !createdLeadId ? repLeadSources : leadSources} onChange={(value) => update("leadSource", value)} /></div>
 
+              {allocating && <div className={styles.fieldGrid}>
+                <label>Assign to rep *
+                  <select required value={recipient} onChange={e=>setRecipient(e.target.value)}>
+                    <option value="">Select an active rep</option>
+                    {roster?.map(r=><option key={r.selection} value={r.selection}>{r.name}</option>)}
+                  </select>
+                </label>
+                <label>Handover note *
+                  <textarea required maxLength={500} value={handover} onChange={e=>setHandover(e.target.value)} />
+                </label>
+              </div>}
               </fieldset>
+              {repMode && createdLeadId && handover && <p><strong>Handover note</strong> {handover}</p>}
               {notice && <p role="alert">{notice}</p>}
               {lookupError && <p role="alert">{lookupError}</p>}
               {monday && <p role="status">{monday.status} · Lead Source · {monday.source??"Not recorded"} · Lead Received · {monday.received??"Not recorded"}</p>}
               {hostedReview && createdLeadId && !submitted && <p role="status">Original lead · {createdLeadId} · CID-{createdLeadId.slice(3)} · Read only</p>}
-              {hostedReview && submitted && <p role="status">Saved and reopened {createdLeadId} · CID-{createdLeadId.slice(3)}</p>}
+              {hostedReview && submitted && <p role="status">{allocating?"Created and assigned to "+roster?.find(r=>r.selection===recipient)?.name+" ·":"Saved and reopened"} {createdLeadId} · CID-{createdLeadId.slice(3)}</p>}
               {attempted && !formReady && <div className={styles.formError}>Complete the required fields and fix the highlighted contact details.</div>}
               {!hostedReview && submitted && <div className={styles.success}><b>✓</b><div><strong>{`Lead created for review · ${createdLeadId}`}</strong><span>{repMode ? <>This lead now appears in My Lead Management on this device. <Link href={`/rep-leads?leadId=${encodeURIComponent(createdLeadId)}`}>Open the lead →</Link> Shared CRM saving and file uploads are still pending connection.</> : <>Saved on this device. The Admin and Manager inboxes show this lead. Saving to the live CRM will be connected after approval. In the live CRM, the number stays fixed while PL changes to NL, AL, DEAL or DC. <Link href={`/reactivation?leadId=${encodeURIComponent(createdLeadId)}`}>Allocate the lead →</Link></>}</span></div></div>}
 
               <div className={styles.actions}>
-                <button type="button" className={styles.secondary} disabled={saving || !!notice} onClick={() => { attempt.current=""; setForm(initialForm); setAttempted(false); setSubmitted(false); setCreatedLeadId("");setMonday(null); setFiles([]); setFileError(""); }}>Clear</button>
+                <button type="button" className={styles.secondary} disabled={saving || !!notice} onClick={() => { attempt.current=""; setRecipient(""); setHandover(""); setForm(initialForm); setAttempted(false); setSubmitted(false); setCreatedLeadId("");setMonday(null); setFiles([]); setFileError(""); }}>Clear</button>
                 <div className={styles.leadId} aria-label={hostedReview || repMode ? "Lead ID assigned on creation" : `Lead ID ${previewLeadReference}`}><span>Lead ID</span><strong>{createdLeadId || (hostedReview || repMode ? "Assigned on creation" : previewLeadReference)}</strong></div>
-                <button type="submit" className={styles.primary} disabled={saving || (hostedReview && !repMode) || Boolean(createdLeadId) || submitted}>{saving ? "Saving…" : notice ? "Retry save" : "Create Lead"} <b>→</b></button>
+                <button type="submit" className={styles.primary} disabled={saving || (hostedReview && !repMode && !(allocating && recipient && handover.trim())) || Boolean(createdLeadId) || submitted}>{saving ? "Saving…" : notice ? "Retry save" : allocating ? "Create and assign" : "Create Lead"} <b>→</b></button>
               </div>
             </form>
 
