@@ -339,6 +339,51 @@ export async function saveRepLead(config: ReviewConfig, token: string, request: 
   return {lead:saved.lead,client:saved.client};
 }
 
+export function dealActivityEnabled(token:string,admission:Admission){
+  return process.env.SALES_STAFF_DEAL_ACTIVITY==="1" && admission.kind==="excluded" &&
+    admission.until>Date.now() && leadIntake(token).staff;
+}
+
+const activityTypes=["External proposal","Call / Conversation","Email, SMS or WhatsApp","Client Request","Objection / Reason","Follow-Up","Timeframe","Private Rep Note"];
+function validActivity(v:unknown){
+  if(!v || typeof v!=="object" || Array.isArray(v))return false;
+  const e=v as Record<string,string>;
+  const proposal=e.type==="External proposal";
+  if(Object.keys(e).length!==(proposal?6:5))return false;
+  if(proposal && (!Object.hasOwn(e,"reference") || typeof e.reference!=="string" ||
+     e.reference.trim()!==e.reference || !e.reference || e.reference.length>160 ||
+     /[\x00-\x1f\x7f?&=]|:\/\//.test(e.reference)))return false;
+  return ["type","text","next","reason","date"].every(k=>Object.hasOwn(e,k)&&typeof e[k]==="string"&&e[k]===e[k].trim()) &&
+    activityTypes.includes(e.type) && (proposal||e.text.length>=1) && e.text.length<=2000 && e.next.length<=500 &&
+    (e.type==="Private Rep Note" || e.next.length>0) && (e.type==="Timeframe" ?
+      e.reason.length>0 && e.reason.length<=500 && /^\d{4}-\d\d-\d\d$/.test(e.date) :
+      e.reason===""&&e.date==="");
+}
+
+export async function dealActivity(config:ReviewConfig,token:string,admission:Admission,data:Record<string,unknown>){
+  const {lead,deal,action,before,request,entry}=data;
+  const write=action==="add-deal-note";
+  if(!dealActivityEnabled(token,admission) || !validRepLead(token,lead,true) || deal!=="DEAL-"+lead.slice(3) ||
+    !(write ? Object.keys(data).length===6 && typeof before==="number" && Number.isSafeInteger(before) &&
+      before>=0 && typeof request==="string" && uuid.test(request) && validActivity(entry) :
+      action==="read-deal" && Object.keys(data).length===3))throw Error();
+  const response=await provider(config,"/rest/v1/rpc/yello_staff_deal_activity",{
+    p_lead:lead,p_deal:deal,p_before:write?before:null,p_request:write?request:null,p_entry:write?entry:null
+  },token);
+  if(!response.ok)throw Error();
+  const row=await response.json();
+  if(row?.lead!==lead || row.client!=="CID-"+lead.slice(3) || row.deal!==deal || Object.keys(row).length!==6 ||
+     typeof row.locked!=="boolean" || !Array.isArray(row.history) || row.history.length!==row.revision ||
+     !row.history.every((item:{revision:number;at:string;entry:unknown},i:number)=>
+       item?.revision===row.revision-i && Object.keys(item).length===3 && typeof item.at==="string" &&
+       cutoffPattern.test(item.at) && Number.isFinite(Date.parse(item.at)) && validActivity(item.entry)))throw Error();
+  if(write){
+    const saved=row.history.find((item:{revision:number})=>item.revision===Number(before)+1);
+    if(!saved || !Object.entries(entry as object).every(([key,value])=>saved.entry[key]===value))throw Error();
+  }
+  return row;
+}
+
 export async function qualification(config:ReviewConfig,token:string,lead:string,action:"inspect"|"Qualified",
   previous:string|null,request:string|null){
   if(!validRepLead(token,lead,true))throw Error();

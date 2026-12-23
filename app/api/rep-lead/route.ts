@@ -1,5 +1,6 @@
 import { beginContract, qualification, reviewConfig, sameOrigin, requestToken, verifyReview, repLeadAccess, validRepLead, saveRepLead, reopenRepLead, listRepLeads } from "@/lib/hosting/session";
 import { hostedReview } from "@/lib/hosting/profile";
+import { dealActivity, dealActivityEnabled } from "@/lib/hosting/session";
 
 const headers={"Cache-Control":"private, no-store"};
 const fail=(status:number)=>new Response(null,{status,headers});
@@ -23,6 +24,12 @@ export async function POST(request:Request) {
       text+=decoder.decode(part.value,{stream:true});
     }
     const data=JSON.parse(text+decoder.decode());
+    if(data?.action==="read-deal" || data?.action==="add-deal-note"){
+      if(!dealActivityEnabled(token,admission) || !await repLeadAccess(config,token,admission))return fail(403);
+      const result=await dealActivity(config,token,admission,data);
+      if(!await repLeadAccess(config,token,admission)||admission.until<=Date.now())return fail(403);
+      return Response.json(result,{headers});
+    }
     if(data?.action==="begin-contract"){
       if(Object.keys(data).length!==2 || !validRepLead(token,data.lead,true))return fail(400);
       if(admission.kind!=="excluded" || !await repLeadAccess(config,token,admission))return fail(403);
@@ -39,6 +46,8 @@ export async function POST(request:Request) {
       if(!await repLeadAccess(config,token,admission))return fail(403);
       const row=await qualification(config,token,lead,action,previous??null,id??null);
       if(!await repLeadAccess(config,token,admission)||admission.until<=Date.now())return fail(403);
+      if(row.status==="Qualified" && dealActivityEnabled(token,admission))
+        return Response.json({...row,activity:true},{headers});
       return Response.json(row,{headers});
     }
     if(data?.list===true && Object.keys(data).length===1){

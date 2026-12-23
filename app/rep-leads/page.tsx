@@ -10,6 +10,7 @@ import base from "../lead-management/lead-management.module.css";
 import styles from "./rep-leads.module.css";
 
 const Prototype=dynamic(()=>import("./local-prototype"));
+const DealActivity=dynamic(()=>import("./deal-activity"));
 const dateTime=new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",dateStyle:"medium",timeStyle:"short"});
 type MondaySource={status:"Provisional QA only";source:string|null;received:string|null};
 type Lead = {monday?:MondaySource;canInspect?:true;lead:string;name:string;created:string};
@@ -115,9 +116,10 @@ function RepList(){
   );
 }
 
-type LeadState={status:"New Lead"|"Working On It"|"Qualified";canQualify:boolean;deal?:string;initialStage?:string;qualifiedAt?:string};
+type LeadState={status:"New Lead"|"Working On It"|"Qualified";canQualify:boolean;deal?:string;initialStage?:string;qualifiedAt?:string;activity?:boolean};
 
 function Qualification({lead}:{lead:string}){
+  const [showActivity,setShowActivity]=useState(false);
   const [saved,setSaved]=useState<LeadState|null>(null);
   const [contract,setContract]=useState<{sale:string;until:number}|null>(null);
   const [unconfirmed,setUnconfirmed]=useState(false);
@@ -167,7 +169,9 @@ function Qualification({lead}:{lead:string}){
     {failed&&<span role="alert">Status unconfirmed. </span>}
     {saved&&<strong>{saved.status}</strong>}
     {saved?.status==="Qualified"&&<small> · {saved.deal} · {saved.initialStage} · {dateTime.format(new Date(saved.qualifiedAt!))}</small>}
-    <button type="button" disabled={pending} onClick={()=>void inspect(saved?.canQualify===true)}>
+    {showActivity&&saved?.activity===true&&saved.status==="Qualified"&&saved.deal&&
+      <DealActivity lead={lead} deal={saved.deal} onClose={()=>setShowActivity(false)}/>}
+    <button type="button" disabled={pending} onClick={()=>saved?.activity===true&&saved.status==="Qualified"?setShowActivity(true):void inspect(saved?.canQualify===true)}>
       {pending?"Checking…":!saved?"Check status":saved.status==="Qualified"?"Reopen deal":"Mark Qualified"}
     </button>
     {saved?.status==="Qualified" && !saved.canQualify && !contract &&
