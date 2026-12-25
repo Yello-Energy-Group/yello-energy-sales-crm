@@ -1365,8 +1365,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                           : <span key={contact.label} aria-label={`${contact.label} unavailable`} role="img" title={`${contact.label} unavailable`}>{contact.icon}</span>)}
                       </div>
                     </div></th>
-                    <td>{profile.systemType}</td>
-                    <td><span className={`cp-stage ${profile.stage.toLowerCase()}`}>{profile.stage === "Sale" ? "Won" : profile.stage}</span></td>
+                    <td><span className="cp-register-badge cp-system-badge" title={profile.systemType}><span>{profile.systemType}</span></span></td>
+                    <td><span className={`cp-register-badge cp-stage ${profile.stage.toLowerCase()}`}>{profile.stage === "Sale" ? "Won" : profile.stage}</span></td>
                     <td><time dateTime={profile.creationDate}>{formatAustralianDateTime(profile.creationDate)}</time></td>
                     <td><span className="cp-note-preview" title={profile.lastNote}>{profile.lastNote}</span></td>
                     <td>{profile.lastActivity ? <time dateTime={profile.lastActivity}>{formatAustralianDateTime(profile.lastActivity)}</time> : "No activity recorded"}</td>

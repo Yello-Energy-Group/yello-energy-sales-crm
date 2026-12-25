@@ -199,7 +199,19 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-register-table thead th {
 .cp-client-icons button { cursor: pointer; }
 .cp-client-icons button:hover { color: #fff; background: var(--cp-accent); }
 .cp-client-icons > span { border-color: var(--cp-line); color: var(--cp-muted); background: #fbf7f4; }
-.cp-stage { width: 74px; min-height: 24px; display: inline-grid; place-items: center; border-radius: 5px; color: #524540; background: #eee9e6; font-weight: 750; }
+.cp-register-badge {
+  box-sizing: border-box;
+  width: 74px;
+  height: 24px;
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  border-radius: 5px;
+  font-weight: 750;
+}
+.cp-system-badge { padding-inline: 3px; border: 1px solid #dbb499; color: var(--cp-accent-deep); background: var(--cp-accent-tint); }
+.cp-system-badge > span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cp-stage { color: #524540; background: #eee9e6; }
 .cp-stage.deal { color: var(--cp-accent-deep); background: #f7e0d3; }
 .cp-stage.sale { color: #205540; background: #e3f1e9; }
 .cp-stage.nurture { color: #684707; background: #f8edcd; }
