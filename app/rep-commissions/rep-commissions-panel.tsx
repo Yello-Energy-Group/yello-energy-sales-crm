@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addCalendarMonths, getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
+import { getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
 import type { Deal } from "@/lib/preview-deals";
 import base from "../commissions/commissions.module.css";
 import styles from "./rep-commissions.module.css";
@@ -22,7 +22,6 @@ type RepCommsRow = {
 const currentCycle = getSydneyMonthCycle();
 const money = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 });
 const monthLabel = new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric", timeZone: "Australia/Sydney" });
-const shortMonthLabel = new Intl.DateTimeFormat("en-AU", { month: "short", year: "numeric", timeZone: "Australia/Sydney" });
 const dateLabel = new Intl.DateTimeFormat("en-AU", { day: "2-digit", month: "short", year: "numeric", timeZone: "Australia/Sydney" });
 
 const previewRows: RepCommsRow[] = [
@@ -73,8 +72,6 @@ export function RepCommissionsPanel({currentRep}: {currentRep:string}) {
   const term = filters.search.trim().toLowerCase();
   const matchingRows = visibleRows.filter(row => !term || [row.saleId, row.client, row.systemType, row.status].some(value => value.toLowerCase().includes(term)));
   const selectedMonthDate = new Date(`${selectedMonth}-01T12:00:00+11:00`);
-  const payMonth = addCalendarMonths(selectedMonth, 2);
-  const payMonthDate = new Date(`${payMonth}-01T12:00:00+11:00`);
 
   return <div className={`${base.app} ${styles.commsWorkspace}`} data-comms-rep="" style={{display:"block",minHeight:0}}>
       <header className={base.topbar}><div><span>REP VIEW</span><strong>My Comms</strong></div><div className={base.period}><span>CURRENT COMMS CYCLE</span><strong>{monthLabel.format(selectedMonthDate)}</strong></div></header>
@@ -92,7 +89,6 @@ export function RepCommissionsPanel({currentRep}: {currentRep:string}) {
             <article><span>Accurate Comms</span><strong>{money.format(accurate)}</strong><small>{accurate ? "Month-end confirmed" : "Pending month close"}</small></article>
             <article><span>Pending Comms</span><strong>{money.format(pending)}</strong><small>Working unpaid amount</small></article>
             <article><span>Paid Comms</span><strong>{money.format(paid)}</strong><small>Confirmed payment records only</small></article>
-            <article><span>This Month Pay Period</span><strong>{shortMonthLabel.format(payMonthDate)}</strong><small title="Exact payroll date to be confirmed">Payroll date unconfirmed</small></article>
           </section>
           <section className={styles.register}>
             <header><div><span>{monthLabel.format(selectedMonthDate).toUpperCase()}</span><h2>My Comms Sales</h2></div><p>Only your records are shown. Management pricing, GP and team Comms remain private.</p></header>
