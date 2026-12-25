@@ -38,8 +38,10 @@ for (const [label, href] of [
   ["Price Match Calculator", "/price-match"],
   ["STC Calculator", "/stc-calculator"],
   ["Product Database", "/rep-database"],
-  ["YEG Deal Management", "/deals?view=management"],
-  ["My Deal Management", "/deals"],
+  ["Proposal Templates", "/proposal-templates?view=management"],
+  ["Proposal Templates", "/proposal-templates"],
+  ["Deal Management", "/deals?view=management"],
+  ["Deal Management", "/deals"],
   ["Users & Access", "/access-control"],
   ["My Access", "/my-access?role=Sales%20Rep"],
 ]) {
@@ -56,6 +58,11 @@ for (const section of ["CLIENT PROFILE", "LEAD MANAGEMENT", "DEAL MANAGEMENT", "
 }
 assert.match(nav, /const repItems/);
 const repNav = nav.slice(nav.indexOf("const repItems"), nav.indexOf("export function"));
+for (const sidebar of [managementNav, repNav]) {
+  const dealGroup = sidebar.slice(sidebar.indexOf('label: "4 · DEAL MANAGEMENT"'), sidebar.indexOf('label: "6 · CALCULATORS"'));
+  assert.match(dealGroup, /label: "Proposal Templates"[\s\S]*?label: "Deal Management"/, "Proposal Templates must appear before Deal Management");
+  assert.doesNotMatch(dealGroup, /Board · Follow-ups/, "Board and Follow-ups must be hidden from the sidebar");
+}
 assert.ok(!repNav.includes("/client-activity"), "The rep workspace must not expose the management Activity Log");
 assert.doesNotMatch(repNav, /label: "5 · PRICING"|href: "\/"/, "Rep Pricing must be hidden from the sidebar");
 

@@ -75,11 +75,10 @@ const managementItems: NavGroup[] = [
   {
     label: "4 · DEAL MANAGEMENT",
     items: [
-      { id: "m-deals", key: "deals", href: "/deals?view=management", icon: "◇", label: "YEG Deal Management" },
-      { id: "m-deal-reactivation", key: "reactivation", href: "/reactivation", icon: "↻", label: "Reactivation" },
-      { id: "m-deal-flow", icon: "└", label: "Deal Board · Follow-ups", status: "inside" },
-      { id: "m-deal-proposal", icon: "└", label: "Signals · Proposal · Email", status: "inside" },
       { id: "m-proposal-templates", key: "proposal-templates", href: "/proposal-templates?view=management", icon: "▤", label: "Proposal Templates" },
+      { id: "m-deals", key: "deals", href: "/deals?view=management", icon: "◇", label: "Deal Management" },
+      { id: "m-deal-reactivation", key: "reactivation", href: "/reactivation", icon: "↻", label: "Reactivation" },
+      { id: "m-deal-proposal", icon: "└", label: "Signals · Proposal · Email", status: "inside" },
     ],
   },
   {
@@ -171,9 +170,8 @@ const repItems: NavGroup[] = [
   {
     label: "4 · DEAL MANAGEMENT",
     items: [
-      { id: "r-deals", key: "deals", href: "/deals", icon: "◇", label: "My Deal Management" },
-      { id: "r-deal-steps", icon: "└", label: "Board · Follow-ups · Proposals", status: "inside" },
       { id: "r-proposal-templates", key: "proposal-templates", href: "/proposal-templates", icon: "▤", label: "Proposal Templates" },
+      { id: "r-deals", key: "deals", href: "/deals", icon: "◇", label: "Deal Management" },
     ],
   },
   {
@@ -197,13 +195,11 @@ const repItems: NavGroup[] = [
     label: "8 · SALES SUBMISSION",
     items: [
       { id: "r-submission", key: "sales-submission", href: "/sales-submission", icon: "✓", label: "Sales Submission" },
-      { id: "r-submission-steps", icon: "└", label: "Checks · Review · Submit", status: "inside" },
     ],
   },
   {
     label: "9 · COMMUNICATION",
     items: [
-      { id: "r-calendar", key: "rep-leads", href: "/rep-leads", icon: "▦", label: "Calendar" },
       { id: "r-comms", icon: "↗", label: "Client Communication Tools", status: "planned" },
       { id: "r-notifications", key: "rep-notifications", href: "/rep-notifications", icon: "●", label: "My Notifications" },
     ],
