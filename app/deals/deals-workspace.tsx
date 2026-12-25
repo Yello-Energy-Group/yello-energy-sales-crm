@@ -66,11 +66,11 @@ function period(date?: string): Record<string,string> {
   return Object.fromEntries(dateFormatter.formatToParts(new Date(date)).map(part => [part.type, part.value]));
 }
 
-export default function DealsWorkspace({ initialView, requestedRep, requestedDealId }: { initialView:"rep"|"management"; requestedRep?: string; requestedDealId?: string }) {
+export default function DealsWorkspace({ initialView, requestedRep, requestedDealId, requestedWorkspace }: { initialView:"rep"|"management"; requestedRep?: string; requestedDealId?: string; requestedWorkspace?: "assessment" | "performance" }) {
   const { open: admitSelection, cancel: cancelSelection } = useReviewAdmission();
   const repName = previewRepName(requestedRep);
   const [view, setView] = useState(initialView);
-  const [page, setPage] = useState<DealPage>("summary");
+  const [page, setPage] = useState<DealPage>(requestedWorkspace === "assessment" ? "assessment" : "summary");
   const [metric, setMetric] = useState("");
   const [targets, setTargets] = useState<Record<string,number>>({});
   const [targetRep, setTargetRep] = useState(repName);
@@ -91,10 +91,12 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
       return { ...deal, phone, email, updatedAt: latest, proposalPrices: log.length ? [...(deal.proposalPrices ?? []), ...log.map(entry => entry.prices)] : deal.proposalPrices };
     });
     const requested = current.find((deal) => deal.id === requestedDealId && (initialView === "management" || deal.rep === repName));
+    const nextDeal = requested ?? current.find((deal) => initialView === "management" || deal.rep === repName);
     setDealRows(current);
-    setSelected(requested ?? current.find((deal) => initialView === "management" || deal.rep === repName));
-    if (requested) setPage("space");
-  }, [initialView, repName, requestedDealId]);
+    setSelected(nextDeal);
+    if (requestedWorkspace === "assessment" && nextDeal) setPage("assessment");
+    else setPage(requestedWorkspace === "performance" || !requested ? "summary" : "space");
+  }, [initialView, repName, requestedDealId, requestedWorkspace]);
   const [proposalReview, setProposalReview] = useState<ProposalReviewData | null>(null);
   const visibleDeals = useMemo(() => dealRows.filter((deal) => view === "management" || deal.rep === repName), [dealRows, view, repName]);
   const nowYear = Number(period(new Date().toISOString()).year);
@@ -186,7 +188,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
   };
 
   return <main className={styles.app} data-rep={view === "rep" ? repName : undefined}>
-    <aside className={styles.sidebar}><div className={styles.logo}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div><CrmSidebarNav active="deals" view={view} previewRep={repName} /></aside>
+    <aside className={styles.sidebar}><div className={styles.logo}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div><CrmSidebarNav active={view === "rep" && page === "assessment" ? "site-assessment" : view === "rep" && page === "summary" && requestedWorkspace === "performance" ? "sales-performance" : "deals"} view={view} previewRep={repName} /></aside>
     <section className={styles.workspace}>
       <header className={styles.topbar}><div><span>{page === "space" ? "Deal Space" : "DEAL COMMAND"}</span><strong>{view === "rep" ? `My Deals · ${repName}` : "Pipeline control tower"}</strong></div><div className={styles.switch}><button className={view === "rep" ? styles.active : ""} onClick={() => changeView("rep")}>Rep view</button><button className={view === "management" ? styles.active : ""} onClick={() => changeView("management")}>Management</button></div></header>
       <nav className={styles.dealTabs} aria-label="Deal workspace pages">{tabs.map((tab) => <button key={tab.key} disabled={!selected && tab.key !== "summary" && tab.key !== "pipeline"} className={page === tab.key ? styles.activeTab : ""} onClick={() => changePage(tab.key)}><i>{tab.number}</i><span>{tab.label}</span></button>)}</nav>
@@ -204,7 +206,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
         ) : page === "assessment" && selected ? null : (
           <section className={styles.hero}><div><span>SELL WITH CLARITY</span><h1>{page === "summary" ? "Know who needs you next." : page === "pipeline" ? "Deal Kanban" : selected?.client ?? "No assigned deals"}</h1><p>{page === "summary" ? "One warm, practical view of every deal, conversation and next action." : page === "pipeline" ? "" : selected && `${selected.id} · ${selected.system} · ${selected.stage}${selected.relatedDealId ? ` · Previous deal ${selected.relatedDealId}` : ""}`}</p></div></section>
         )}
-        {page === "summary" && <section className={styles.salesMetrics} aria-label="Sales performance">
+        {page === "summary" && <section id="sales-performance" className={styles.salesMetrics} aria-label="Sales performance">
           <header><h2>{view === "management" ? "Team sales" : repName + "’s sales"}</h2><span>Target month · {monthLabel}</span></header>
           <div className={styles.metricGrid}>{kpis.map(card => <button type="button" key={card.label} data-target-state={card.rows === monthlyWins ? (targetKnown ? (sales >= target ? "reached" : "below") : "unset") : undefined} aria-pressed={metric === card.label}
             onClick={() => setMetric(current => current === card.label ? "" : card.label)}>

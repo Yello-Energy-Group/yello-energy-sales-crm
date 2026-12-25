@@ -1,7 +1,7 @@
 .workspace {margin:16px 0;padding:16px;background:white;border:1px solid #c3d0df;border-radius:10px;color:#162c49;}
 .workspace h2 {margin:0 0 12px;font-size:20px;}
 .workspace nav,.overview,.desk {display:grid;gap:8px;}
-.workspace nav {grid-template-columns:repeat(6,minmax(0,1fr));margin-bottom:12px;}
+.workspace nav {grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:12px;}
 .workspace button,.workspace input {font:inherit;border:1px solid #b8c9dc;border-radius:5px;padding:8px;background:white;color:#162c49;}
 .workspace button {cursor:pointer;}
 .workspace button[aria-pressed=true],.workspace h3 {background:#203f83;color:white;}

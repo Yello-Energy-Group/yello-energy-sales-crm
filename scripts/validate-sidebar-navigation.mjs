@@ -41,7 +41,8 @@ for (const [label, href] of [
   ["Proposal Templates", "/proposal-templates?view=management"],
   ["Proposal Templates", "/proposal-templates"],
   ["Deal Management", "/deals?view=management"],
-  ["Deal Management", "/deals"],
+  ["Deal Source", "/deals"],
+  ["Site Assessment", "/deals?workspace=assessment"],
   ["Users & Access", "/access-control"],
   ["My Access", "/my-access?role=Sales%20Rep"],
 ]) {
@@ -49,7 +50,7 @@ for (const [label, href] of [
   assert.ok(nav.includes(`href: "${href}"`) || nav.includes(`href="${href}"`), `${href} is missing from the shared sidebar`);
 }
 
-assert.match(nav, /href=\{previewRep \? `\/rep-dashboard\?rep=\$\{encodeURIComponent\(previewRep\)\}` : "\/rep-dashboard"\}/);
+assert.match(nav, /href=\{withPreviewRep\("\/rep-dashboard", previewRep\)\}/);
 assert.match(nav, /const managementItems/);
 const managementNav = nav.slice(nav.indexOf("const managementItems"), nav.indexOf("const repItems"));
 assert.doesNotMatch(managementNav, /PRICING & GP|href: "\/(?:gp-protection|inventory|extras-addons|contractors)"/, "Management Pricing & GP must be hidden from the sidebar");
@@ -58,11 +59,15 @@ for (const section of ["CLIENT PROFILE", "LEAD MANAGEMENT", "DEAL MANAGEMENT", "
 }
 assert.match(nav, /const repItems/);
 const repNav = nav.slice(nav.indexOf("const repItems"), nav.indexOf("export function"));
-for (const sidebar of [managementNav, repNav]) {
-  const dealGroup = sidebar.slice(sidebar.indexOf('label: "4 · DEAL MANAGEMENT"'), sidebar.indexOf('label: "6 · CALCULATORS"'));
-  assert.match(dealGroup, /label: "Proposal Templates"[\s\S]*?label: "Deal Management"/, "Proposal Templates must appear before Deal Management");
-  assert.doesNotMatch(dealGroup, /Board · Follow-ups/, "Board and Follow-ups must be hidden from the sidebar");
-}
+const managementDeals = managementNav.slice(managementNav.indexOf('label: "4 · DEAL MANAGEMENT"'), managementNav.indexOf('label: "6 · CALCULATORS"'));
+assert.match(managementDeals, /label: "Proposal Templates"[\s\S]*?label: "Deal Management"/, "Management Proposal Templates must appear before Deal Management");
+assert.doesNotMatch(nav, /Board · Follow-ups/, "Board and Follow-ups must be hidden from the sidebar");
+assert.deepEqual([...repNav.matchAll(/label: "\d · ([A-Z ]+)"/g)].map((match) => match[1]), [
+  "DASHBOARD", "SALES MATRIX", "PRICE MATRIX", "CONTROL MATRIX", "KNOWLEDGE MATRIX",
+]);
+assert.match(repNav, /4 · CONTROL MATRIX[\s\S]*?label: "My Approval Requests"[\s\S]*?5 · KNOWLEDGE MATRIX/);
+assert.match(repNav, /5 · KNOWLEDGE MATRIX[\s\S]*?label: "Documents"[\s\S]*?label: "Training"[\s\S]*?label: "Product Database"/);
+assert.match(repNav, /label: "Price List", status: "on-hold"/);
 assert.ok(!repNav.includes("/client-activity"), "The rep workspace must not expose the management Activity Log");
 assert.doesNotMatch(repNav, /label: "5 · PRICING"|href: "\/"/, "Rep Pricing must be hidden from the sidebar");
 
