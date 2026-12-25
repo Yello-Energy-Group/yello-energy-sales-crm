@@ -19,9 +19,9 @@
 .totalPrice span { color: #176a49 !important; }
 .totalPrice strong { color: #087f4f !important; font-size: 30px !important; }
 .resultPlaceholder { min-height: 290px; display: grid; place-content: center; text-align: center; padding: 30px; color: #fff; background: #123d67; border: 1px dashed #6687a6; }
-.resultPlaceholder span { color: #ffd05a; font-size: 9px; font-weight: 900; letter-spacing: .14em; }
+.resultPlaceholder span { color: #ffd05a; font-size: var(--crm-compact-text-size); font-weight: 900; letter-spacing: .14em; }
 .resultPlaceholder strong { margin-top: 9px; font-size: 24px; }
-.resultPlaceholder p { max-width: 310px; margin: 9px auto 0; color: #c7d8e7; font-size: 10px; line-height: 1.55; }
+.resultPlaceholder p { max-width: 310px; margin: 9px auto 0; color: #c7d8e7; font-size: var(--crm-compact-text-size); line-height: 1.55; }
 
 @media (max-width: 950px) {
   .calculatorSplit { grid-template-columns: 1fr; }

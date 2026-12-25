@@ -29,7 +29,7 @@ body:has(.crm-view-management) {
   margin: 0;
   color: var(--crm-ink);
   background: var(--crm-canvas);
-  font-family: Bahnschrift, "Segoe UI", Arial, sans-serif;
+  font-family: var(--crm-font-family);
 }
 
 body:has(.crm-view-management) {
@@ -106,7 +106,7 @@ body:has(.crm-view-rep) * {
 
 body:has(.crm-view-rep) :is(button, input, select, textarea),
 body:has(.crm-view-management) :is(button, input, select, textarea) {
-  font-family: Bahnschrift, "Segoe UI", Arial, sans-serif;
+  font-family: var(--crm-font-family);
 }
 
 /* Shell */
@@ -153,7 +153,7 @@ body:has(.crm-view-management) aside:has(.crm-view-management) [class*="logo"] {
 .crm-view-management .crm-nav-label {
   padding: 0 8px 5px !important;
   color: var(--crm-sidebar-muted) !important;
-  font-size: 11px !important;
+  font-size: var(--crm-compact-text-size) !important;
   letter-spacing: .17em !important;
 }
 
@@ -238,7 +238,7 @@ body:has(.crm-view-management) [class*="content"] {
 body:has(.crm-view-rep) :is(h1, h2, h3),
 body:has(.crm-view-management) :is(h1, h2, h3) {
   color: var(--crm-ink);
-  font-family: Bahnschrift, "Segoe UI", Arial, sans-serif;
+  font-family: var(--crm-font-family);
 }
 
 body:has(.crm-view-rep) [class*="hero"] > div:first-child > span,
@@ -843,7 +843,7 @@ body:has(.crm-view-rep) aside:has(.crm-view-rep) {
   justify-content: space-between !important;
   gap: 8px !important;
   cursor: pointer;
-  font-size: 9px !important;
+  font-size: var(--crm-compact-text-size) !important;
   font-style: normal !important;
   font-weight: 900 !important;
   letter-spacing: .11em !important;
@@ -856,7 +856,7 @@ body:has(.crm-view-rep) aside:has(.crm-view-rep) {
 .crm-view-rep .crm-nav-group b,
 .crm-view-management .crm-nav-group b {
   transition: transform .18s ease;
-  font-size: 9px !important;
+  font-size: var(--crm-compact-text-size) !important;
 }
 
 .crm-view-rep .crm-nav-section[open] .crm-nav-group b,
@@ -895,7 +895,7 @@ body:has(.crm-view-rep) aside:has(.crm-view-rep) {
   width: 18px !important;
   display: grid !important;
   place-items: center !important;
-  font-size: 10px !important;
+  font-size: var(--crm-compact-text-size) !important;
   font-style: normal !important;
 }
 
@@ -924,7 +924,7 @@ body:has(.crm-view-rep) aside:has(.crm-view-rep) {
   color: color-mix(in srgb, var(--crm-sidebar-text) 60%, transparent) !important;
   border: 1px solid rgba(255,255,255,.1) !important;
   border-radius: 3px !important;
-  font-size: 10px !important;
+  font-size: var(--crm-compact-text-size) !important;
   letter-spacing: .06em !important;
 }
 

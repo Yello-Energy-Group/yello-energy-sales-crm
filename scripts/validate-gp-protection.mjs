@@ -63,9 +63,9 @@ assert.ok((component.match(/<th>Edit Price<\/th><th>Last Update<\/th>/g) ?? []).
 assert.match(component, /function formatRowUpdate[\s\S]*?dateTime\.format/, "Confirmed row updates must display Australian date and time");
 assert.match(component, /Time not recorded/, "Imported source dates without a time must not invent one");
 assert.match(component, /Full GP, Rep GP and Minimum GP prices can all be adjusted here/, "Every product price editor must expose all three GP tiers");
-assert.match(css, /\.gpPriceBuild[^{]*\{[^}]*font-size:9px/, "GP Price Build must use the approved 9px content font");
+assert.match(css, /\.gpPriceBuild[^{]*\{[^}]*font-size:var\(--crm-compact-text-size\)/, "GP Price Build must use the shared compact text size");
 assert.match(component, /className=\{styles\.gpProtectionWorkspace\}/, "The complete GP Protection workspace must use the readable type baseline");
-assert.match(css, /\.gpProtectionWorkspace[\s\S]*?font-size:9px !important/, "All compact GP Protection copy must have a 9px minimum size");
+assert.match(css, /\.gpProtectionWorkspace[\s\S]*?font-size:var\(--crm-compact-text-size\) !important/, "Compact GP Protection copy must use the shared minimum text size");
 assert.equal(cabinetSource.source.approvalStatus, "Pending Management Approval", "Cabinet source must not be marked approved during import");
 assert.deepEqual(cabinetSource.source.columnHeaders, ["Battery", "Nominal Usage", "No of Battery ", "Size", "Unit Lift Weight (kg)", "Usable Capacity (kWh)", "Inverter SIze", "Total Cost", "Full GP Price", "Rep GP Price", "Minmum GP Price", "GP Full %", "GP Rep %", "GP Minimum %", "GP Full Value", "GP Low Value", "GP Minimum Value", "Commission Cost", "Battery Cost", "Inverter Cost", "Material Cost", "Other Direct Cost", "Electrician Cost", "Direct Cost", "Federal Battery STCs", "PRCs", "STC Value Retained", "PRC Value", "Total Rebate Retained"], "Cabinet source headers and order must match B:AD exactly");
 assert.equal(cabinetSource.rows.length, 24, "Cabinet pricing must contain the current 24 source rows only");
