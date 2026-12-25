@@ -1,6 +1,6 @@
 "use client";
 
-import { clientProfileStorageKey, defaultClientId, defaultLeadId, readSavedProfiles } from "@/lib/client-foundation";
+import { clientProfileStorageKey, defaultClientId, defaultLeadId, readClientProfileHistory, readSavedProfiles, recordClientProfile, type ClientProfileChange } from "@/lib/client-foundation";
 import { progressExamples } from "@/lib/preview-deals";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
@@ -15,9 +15,10 @@ import { calculateContractExtraSummary } from "@/lib/extra-calculations.mjs";
 import { dealOutcomeStorageKey, type StoredDealOutcome } from "@/lib/deal-outcome";
 import { contractSystemTypes, type ContractSystemType } from "@/lib/product-system-groups.mjs";
 import { calculateRackingKitCount, calculateRailCount } from "@/lib/racking-calculations.mjs";
-import { loadCreatedRepLeads, loadLeadWorkEntries, loadRepWorkspace, resolveProfileLead, updateStoredLead } from "@/lib/leads/rep-workspace-storage";
+import { appendLeadWorkEntry, loadCreatedRepLeads, loadLeadWorkEntries, loadRepWorkspace, resolveProfileLead, updateStoredLead } from "@/lib/leads/rep-workspace-storage";
 import type { LeadStatus } from "@/lib/leads/lead-management";
 import "./client-profile.css";
+import "./client-register.css";
 
 type SectionKey =
   | "client"
@@ -81,6 +82,8 @@ type ClientProfileSummary = {
   suburb: string;
   postcode: string;
   systemType: ContractSystemType;
+  finance?: { method: PaymentMethod; provider: FinanceProvider; status: FinanceStatus; applicationNo: string };
+  siteInstructions?: string;
   stage: ClientStage;
   creationDate: string;
   wonAt?: string;
@@ -88,6 +91,51 @@ type ClientProfileSummary = {
   lastActivity: string | null;
   lastNote: string;
 };
+
+type PendingClientChange = { title: string; values: ClientProfileChange[]; confirm: () => void };
+
+const editableProfileFields = [
+  ["preferredName", "Preferred name"], ["legalName", "Legal name"], ["phone", "Contact number"], ["email", "Email"],
+  ["address", "Install address"], ["suburb", "Suburb"], ["postcode", "Postcode"], ["nmi", "NMI"],
+  ["gridProvider", "Grid provider"], ["phaseType", "Phase type"], ["height", "Storey"], ["systemType", "System type"],
+  ["siteInstructions", "Site instructions"],
+] as const;
+const criticalProfileFields = new Set(["Legal name", "Install address", "Suburb", "Postcode", "NMI", "Grid provider", "Phase type", "Storey", "System type", "Finance"]);
+
+function describeFinance(finance: ClientProfileSummary["finance"]) {
+  if (!finance) return "";
+  return finance.method === "Finance" ? [finance.provider, finance.status, finance.applicationNo].filter(Boolean).join(" · ") : finance.method;
+}
+
+function describeSubmission(submission: ClientProfileSummary["submission"]) {
+  if (!submission) return "No submission recorded";
+  return submission.path === "approved" ? "Approved submission" : "Management approval requested";
+}
+
+function ConfirmClientChange({ change, client, onCancel }: { change: PendingClientChange; client: string; onCancel: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [reviewed, setReviewed] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { dialog.current?.showModal(); }, []);
+
+  return <dialog ref={dialog} className="cp-change-dialog" aria-labelledby="cp-review-title" onCancel={event => { event.preventDefault(); onCancel(); }}>
+    <p className="cp-change-step">Step {reviewed ? 2 : 1} of 2</p>
+    <h2 id="cp-review-title">{reviewed ? "Confirm" : "Review"} {change.title}</h2>
+    <p>{client}</p>
+    <dl>{change.values.map(({ label, current, proposed }) => <div key={label}>
+      <dt>{label}</dt><dd><b>Current</b>{current || "Not recorded"}</dd><dd><b>Proposed</b>{proposed || "Not recorded"}</dd>
+    </div>)}</dl>
+    {error && <p role="alert">{error}</p>}
+    <footer>
+      <button type="button" onClick={onCancel}>Cancel</button>
+      <button type="button" className="primary" disabled={Boolean(error)} onClick={() => {
+        if (!reviewed) { setReviewed(true); return; }
+        try { change.confirm(); onCancel(); }
+        catch (failure) { setError(failure instanceof Error ? failure.message : "The change could not be recorded."); }
+      }}>{reviewed ? "Confirm change" : "Continue to confirmation"}</button>
+    </footer>
+  </dialog>;
+}
 
 type ClientDocument = {
   name: string;
@@ -161,24 +209,50 @@ const signedSaleSnapshot = {
   },
 };
 
+const sydneyClock = new Intl.DateTimeFormat("en-AU", {
+  timeZone: "Australia/Sydney",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+function sydneyDateAndTime(date: Date) {
+  const parts = Object.fromEntries(sydneyClock.formatToParts(date).map(part => [part.type, part.value]));
+  return { day: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
 function currentSydneyDateInput() {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Australia/Sydney",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return `${value.year}-${value.month}-${value.day}`;
+  return sydneyDateAndTime(new Date()).day;
+}
+
+function sydneyBusinessTime(day: string, time: string) {
+  // Slots are all after Sydney's overnight daylight-saving transition.
+  const reference = new Date(`${day}T00:00:00Z`);
+  const sydney = sydneyDateAndTime(reference);
+  const offset = Date.parse(`${sydney.day}T${sydney.time}:00Z`) - reference.getTime();
+  return new Date(Date.parse(`${day}T${time}:00Z`) - offset);
 }
 
 function formatAustralianDateTime(value: string | null) {
-  if (!value) return "No activity recorded";
+  if (!value || !Number.isFinite(Date.parse(value))) return "No activity recorded";
   return new Intl.DateTimeFormat("en-AU", {
     timeZone: "Australia/Sydney",
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
+}
+
+function leadProfileActivity(leadId: string): RepActivityEntry[] {
+  return loadLeadWorkEntries().filter(entry => entry.leadId === leadId).map((entry): RepActivityEntry => ({
+    id: entry.id,
+    createdAt: entry.createdAt,
+    person: entry.kind === "Note" ? "Jack" : "System",
+    source: entry.kind === "Meeting" ? "Calendar" : entry.kind === "Status" ? "System" : "Lead Management",
+    detail: entry.detail,
+  })).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 }
 
 const submissionMessages = [
@@ -289,7 +363,6 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const [siteInspectionChecks, setSiteInspectionChecks] = useState<Record<string, boolean>>({});
   const [remoteVisitOptions, setRemoteVisitOptions] = useState<RemoteVisitOption[]>([]);
   const [projectSystemType, setProjectSystemType] = useState<ContractSystemType>("PV + Battery");
-  const [projectSystemTypeLoaded, setProjectSystemTypeLoaded] = useState(false);
   const [gridConnection, setGridConnection] = useState<GridConnection>("New Connect");
   const [phaseType, setPhaseType] = useState("");
   const [height, setHeight] = useState("");
@@ -319,6 +392,9 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const [profileSourceOpen, setProfileSourceOpen] = useState(false);
   const [fileError, setFileError] = useState("");
   const [profileSaveMessage, setProfileSaveMessage] = useState("");
+  const [pendingChange, setPendingChange] = useState<PendingClientChange | null>(null);
+  const [profileHistory, setProfileHistory] = useState<ReturnType<typeof readClientProfileHistory>>([]);
+  const initialCriticalValues = useRef<Partial<ClientProfileSummary>>({});
   const pendingRegisterReturn = useRef<{ cancelled: boolean } | null>(null);
   const contractSystemType: ContractSystemType = signedSaleSnapshot.systemType;
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Bank");
@@ -352,14 +428,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   useEffect(() => {
     const leadId = params.get("leadId") ?? defaultLeadId;
     if (params.get("from") === "rep-leads") setReturnToLeadId(leadId);
-    const leadWorkHistory: RepActivityEntry[] = loadLeadWorkEntries().filter((entry) => entry.leadId === leadId).map((entry) => ({
-      id: entry.id,
-      createdAt: entry.createdAt,
-      person: entry.kind === "Note" ? "Jack" : "System",
-      source: entry.kind === "Meeting" ? "Calendar" : entry.kind === "Status" ? "System" : "Lead Management",
-      detail: entry.detail,
-    }));
-    setRepActivityEntries(leadWorkHistory.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)));
+    setRepActivityEntries(leadProfileActivity(leadId));
     const workspace = loadRepWorkspace();
     const lead = resolveProfileLead(leadId, previewLeads, loadCreatedRepLeads(), workspace);
     const registerLead = lead && "leadCreationDate" in lead ? lead : undefined;
@@ -367,6 +436,23 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     const profiles = loadSavedProfiles();
     setSavedProfiles(profiles);
     const matchedProfile = profiles.find((profile) => profile.leadId === leadId);
+    setPaymentMethod(matchedProfile?.finance?.method ?? "Bank");
+    setFinanceProvider(matchedProfile?.finance?.provider ?? "Plenti");
+    setFinanceStatus(matchedProfile?.finance?.status ?? "Not Applied");
+    setFinanceApplicationNo(matchedProfile?.finance?.applicationNo ?? "");
+    setSiteInstructions(matchedProfile?.siteInstructions ?? "");
+    setDealSubmitted(matchedProfile?.submission?.path === "approved");
+    setManualApprovalRequested(matchedProfile?.submission?.path === "management");
+    const legacy = leadId === defaultLeadId ? window.localStorage.getItem(reviewSystemTypeStorageKey) : null;
+    const initialSystem = matchedProfile?.systemType ?? contractSystemTypes.find(option => option === legacy) ?? "PV + Battery";
+    setProjectSystemType(initialSystem);
+    initialCriticalValues.current = matchedProfile ?? {
+      systemType: initialSystem,
+      legalName: selectedLead ? "" : "Aarav Sharma",
+      address: selectedLead?.location ?? (leadId === defaultLeadId ? "12 Solar Street" : ""),
+      suburb: selectedLead ? "" : "Parramatta",
+      postcode: selectedLead ? "" : "2150",
+    };
     setSelectedLeadId(leadId);
     setWorkspaceMeetings(workspace);
     if (params.has("leadId") && leadId !== defaultLeadId && !selectedLead && !matchedProfile) {
@@ -446,26 +532,18 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   }, [salesSubmissionMode]);
 
   useEffect(() => {
-    const storedSystemType = window.localStorage.getItem(reviewSystemTypeStorageKey);
-    if (storedSystemType && contractSystemTypes.some((option) => option === storedSystemType)) {
-      setProjectSystemType(storedSystemType as ContractSystemType);
-    }
-    setProjectSystemTypeLoaded(true);
-  }, []);
-
-  useEffect(() => {
-    if (!projectSystemTypeLoaded) return;
-    window.localStorage.setItem(reviewSystemTypeStorageKey, projectSystemType);
-  }, [projectSystemType, projectSystemTypeLoaded]);
+    const refresh = () => setProfileHistory(readClientProfileHistory(clientRecordId));
+    refresh();
+    const onStorage = (event: StorageEvent) => { if (!event.key || event.key === clientProfileStorageKey) refresh(); };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [clientRecordId]);
 
   const activeIndex = sections.findIndex((section) => section.key === activeSection);
   const blockedClientMeetingSlots = useMemo(() => new Map(Object.values(workspaceMeetings).flatMap((lead) => {
-    if (!lead.bookDateTime) return [];
-    const booked = new Date(lead.bookDateTime);
-    const bookedDate = `${booked.getFullYear()}-${String(booked.getMonth() + 1).padStart(2, "0")}-${String(booked.getDate()).padStart(2, "0")}`;
-    if (bookedDate !== meetingDate) return [];
-    const bookedTime = `${String(booked.getHours()).padStart(2, "0")}:${String(booked.getMinutes()).padStart(2, "0")}`;
-    return [[bookedTime, lead.clientName] as const];
+    if (!lead.bookDateTime || !Number.isFinite(Date.parse(lead.bookDateTime))) return [];
+    const booked = sydneyDateAndTime(new Date(lead.bookDateTime));
+    return booked.day === meetingDate ? [[booked.time, lead.clientName] as const] : [];
   })), [meetingDate, workspaceMeetings]);
   const firstName = useMemo(() => clientName.trim().split(/\s+/)[0].toLowerCase(), [clientName]);
   const showSiteVisitChecks = siteVisitStatus !== "Visit not Required" || remoteVisitOptions.length > 0;
@@ -540,6 +618,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     postcode: clientPostcode,
     nmi, gridProvider, phaseType, height,
     systemType: documents.some((document) => document.label === "Signed Contract") ? contractSystemType : projectSystemType,
+    finance: paymentMethod === "Bank" ? undefined : { method: paymentMethod, provider: financeProvider, status: financeStatus, applicationNo: financeApplicationNo.trim() },
+    siteInstructions,
     stage: clientStage,
     wonAt: selectedProfile?.wonAt,
     submission: selectedProfile?.submission,
@@ -547,7 +627,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     lastActivity: latestClientActivity,
     lastNote: repActivityEntries[0]?.detail ?? "No client note recorded",
   };
-  const registerProfiles = [...(savedProfiles.length ? savedProfiles : [currentProfileSummary]), ...sampleProfiles.filter((sample) => !savedProfiles.some((saved) => saved.clientId === sample.clientId))];
+  const defaultRegisterProfile = useRef(currentProfileSummary);
+  const registerProfiles = [...savedProfiles, ...(!savedProfiles.some(profile => profile.clientId === defaultClientId) ? [defaultRegisterProfile.current] : []), ...sampleProfiles];
   const normalizedRegisterQuery = registerQuery.trim().toLowerCase();
   const matchingProfiles = registerProfiles.filter((profile) => (registerYear === "All" || (profile.stage === "Sale" && profile.wonAt?.slice(0, 4) === registerYear)) && (!normalizedRegisterQuery || [
     profile.preferredName,
@@ -752,51 +833,59 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     void admitSelection(() => setBookingOpen(open));
   }
 
-  function confirmClientMeeting() {
-    if (!meetingDate || !meetingTime || blockedClientMeetingSlots.has(meetingTime)) return;
-    const bookedAt = new Date(`${meetingDate}T${meetingTime}:00`).toISOString();
-    updateStoredLead(selectedLeadId, { bookDateTime: bookedAt }, { id: selectedLeadId, clientName, contact: clientPhone, email: clientEmail || undefined, leadStatus, bookDateTime: bookedAt });
-    setLeadBookedAt(bookedAt);
-    setWorkspaceMeetings(loadRepWorkspace());
-    setRepActivityEntries((current) => [{
-      id: `calendar-${Date.now()}`,
-      createdAt: new Date().toISOString(),
-      person: "System",
-      source: "Calendar",
-      detail: `Meeting booked for ${new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short" }).format(new Date(bookedAt))}.`,
-    }, ...current]);
-    setMeetingTime("");
+  function reviewClientMeeting() {
+    if (clientRecordId.startsWith("SAMPLE-") || !meetingDate || meetingDate < currentSydneyDateInput() || !meetingTime || blockedClientMeetingSlots.has(meetingTime)) return;
+    const bookedAt = sydneyBusinessTime(meetingDate, meetingTime).toISOString();
+    setPendingChange({
+      title: "client meeting",
+      values: [{ label: "Meeting time", current: leadBookedAt ? formatAustralianDateTime(leadBookedAt) : "No meeting booked", proposed: formatAustralianDateTime(bookedAt) }],
+      confirm: () => {
+        const workspace = loadRepWorkspace();
+        if ((workspace[selectedLeadId]?.bookDateTime ?? leadBookedAt) !== leadBookedAt ||
+          Object.values(workspace).some(lead => lead.id !== selectedLeadId && Date.parse(lead.bookDateTime ?? "") === Date.parse(bookedAt))) {
+          throw new Error("This booking changed. Reopen the calendar to pick an available time.");
+        }
+        updateStoredLead(selectedLeadId, { bookDateTime: bookedAt }, { id: selectedLeadId, clientName, contact: clientPhone, email: clientEmail || undefined, leadStatus, bookDateTime: bookedAt });
+        const entry = {
+          id: crypto.randomUUID(), leadId: selectedLeadId, createdAt: new Date().toISOString(), kind: "Meeting" as const,
+          detail: `Jack changed the booking from ${leadBookedAt ? formatAustralianDateTime(leadBookedAt) : "no meeting booked"} to ${formatAustralianDateTime(bookedAt)}.`,
+        };
+        appendLeadWorkEntry(entry);
+        setLeadBookedAt(bookedAt);
+        setWorkspaceMeetings(loadRepWorkspace());
+        setRepActivityEntries(current => [{ ...entry, person: "Jack", source: "Calendar" }, ...current]);
+        setMeetingTime("");
+      },
+    });
   }
 
-  function recordSubmission(path: SubmissionPath) {
-    const profiles = loadSavedProfiles();
-    const existing = profiles.find(profile => profile.clientId === clientRecordId);
-    const at = new Date().toISOString();
-    const updated: ClientProfileSummary = {
-      ...currentProfileSummary,
-      stage: existing?.stage ?? currentProfileSummary.stage,
-      wonAt: existing?.wonAt ?? currentProfileSummary.wonAt,
-      submission: { at, path, signed: contractSigned },
-    };
-    const next = [updated, ...profiles.filter(profile => profile.clientId !== clientRecordId)];
-    window.localStorage.setItem(clientProfileStorageKey, JSON.stringify(next));
+  function refreshAfterSave(next: ClientProfileSummary[]) {
     setSavedProfiles(next);
+    setProfileHistory(readClientProfileHistory(clientRecordId));
   }
 
-  function submitDeal() {
-    if (!approvedSubmissionReady || dealSubmitted) return;
-    recordSubmission("approved");
-    setDealSubmitted(true);
-    setSubmissionPath("approved");
-    setSubmissionMessageIndex(Math.floor(Math.random() * submissionMessages.length));
-  }
-
-  function requestManualApproval() {
-    if (reviewCompleteForApproval || !repDeclaration || dealSubmitted || manualApprovalRequested) return;
-    recordSubmission("management");
-    setManualApprovalRequested(true);
-    setSubmissionPath("management");
-    setSubmissionMessageIndex(Math.floor(Math.random() * submissionMessages.length));
+  function reviewSubmission(path: SubmissionPath) {
+    const existing = savedProfiles.find(profile => profile.clientId === clientRecordId);
+    const approved = path === "approved";
+    if (clientRecordId.startsWith("SAMPLE-") || existing?.submission?.path === "approved" || dealSubmitted ||
+      (approved ? !approvedSubmissionReady : reviewCompleteForApproval || !repDeclaration || manualApprovalRequested || existing?.submission?.path === "management")) return;
+    const values = [{
+        label: "Submission status",
+        current: describeSubmission(existing?.submission),
+        proposed: approved ? "Approved submission" : `Management approval requested · ${managementApprovalItems.length} outstanding items`,
+    }];
+    setPendingChange({
+      title: "sale submission",
+      values,
+      confirm: () => {
+        const submission = { at: new Date().toISOString(), path, signed: contractSigned, repName: "Jack" };
+        refreshAfterSave(recordClientProfile({ ...currentProfileSummary, submission }, existing, "Jack", values));
+        setDealSubmitted(approved);
+        setManualApprovalRequested(!approved);
+        setSubmissionPath(path);
+        setSubmissionMessageIndex(Math.floor(Math.random() * submissionMessages.length));
+      },
+    });
   }
 
   function updateNmi(value: string) {
@@ -838,15 +927,32 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     });
   }
 
-  function saveCurrentProfile() {
+  function saveCurrentProfile(afterSave?: () => void) {
     if (clientRecordId.startsWith("SAMPLE-")) {
       setProfileSaveMessage("Sample client for layout review; no record was saved.");
+      afterSave?.();
       return;
     }
-    const next = [currentProfileSummary, ...savedProfiles.filter((profile) => profile.clientId !== currentProfileSummary.clientId)];
-    setSavedProfiles(next);
-    window.localStorage.setItem(clientProfileStorageKey, JSON.stringify(next));
-    setProfileSaveMessage(`Saved ${new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" }).format(new Date())}`);
+    if (!nmiValidationComplete) { setProfileSaveMessage(nmiError); return; }
+    const existing = savedProfiles.find(profile => profile.clientId === clientRecordId);
+    const baseline = existing ?? initialCriticalValues.current;
+    const fields: ClientProfileChange[] = editableProfileFields.map(([key, label]) => ({
+      label, current: baseline[key] ?? "", proposed: currentProfileSummary[key] ?? "",
+    }));
+    fields.push({ label: "Finance", current: describeFinance(existing?.finance), proposed: describeFinance(currentProfileSummary.finance) });
+    const changes = fields.filter(field => field.current !== field.proposed);
+    if (existing && !changes.length) { setProfileSaveMessage("No changes to save."); afterSave?.(); return; }
+    const save = () => {
+      refreshAfterSave(recordClientProfile(currentProfileSummary, existing, "Jack", changes));
+      setProfileSaveMessage(`Saved ${new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" }).format(new Date())}`);
+      afterSave?.();
+    };
+    const critical = changes.filter(field => criticalProfileFields.has(field.label));
+    if (critical.length) setPendingChange({ title: "client changes", values: critical, confirm: save });
+    else {
+      try { save(); }
+      catch (failure) { setProfileSaveMessage(failure instanceof Error ? failure.message : "The profile could not be saved."); }
+    }
   }
 
   function cancelRegisterReturn() {
@@ -857,20 +963,21 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   }
 
   function returnToRegister() {
-    const request = { cancelled: false };
-    saveCurrentProfile();
-    pendingRegisterReturn.current = request;
-    void admitSelection(() => {
-      if (request.cancelled) return;
-      setRegisterOpen(true);
-    }).finally(() => {
-      if (pendingRegisterReturn.current === request) pendingRegisterReturn.current = null;
+    saveCurrentProfile(() => {
+      const request = { cancelled: false };
+      pendingRegisterReturn.current = request;
+      void admitSelection(() => {
+        if (!request.cancelled) setRegisterOpen(true);
+      }).finally(() => {
+        if (pendingRegisterReturn.current === request) pendingRegisterReturn.current = null;
+      });
     });
   }
 
   function openSavedProfile(profile: ClientProfileSummary) {
+    initialCriticalValues.current = profile;
     setClientRecordId(profile.clientId);
-    if (profile.leadId) setSelectedLeadId(profile.leadId);
+    setSelectedLeadId(profile.leadId ?? defaultLeadId);
     setClientName(profile.preferredName);
     setLegalClientName(profile.legalName);
     setClientPhone(profile.phone);
@@ -883,13 +990,24 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     setPhaseType(profile.phaseType ?? "");
     setHeight(profile.height ?? "");
     setProjectSystemType(profile.systemType);
+    setPaymentMethod(profile.finance?.method ?? "Bank");
+    setFinanceProvider(profile.finance?.provider ?? "Plenti");
+    setFinanceStatus(profile.finance?.status ?? "Not Applied");
+    setFinanceApplicationNo(profile.finance?.applicationNo ?? "");
+    setSiteInstructions(profile.siteInstructions ?? "");
+    setDealSubmitted(profile.submission?.path === "approved");
+    setManualApprovalRequested(profile.submission?.path === "management");
+    setProfileSaveMessage("");
     setProfileCreatedAt(profile.creationDate);
     setSelectedReviewDocumentName("");
-    if (profile.isSample) {
-      setRepActivityEntries([]);
-      setLeadBookedAt(undefined);
-      setLeadStatus(profile.stage === "Nurture" ? "Nurture" : profile.stage === "Deal" ? "Approved" : "New Lead");
-    }
+    const workspace = loadRepWorkspace();
+    const lead = !profile.isSample && profile.leadId ? resolveProfileLead(profile.leadId, previewLeads, loadCreatedRepLeads(), workspace) : undefined;
+    setWorkspaceMeetings(workspace);
+    setRepActivityEntries(!profile.isSample && profile.leadId ? leadProfileActivity(profile.leadId) : []);
+    setLeadBookedAt(lead?.bookDateTime);
+    setLeadStatus(lead?.leadStatus ?? (profile.stage === "Nurture" ? "Nurture" : profile.stage === "Lost" ? "Rejected" : profile.stage === "Deal" ? "Approved" : "New Lead"));
+    setSiteType(lead && "siteType" in lead && lead.siteType === "Commercial" ? "Commercial" : "Residential");
+    setBookingOpen(false);
     setRegisterOpen(false);
     setActiveSection("client");
   }
@@ -1071,6 +1189,14 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                 </article>)}</div> : <p className="cp-activity-empty">No client activity has been recorded yet.</p>}
               </section>
             </div>
+            <section className="cp-rep-activity-history cp-profile-history" aria-label="Profile change history">
+              <header><h3>Profile Change History</h3></header>
+              {profileHistory.length ? <div>{profileHistory.map(entry => <article key={entry.id}>
+                <time dateTime={entry.at}>{formatAustralianDateTime(entry.at)}</time>
+                <strong>{entry.actor} · {entry.profile.clientId}</strong>
+                <p>{entry.previous ? "Updated" : "Saved"} {entry.changes?.map(change => change.label).join(", ") || "client profile"}</p>
+              </article>)}</div> : <p className="cp-activity-empty">No profile changes have been recorded yet.</p>}
+            </section>
           </section>
         );
       case "submission":
@@ -1143,12 +1269,12 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
             <div className="cp-submission-choice-tabs">
               <article className={reviewCompleteForApproval ? "ready" : "blocked"}>
                 <span>ALL REQUIRED CHECKS COMPLETE</span><h4>Approved Submission</h4><p>{reviewCompleteForApproval ? "All section checks, mandatory documents and any required Finance approval are complete." : "This option unlocks only after every required check is complete."}</p>
-                <button className="primary" type="button" disabled={!approvedSubmissionReady || dealSubmitted} onClick={submitDeal}>{dealSubmitted ? "Approved Submission Sent" : repDeclaration ? "Send Approved Submission" : "Accept Disclaimer First"}</button>
+                <button className="primary" type="button" disabled={!approvedSubmissionReady || dealSubmitted} onClick={() => reviewSubmission("approved")}>{dealSubmitted ? "Approved Submission Sent" : repDeclaration ? "Review Approved Submission" : "Accept Disclaimer First"}</button>
               </article>
               <article className={!reviewCompleteForApproval ? "attention" : "not-required"}>
                 <span>OUTSTANDING ITEMS REQUIRE REVIEW</span><h4>Management Approval Submission</h4><p>{reviewCompleteForApproval ? "No management exception is currently required." : `${managementApprovalItems.length} outstanding items will be sent to management without being marked complete.`}</p>
                 {!reviewCompleteForApproval && <ul>{managementApprovalItems.slice(0, 6).map((item) => <li key={item}>{item}</li>)}</ul>}
-                <button className="exception" type="button" disabled={reviewCompleteForApproval || !repDeclaration || dealSubmitted || manualApprovalRequested} onClick={requestManualApproval}>{manualApprovalRequested ? "Management Approval Submitted" : repDeclaration ? "Send for Management Approval" : "Accept Disclaimer First"}</button>
+                <button className="exception" type="button" disabled={reviewCompleteForApproval || !repDeclaration || dealSubmitted || manualApprovalRequested} onClick={() => reviewSubmission("management")}>{manualApprovalRequested ? "Management Approval Submitted" : repDeclaration ? "Review Management Approval Request" : "Accept Disclaimer First"}</button>
               </article>
             </div>
             {manualApprovalRequested && <small className="cp-submission-confirmation">Recorded under Approvals → Submission Approvals. Every outstanding item remains visible and assigned to the rep until supplied and verified.</small>}
@@ -1161,7 +1287,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   if (selectionState === "missing") return <main><h1>Lead not found</h1><Link href="/lead-management">Return to Lead Management</Link></main>;
 
   return (
-    registerOpen && !salesSubmissionMode ? <main className="cp-app cp-register-app">
+    registerOpen && !salesSubmissionMode ? <main className="cp-app cp-register-app cp-profile-theme">
       <aside className="cp-sidebar">
         <div className="cp-logo"><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div>
         <CrmSidebarNav active="client-profile" view="rep" />
@@ -1169,9 +1295,9 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
         <div className="cp-user"><b>JR</b><div><strong>Jack</strong><span>Sales Representative</span></div></div>
       </aside>
       <section className="cp-workspace">
-        <header className="cp-topbar"><div><span>CLIENT PROFILE</span><strong>Find the client, then open the complete record.</strong></div></header>
+        <header className="cp-topbar"><div><span>SALES MATRIX</span><strong>Client Profile</strong></div></header>
         <div className="cp-content cp-register-content">
-          <section className="cp-register-hero"><div><span>CLIENT REGISTER</span><h1>Every Client. One Clear Record.</h1><p>Client Profiles are created only from a successfully generated Lead. Profiles are filed under Preferred Name; Legal Name remains protected for the Sales Contract.</p></div><div className="cp-register-hero-actions"><Link className="lead-create" href="/lead-creation?mode=rep">+ Create New Lead</Link><Link className="calendar" href="/rep-leads?view=calendar">▦ Calendar View</Link></div></section>
+          <section className="cp-register-hero"><div><h1>Client Register</h1><p>Profiles are filed under Preferred Name.</p></div><div className="cp-register-hero-actions"><Link className="lead-create" href="/lead-creation?mode=rep">+ Create New Lead</Link><Link className="calendar" href="/rep-leads?view=calendar">▦ Calendar View</Link></div></section>
           <section className="cp-register-panel">
             <header><h2>MY CLIENTS</h2></header>
             <nav className="cp-register-statuses" aria-label="Filter clients by status"><div>{([['All', 'All Status'], ['Leads', 'Active Leads'], ['Deal', 'Active Deals'], ['Sale', 'Won Deals'], ['Nurture', 'Nurture'], ['Lost', 'Lost']] as const).map(([stage, label]) => <button key={stage} type="button" aria-pressed={registerStage === stage} className={registerStage === stage ? "active" : ""} onClick={() => { setRegisterStage(stage); setRegisterPage(1); }}><span>{label}</span><strong>{stage === "All" ? matchingProfiles.length : matchingProfiles.filter(profile => profile.stage === stage).length}</strong></button>)}</div></nav>
@@ -1181,7 +1307,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
               setRegisterYear(draftYear);
               setRegisterPage(1);
             }}>
-              <label><span>SEARCH CLIENTS</span><div><b aria-hidden="true">⌕</b><input value={draftQuery} onChange={event => setDraftQuery(event.target.value)} placeholder="Search by Client Name, Phone No, Address or Suburb" /></div></label>
+              <label><span>Search clients</span><input type="search" value={draftQuery} onChange={event => setDraftQuery(event.target.value)} placeholder="Search by Client Name, Phone No, Address or Suburb" /></label>
               <label className="cp-search-year"><span>YEAR WON</span><select value={draftYear} onChange={event => setDraftYear(event.target.value)}>
                 <option value="All">All Years</option>
                 {Array.from(new Set(["2026", "2027", "2028", "2029", "2030", ...registerProfiles.flatMap(profile => profile.wonAt ? [profile.wonAt.slice(0, 4)] : [])])).sort().map(year => <option key={year}>{year}</option>)}
@@ -1193,30 +1319,48 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                 setRegisterStage("All"); setRegisterPage(1);
               }}>Clear</button>
             </form>
-            <div className="cp-register-table" role="table" aria-label="Client profiles">
-              <div className="cp-register-head" role="row"><span>Client Name / Lead ID / Contact</span><span>System</span><span>Status</span><span>Creation Date</span><span>Last Notes</span><span>Lead Activity</span><span>View Details</span></div>
-              {visibleRegisterProfiles.map((profile) => <article key={profile.clientId} role="row">
-                <div className="cp-register-client"><strong>{profile.preferredName || "New Client"}</strong><small>{profile.leadId || "Lead ID pending"}{profile.isSample ? " · SAMPLE" : ""}</small><div className="cp-client-icons" aria-label={`Contact ${profile.preferredName || "client"}`}>
-                  {profile.phone ? <a href={`tel:${profile.phone}`} aria-label="Call client" title="Call">☎</a> : <span title="Phone not recorded">☎</span>}
-                  {profile.phone ? <a href={`sms:${profile.phone}`} aria-label="SMS client" title="SMS">▣</a> : <span title="Phone not recorded">▣</span>}
-                  {profile.email ? <a href={`mailto:${profile.email}`} aria-label="Email client" title="Email">✉</a> : <span title="Email not recorded">✉</span>}
-                  {profile.phone ? <a href={`https://wa.me/${profile.phone.replace(/\D/g, "")}`} aria-label="WhatsApp client" title="WhatsApp">◉</a> : <span title="Phone not recorded">◉</span>}
-                  {profile.address ? <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${profile.address} ${profile.suburb} ${profile.postcode}`)}`} aria-label="Open address" title="Address">⌖</a> : <span title="Address not recorded">⌖</span>}
-                </div></div>
-                <div><strong>{profile.systemType}</strong></div>
-                <div><em className={`cp-stage ${profile.stage.toLowerCase()}`}>{profile.stage === "Sale" ? "Won" : profile.stage}</em></div>
-                <time>{formatAustralianDateTime(profile.creationDate)}</time>
-                <p title={profile.lastNote}><span>{profile.lastNote}</span></p>
-                <time>{formatAustralianDateTime(profile.lastActivity)}</time>
-                <button type="button" onClick={() => void admitSelection(() => openSavedProfile(profile))}>View Client Details →</button>
-              </article>)}
-              {!filteredRegisterProfiles.length && <div className="cp-register-empty">No client profile matches this search.</div>}
+            <div className="cp-register-table" role="region" aria-label="Scrollable client register" tabIndex={0}>
+              <table aria-label="Client profiles">
+                <colgroup><col className="cp-col-client" /><col className="cp-col-system" /><col className="cp-col-status" /><col className="cp-col-date" /><col /><col className="cp-col-date" /><col className="cp-col-action" /></colgroup>
+                <thead><tr>{["Client Name / Lead ID / Contact", "System", "Status", "Creation Date", "Last Notes", "Lead Activity", "View Details"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                <tbody>{visibleRegisterProfiles.map((profile) => {
+                  const name = profile.preferredName || "New Client";
+                  const phone = (profile.phone ?? "").replace(/[^+\d]/g, "");
+                  const whatsapp = phone.startsWith("0") ? "61" + phone.slice(1) : phone.replace(/^\+/, "");
+                  const fullAddress = [profile.address, profile.suburb, profile.postcode].filter(Boolean).join(" ");
+                  const openClient = () => void admitSelection(() => openSavedProfile(profile));
+                  const contacts = [
+                    { label: "Call", icon: "☎", href: phone && `tel:${phone}` },
+                    { label: "SMS", icon: "▣", href: phone && `sms:${phone}` },
+                    { label: "Email", icon: "✉", href: profile.email && `mailto:${profile.email}` },
+                    { label: "WhatsApp", icon: "◉", href: whatsapp && `https://wa.me/${whatsapp}` },
+                    { label: "Address", icon: "⌖", href: fullAddress && `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}` },
+                  ];
+                  return <tr key={profile.clientId}>
+                    <th scope="row"><div className="cp-register-client">
+                      <button type="button" className="cp-client-name" onClick={openClient} title={name}>{name}</button>
+                      <small title={`${profile.clientId} · ${profile.leadId || "Lead ID pending"}`}>{profile.leadId || profile.clientId}{profile.isSample ? " · SAMPLE" : ""}</small>
+                      <div className="cp-client-icons" role="group" aria-label={`Contact ${name}`}>
+                        {contacts.map(({ label, icon, href }) => href
+                          ? <a key={label} href={href} aria-label={`${label} · ${name}`} title={label}>{icon}</a>
+                          : <span key={label} aria-label={`${label} unavailable`} role="img" title={`${label} unavailable`}>{icon}</span>)}
+                      </div>
+                    </div></th>
+                    <td>{profile.systemType}</td>
+                    <td><span className={`cp-stage ${profile.stage.toLowerCase()}`}>{profile.stage === "Sale" ? "Won" : profile.stage}</span></td>
+                    <td><time dateTime={profile.creationDate}>{formatAustralianDateTime(profile.creationDate)}</time></td>
+                    <td><span className="cp-note-preview" title={profile.lastNote}>{profile.lastNote}</span></td>
+                    <td>{profile.lastActivity ? <time dateTime={profile.lastActivity}>{formatAustralianDateTime(profile.lastActivity)}</time> : "No activity recorded"}</td>
+                    <td><button className="cp-open-client" type="button" onClick={openClient} aria-label={`View Client Details · ${name}`}>View details →</button></td>
+                  </tr>;
+                })}{!filteredRegisterProfiles.length && <tr><td className="cp-register-empty" colSpan={7}>No client profile matches this search.</td></tr>}</tbody>
+              </table>
             </div>
             <footer className="cp-register-pagination"><span>Showing {filteredRegisterProfiles.length ? (currentRegisterPage - 1) * 20 + 1 : 0}–{Math.min(currentRegisterPage * 20, filteredRegisterProfiles.length)} of {filteredRegisterProfiles.length} clients</span><div><button type="button" aria-label="Previous clients" disabled={currentRegisterPage <= 1} onClick={() => setRegisterPage(currentRegisterPage - 1)}>← Previous</button><strong>Page {currentRegisterPage} of {registerPageCount}</strong><button type="button" aria-label="Next clients" disabled={currentRegisterPage >= registerPageCount} onClick={() => setRegisterPage(currentRegisterPage + 1)}>Next →</button></div></footer>
           </section>
         </div>
       </section>
-    </main> : <main className="cp-app" onClickCapture={cancelRegisterReturn} onChangeCapture={cancelRegisterReturn}>
+    </main> : <main className={`cp-app${salesSubmissionMode ? "" : " cp-profile-theme"}`} onClickCapture={cancelRegisterReturn} onChangeCapture={cancelRegisterReturn}>
       <aside className="cp-sidebar">
         <div className="cp-logo"><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div>
         <CrmSidebarNav active={salesSubmissionMode ? "sales-submission" : "client-profile"} view="rep" />
@@ -1228,21 +1372,21 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
         <header className={`cp-topbar ${bookingOpen ? "focused" : ""}`}><div><span>{salesSubmissionMode ? "SALE SUBMISSION" : "CLIENT PROFILE"}</span><strong>{salesSubmissionMode ? "Review and submit the signed order." : `Preferred Name · ${clientName || "New Client"}`}</strong></div></header>
         <div className="cp-content">
           <section className="cp-hero">
-            <div><span>{leadStatus.toUpperCase()} · {salesSubmissionMode ? "SIGNED ORDER REVIEW" : leadBookedAt ? "MEETING BOOKED" : "CLIENT RECORD"}</span><h1>{salesSubmissionMode ? legalClientName : clientName}</h1><p>{salesSubmissionMode ? "Legal Name from the source document · check the signed sale information before handover." : "Client details, documents, activity and submission history."}</p></div>
+            <div><span>{leadStatus.toUpperCase()} · {salesSubmissionMode ? "SIGNED ORDER REVIEW" : leadBookedAt ? "MEETING BOOKED" : "CLIENT RECORD"}</span><h1>{salesSubmissionMode ? legalClientName : clientName}</h1><p>{salesSubmissionMode ? "Legal Name from the source document · check the signed sale information before handover." : `${clientRecordId} · ${selectedLeadId}`}</p></div>
           </section>
 
           {!salesSubmissionMode && <nav className="cp-client-actions" aria-label="Client actions">
             {returnToLeadId && <Link href={`/rep-leads?leadId=${encodeURIComponent(returnToLeadId)}`}>← Back to Lead Management</Link>}
             <button type="button" className="secondary" onClick={returnToRegister}>← All Clients</button>
-            <button type="button" className={bookingOpen ? "active" : ""} onClick={() => showProfileBooking(!bookingOpen)}>Book a Meeting <b>▦</b></button>
+            {!clientRecordId.startsWith("SAMPLE-") && <button type="button" className={bookingOpen ? "active" : ""} onClick={() => showProfileBooking(!bookingOpen)}>Book a Meeting <b>▦</b></button>}
             {bookingOpen && <button type="button" onClick={() => showProfileBooking(false)}>Back to Client Profile →</button>}
           </nav>}
 
           {!salesSubmissionMode && bookingOpen && <section className="cp-client-booking" id="book-meeting">
             <header><div><span>BOOK A MEETING</span><h2>Confirm an Available Time With {clientName}.</h2><p>Unavailable times are already blocked by another meeting.</p></div><b>Jack&apos;s Calendar</b></header>
-            <div className="cp-client-booking-date"><Field label="Meeting Date" required><input type="date" value={meetingDate} min={currentSydneyDateInput()} onChange={(event) => { setMeetingDate(event.target.value); setMeetingTime(""); }} /></Field>{leadBookedAt && <p><b>Current booking</b>{new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short" }).format(new Date(leadBookedAt))}</p>}</div>
-            <div className="cp-client-time-slots" aria-label="Available meeting times">{clientMeetingTimes.map((time) => { const bookedBy = blockedClientMeetingSlots.get(time); return <button key={time} type="button" disabled={Boolean(bookedBy)} className={meetingTime === time ? "selected" : ""} onClick={() => setMeetingTime(time)}><strong>{new Intl.DateTimeFormat("en-AU", { hour: "numeric", minute: "2-digit" }).format(new Date(`${meetingDate}T${time}:00`))}</strong><span>{bookedBy ? "Booked" : "Available"}</span></button>; })}</div>
-            <footer><span>{meetingTime ? `${meetingDate} · ${meetingTime}` : "Choose an available time above."}</span><button type="button" disabled={!meetingTime} onClick={confirmClientMeeting}>Confirm Meeting</button></footer>
+            <div className="cp-client-booking-date"><Field label="Meeting Date · Sydney time" required><input type="date" value={meetingDate} min={currentSydneyDateInput()} onChange={(event) => { setMeetingDate(event.target.value); setMeetingTime(""); }} /></Field>{leadBookedAt && <p><b>Current booking</b>{formatAustralianDateTime(leadBookedAt)}</p>}</div>
+            <div className="cp-client-time-slots" aria-label="Available meeting times">{clientMeetingTimes.map((time) => { const booked = blockedClientMeetingSlots.has(time); return <button key={time} type="button" disabled={booked || !meetingDate || meetingDate < currentSydneyDateInput()} className={meetingTime === time ? "selected" : ""} onClick={() => setMeetingTime(time)}><strong>{time}</strong><span>{booked ? "Booked" : "Available"}</span></button>; })}</div>
+            <footer><span>{meetingTime ? `${meetingDate} · ${meetingTime}` : "Choose an available time above."}</span><button type="button" disabled={!meetingTime} onClick={reviewClientMeeting}>Review Meeting</button></footer>
           </section>}
 
           {!bookingOpen && <div className={`cp-layout${salesSubmissionMode ? "" : " cp-layout-with-navigation"}`}>
@@ -1254,10 +1398,11 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                   const selected = section.key === activeSection;
                   return (
                     <button type="button" key={section.key} disabled={locked} aria-current={selected ? "step" : undefined}
+                      data-complete={!locked && complete ? "" : undefined}
                       aria-label={locked ? `${section.short} locked until the deal is won and submitted` : section.short}
                       className={locked ? "locked" : selected ? "active" : complete ? "complete" : ""}
                       onClick={() => openProfileSection(section.key)}>
-                      <b aria-hidden="true">{locked ? "🔒" : selected || complete ? "✓" : index + 1}</b><span>{section.short}</span>
+                      <b aria-hidden="true">{locked ? "🔒" : complete ? "✓" : index + 1}</b><span>{section.short}</span>
                     </button>
                   );
                 })}
@@ -1269,12 +1414,13 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
               </nav>
             )}
             <div className={`cp-profile-body ${activeSection === "submission" ? "submission-view" : activeSection === "documents" ? "documents-view" : "profile-view"}`}>
-              <section className="cp-card" key={activeSection}>{sectionBody()}{!salesSubmissionMode && !["activity", "submission", "installation-progress"].includes(activeSection) && <footer className="cp-actions"><button className="secondary" disabled={activeIndex === 0} onClick={() => goTo(activeIndex - 1)}>← Previous</button><span>{profileSaveMessage || (activeSection === "grid" && !nmiValidationComplete ? nmiError : activeSection === "documents" && !canViewSoldSections ? "Product and Price open after the deal is won and submitted." : `Saved under Preferred Name · ${clientName || "New Client"}`)}</span><button className="save" type="button" onClick={saveCurrentProfile}>Save</button><button className="primary" disabled={activeIndex === sections.length - 1 || (activeSection === "grid" && !nmiValidationComplete) || (activeSection === "documents" && !canViewSoldSections)} onClick={() => { saveCurrentProfile(); goTo(activeIndex + 1); }}>Save &amp; Continue →</button></footer>}</section>
+              <section className="cp-card" key={activeSection}>{sectionBody()}{!salesSubmissionMode && !["activity", "submission", "installation-progress"].includes(activeSection) && <footer className="cp-actions"><button className="secondary" disabled={activeIndex === 0} onClick={() => goTo(activeIndex - 1)}>← Previous</button><span role="status">{profileSaveMessage || (activeSection === "grid" && !nmiValidationComplete ? nmiError : activeSection === "documents" && !canViewSoldSections ? "Product and Price open after the deal is won and submitted." : `Filed under ${clientName || "New Client"}`)}</span><button className="save" type="button" onClick={() => saveCurrentProfile()}>Save</button><button className="primary" disabled={activeIndex === sections.length - 1 || (activeSection === "grid" && !nmiValidationComplete) || (activeSection === "documents" && !canViewSoldSections)} onClick={() => saveCurrentProfile(() => goTo(activeIndex + 1))}>Save &amp; Continue →</button></footer>}</section>
             </div>
           </div>}
         </div>
         <div className="cp-watermark" aria-hidden="true">JACK · REP VIEW · {todaySydneyLabel}</div>
       </section>
+      {pendingChange && <ConfirmClientChange change={pendingChange} client={clientName} onCancel={() => setPendingChange(null)} />}
     </main>
   );
 }

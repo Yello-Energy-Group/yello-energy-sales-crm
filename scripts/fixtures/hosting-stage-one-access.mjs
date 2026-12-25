@@ -1707,7 +1707,8 @@ async function checkBrowser(ingress, provider, script, authNavigation) {
       assert.equal(await preferredName.inputValue(), newerName);
       assert.equal(await profileSave.locator(".cp-register-app").count(), 0);
       const savedName = await profileSave.evaluate((leadId) => {
-        const profiles = JSON.parse(localStorage.getItem("yeg-client-profile-register-review-v1") ?? "[]");
+        const register = JSON.parse(localStorage.getItem("yeg-client-profile-register-review-v1") ?? "[]");
+        const profiles = Array.isArray(register) ? register : [...register.revisions].reverse().map(entry => entry.profile).concat(register.profiles);
         return profiles.find((profile) => profile.leadId === leadId)?.preferredName;
       }, organizerLead.id);
       assert.equal(savedName, newerName);
