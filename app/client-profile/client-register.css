@@ -123,11 +123,13 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-flow button.acti
 .cp-register-search button.secondary:hover { background: var(--cp-accent-tint); }
 
 .cp-register-table { max-height: 480px; overflow: auto; border-block: 1px solid var(--cp-line); }
-.cp-register-table table { width: 100%; min-width: 930px; table-layout: fixed; border-spacing: 0; font-size: var(--crm-compact-text-size); }
-.cp-col-client { width: 244px; }
-.cp-col-system, .cp-col-status { width: 98px; }
-.cp-col-date { width: 136px; }
-.cp-col-action { width: 114px; }
+.cp-register-table table {
+  width: 100%;
+  min-width: 1470px;
+  table-layout: fixed;
+  border-spacing: 0;
+  font-size: var(--crm-compact-text-size);
+}
 .cp-register-table :is(th, td) {
   box-sizing: border-box;
   padding: 4px 8px;
@@ -281,6 +283,5 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(input, select, texta
   .cp-register-hero, .cp-register-panel > header { padding-inline: 12px; }
   .cp-register-hero-actions { width: 100%; }
   .cp-register-statuses, .cp-register-search, .cp-register-pagination { padding-inline: 9px; }
-  .cp-col-client { width: 222px; }
   .cp-register-table { max-height: 62vh; }
 }
