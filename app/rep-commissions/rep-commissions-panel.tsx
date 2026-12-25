@@ -70,7 +70,7 @@ export function RepCommissionsPanel({currentRep}: {currentRep:string}) {
   const payMonth = addCalendarMonths(selectedMonth, 2);
   const payMonthDate = new Date(`${payMonth}-01T12:00:00+11:00`);
 
-  return <div className={base.app} style={{display:"block",minHeight:0}}>
+  return <div className={`${base.app} ${styles.commsWorkspace}`} style={{display:"block",minHeight:0}}>
       <header className={base.topbar}><div><span>REP VIEW</span><strong>My Comms</strong></div><div className={base.period}><span>CURRENT COMMS CYCLE</span><strong>{monthLabel.format(selectedMonthDate)}</strong></div></header>
       <nav className={base.tabs} aria-label="Rep Comms workspace">
         <button type="button" className={activeTab === "comms" ? base.activeTab : ""} onClick={() => setActiveTab("comms")}>My Comms</button>
@@ -78,7 +78,7 @@ export function RepCommissionsPanel({currentRep}: {currentRep:string}) {
       </nav>
       <div className={base.content}>
         {activeTab === "comms" && <>
-          <section className={styles.hero}>
+          <section className={styles.commsHero}>
             <div><span>MY COMMS · {currentRep.toUpperCase()}</span><h1>Know What You Have Earned.</h1><p>Your original estimate stays visible. Accurate Comms appears after management completes the month and every sale is resolved.</p></div>
             <label><span>Comms Month</span><input type="month" value={selectedMonth} onChange={(event) => event.target.value && setSelectedMonth(event.target.value)} /></label>
           </section>

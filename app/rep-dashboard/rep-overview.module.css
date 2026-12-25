@@ -29,7 +29,10 @@
   border-color: var(--work-line) !important;
   color: var(--work-banner-ink) !important;
 }
-.dashboardPage[data-dashboard-theme] > section:global(.db-hero) :is(h1, span) { color: var(--work-banner-ink) !important; }
+.dashboardPage[data-dashboard-theme] > section:global(.db-hero) :is(h1, label > span),
+.dashboardPage[data-dashboard-theme] > section:global(.db-hero) > div:first-child > span {
+  color: var(--work-banner-ink) !important;
+}
 
 .heroActions { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
 .themePicker { display: grid; gap: 4px; font-size: 12px; font-weight: 750; }
@@ -164,7 +167,7 @@
   cursor: pointer;
 }
 .chart button[aria-pressed=true] { color: var(--overview-ink); background: var(--work-soft); font-weight: 800; }
-.chart button:disabled { opacity: .56; cursor: default; }
+.chart button:disabled { cursor: default; }
 .barTrack {
   display: flex;
   align-items: flex-end;
