@@ -102,16 +102,23 @@ export function RepCommissionsPanel({currentRep}: {currentRep:string}) {
           </section>
         </>}
         {activeTab === "rules" && <>
-          <section className={styles.rulesHero}><span>MY COMMS RULES</span><h1>Salary Comms · 4% to 5%</h1><p>Only the rules assigned to {currentRep} are shown here.</p></section>
-          <section className={styles.ruleGrid}>
-            <article><span>Standard Rate</span><strong>4%</strong><p>Applied to the approved eligible Comms base before the monthly target is confirmed.</p></article>
-            <article><span>Target Rate</span><strong>5%</strong><p>Applied under the approved monthly-target rule once the target outcome is confirmed.</p></article>
-            <article><span>Payment Cycle</span><strong>Second Month</strong><p>Sales from one month are scheduled for the pay cycle two calendar months later.</p></article>
-            <article><span>Weekly Rule</span><strong>Lowest Eligible Sale</strong><p>One lowest-Comms eligible sale per applicable week is Non-Payable at month-end.</p></article>
-            <article><span>Excluded</span><strong>Add-ons + EV</strong><p>System Add-ons and EV Charger value do not earn Comms.</p></article>
-            <article><span>Final Result</span><strong>Accurate</strong><p>Accurate Comms appears only after the month is balanced and unresolved reviews are cleared.</p></article>
+          <section className={styles.rulesHero}><h1>My Comms Rules</h1></section>
+          <section className={styles.rulePanel} aria-labelledby="general-comms-rules">
+            <h2 id="general-comms-rules">General Comms Rules</h2>
+            <div className={styles.ruleGrid}>
+              <article><h3>Commissionable amount</h3><p>Comms is based on the eligible part of the customer’s actual out-of-pocket sale price (OFP). STC and PRC rebates, system add-ons and EV chargers are excluded.</p></article>
+              <article><h3>Targets and exclusions</h3><p>Eligible orders count towards the monthly target before any Comms exclusions. Your assigned plan sets the rates and any exclusions that apply to you.</p></article>
+              <article><h3>Month-end confirmation</h3><p>Your original estimate stays visible. Comms is confirmed after management reviews the month and resolves outstanding sales.</p></article>
+              <article><h3>Payment in the third month</h3><p>Count the sale month as month one. Comms earned in January is paid in March, and February Comms is paid in April.</p></article>
+            </div>
           </section>
-          <aside className={base.safety}><strong>Your privacy</strong><span>You can see your own Comms and applicable rules only. Management GP, protected prices, other reps and approval calculations are not available in this view.</span></aside>
+          {currentRep === "Jack" && <section className={styles.rulePanel} aria-labelledby="jack-comms-rules">
+            <h2 id="jack-comms-rules">Jack’s Comms · Salary Plan</h2>
+            <div className={styles.ruleGrid}>
+              <article><h3>4% below target · 5% at or above target</h3><p>The same rates apply to PV-only, battery-only and combo sales.</p></article>
+              <article><h3>Two lowest-value sales excluded per month</h3><p>At month-end, the two lowest-value eligible sales are excluded from Comms. If fewer than two sales qualify, all are excluded. They still count towards Jack’s monthly target.</p></article>
+            </div>
+          </section>}
         </>}
       </div>
   </div>;
