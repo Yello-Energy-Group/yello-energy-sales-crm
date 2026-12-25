@@ -1173,7 +1173,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
         <div className="cp-content cp-register-content">
           <section className="cp-register-hero"><div><span>CLIENT REGISTER</span><h1>Every Client. One Clear Record.</h1><p>Client Profiles are created only from a successfully generated Lead. Profiles are filed under Preferred Name; Legal Name remains protected for the Sales Contract.</p></div><div className="cp-register-hero-actions"><Link className="lead-create" href="/lead-creation?mode=rep">+ Create New Lead</Link><Link className="calendar" href="/rep-leads?view=calendar">▦ Calendar View</Link></div></section>
           <section className="cp-register-panel">
-            <header><div><span>MY CLIENTS</span><h2>Open the client before taking the next action.</h2></div></header>
+            <header><h2>MY CLIENTS</h2></header>
             <nav className="cp-register-statuses" aria-label="Filter clients by status"><div>{([['All', 'All Status'], ['Leads', 'Active Leads'], ['Deal', 'Active Deals'], ['Sale', 'Won Deals'], ['Nurture', 'Nurture'], ['Lost', 'Lost']] as const).map(([stage, label]) => <button key={stage} type="button" aria-pressed={registerStage === stage} className={registerStage === stage ? "active" : ""} onClick={() => { setRegisterStage(stage); setRegisterPage(1); }}><span>{label}</span><strong>{stage === "All" ? matchingProfiles.length : matchingProfiles.filter(profile => profile.stage === stage).length}</strong></button>)}</div></nav>
             <form className="cp-register-search" onSubmit={event => {
               event.preventDefault();
