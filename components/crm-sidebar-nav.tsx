@@ -38,7 +38,6 @@ type CrmSidebarNavProps = {
   active: CrmNavPage;
   activeClass?: string;
   previewRep?: string;
-  activeWorkspace?: string;
   view: "management" | "rep";
 };
 
@@ -46,7 +45,6 @@ type NavItem = {
   id: string;
   key?: CrmNavPage;
   href?: string;
-  workspace?: string;
   icon?: string;
   label: string;
   status?: "inside" | "planned" | "on-hold";
@@ -159,13 +157,9 @@ const managementItems: NavGroup[] = [
 
 const repItems: NavGroup[] = [
   {
-    label: "1 · DASHBOARD",
+    label: "1 · CENTRAL VIEW",
     items: [
-      { id: "r-tasks", key: "rep", href: "/rep-dashboard?workspace=tasks", workspace: "tasks", label: "My Tasks" },
-      { id: "r-notes", key: "rep-notes", href: "/rep-dashboard?workspace=notes", workspace: "notes", label: "Notes" },
-      { id: "r-notifications", key: "rep-notifications", href: "/rep-dashboard?workspace=notifications", workspace: "notifications", label: "Notifications" },
-      { id: "r-calendar", key: "rep", href: "/rep-dashboard?workspace=calendar", workspace: "calendar", label: "Calendar" },
-      { id: "r-comms", key: "commissions", href: "/rep-dashboard?workspace=comms", workspace: "comms", label: "Comms" },
+      { id: "r-dashboard", key: "rep", href: "/rep-dashboard", label: "Dashboard" },
     ],
   },
   {
@@ -211,30 +205,29 @@ function withPreviewRep(href: string, rep?: string) {
   return `${path}${path.includes("?") ? "&" : "?"}rep=${encodeURIComponent(rep)}${fragment ? "#" + fragment : ""}`;
 }
 
-export function CrmSidebarNav({ active, activeClass = "active", view, previewRep, activeWorkspace = "tasks" }: CrmSidebarNavProps) {
+export function CrmSidebarNav({ active, activeClass = "active", view, previewRep }: CrmSidebarNavProps) {
   const items = view === "management" ? managementItems : repItems;
   const repIcon = view === "rep" ? <span className="crm-nav-rectangle" aria-hidden="true" /> : null;
   const calculatorActive = active === "stc-calculator" || active === "prc-calculator" || active === "finance-calculator";
   const classFor = (key: CrmNavPage) => key === active || (key === "finance-calculator" && calculatorActive) ? activeClass : undefined;
   const itemClass = (item: NavItem) => {
-    if (item.workspace && active === "rep") return item.workspace === activeWorkspace ? activeClass : undefined;
-    if (item.key === "rep") return undefined;
+    if (item.key === "rep" && ["rep-notes", "rep-notifications", "commissions"].includes(active)) return activeClass;
     if (item.key === "quick-price" && view === "rep" && calculatorActive) return activeClass;
     return item.key ? classFor(item.key) : undefined;
   };
 
   const itemHref = (item: NavItem, href: string) =>
-    item.workspace || ["deals", "site-assessment", "sales-performance"].includes(item.key ?? "")
+    ["rep", "deals", "site-assessment", "sales-performance"].includes(item.key ?? "")
       ? withPreviewRep(href, view === "rep" ? previewRep : undefined)
       : href;
 
   return (
     <nav className={`crm-view-${view}`} aria-label={`${view === "management" ? "Management" : "Rep"} CRM navigation`}>
-      <span className="crm-nav-label">{view === "rep" ? "CENTRAL VIEW" : "1 · DASHBOARDS"}</span>
+      {view === "management" && <span className="crm-nav-label">1 · DASHBOARDS</span>}
       <Link href="/management-dashboard" className={`crm-nav-pinned ${view === "management" ? "crm-nav-pinned-active" : ""}`}><span aria-hidden="true">{repIcon ?? "▣"}</span>Management View</Link>
       <Link href={withPreviewRep("/rep-dashboard", previewRep)} className={`crm-nav-pinned ${view === "rep" ? "crm-nav-pinned-active" : ""}`}><span aria-hidden="true">{repIcon ?? "▶"}</span>Rep View</Link>
       {items.map((group) => (
-        <details className="crm-nav-section" open={group.items.some((item) => Boolean(itemClass(item)) || (active === "rep" && Boolean(item.workspace)))} key={`${view}-${group.label}`}>
+        <details className="crm-nav-section" open={group.items.some((item) => Boolean(itemClass(item)))} key={`${view}-${group.label}`}>
           <summary className="crm-nav-group"><span>{repIcon}{group.label}</span><b aria-hidden="true">⌄</b></summary>
           <div className="crm-nav-links">
             {group.items.map((item) => item.href && item.key ? (

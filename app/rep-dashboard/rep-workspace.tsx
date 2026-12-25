@@ -23,7 +23,7 @@ function tabFor(query: string): WorkspaceTab {
 const displayDate = (value: string) => new Date(value).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" });
 const dayKey = (date: Date) => date.toLocaleDateString("en-CA", { year:"numeric", month:"2-digit", day:"2-digit" });
 
-export function RepWorkspace({rep, query, onWorkspaceChange}: {rep: string; query: string; onWorkspaceChange: (workspace: string) => void}) {
+export function RepWorkspace({rep, query}: {rep: string; query: string}) {
   const [tab, setTab] = useState<WorkspaceTab>(() => tabFor(query));
   const [filter, setFilter] = useState("Assigned to me");
   const [search, setSearch] = useState("");
@@ -76,13 +76,13 @@ export function RepWorkspace({rep, query, onWorkspaceChange}: {rep: string; quer
   });
   const events = rows.filter(r => r.calendar && (!selectedDay || dayKey(new Date(r.calendar)) === selectedDay)).sort((a,b) => a.calendar!.localeCompare(b.calendar!));
   const upcoming = rows.filter(r => r.reminder && !r.done).sort((a,b) => a.reminder!.localeCompare(b.reminder!));
-  function select({ key, view }: typeof tabs[number]) { setTab(view); setSearch(""); setFilter(view === "Notes" ? "All notes" : "Assigned to me"); onWorkspaceChange(key); }
+  function select(view: typeof tabs[number]["view"]) { setTab(view); setSearch(""); setFilter(view === "Notes" ? "All notes" : "Assigned to me"); }
   function row(r: DealWorkItem, detail: string) {
     return <article key={r.id}><div><Link href={workLink(r)}>{r.client}</Link><p>{detail}</p></div>
       {tab === "Tasks" && <button onClick={() => writeDealWork({...r,done:!r.done,changes:[...(r.changes || []),{at:new Date().toISOString(),done:!r.done}]})}>{r.done ? "Reopen" : "Complete"}</button>}</article>;
   }
   return <><section id="rep-workspace" className={styles.workspace} aria-label="My workspace"><h2>My workspace</h2>
-    <nav aria-label="Workspace views">{tabs.map(t => <button key={t.key} aria-pressed={t.view===tab} onClick={() => select(t)}>{t.label}</button>)}</nav>
+    <nav aria-label="Workspace views">{tabs.map(t => <button key={t.key} aria-pressed={t.view===tab} onClick={() => select(t.view)}>{t.label}</button>)}</nav>
     {origin && <div id="deal-action"><DealAction {...origin} /></div>}
     {tab === "Commissions" ? null : tab === "Overview" || tab === "Calendar" ? <div className={tab === "Overview" ? styles.overview : undefined}>
       <section id="rep-calendar"><h3>Calendar</h3><label>Show date <input type="date" value={selectedDay} onChange={e=>setDay(e.target.value)} /></label>

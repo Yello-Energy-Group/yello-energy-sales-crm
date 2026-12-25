@@ -62,8 +62,9 @@ const managementDeals = managementNav.slice(managementNav.indexOf('label: "4 · 
 assert.match(managementDeals, /label: "Proposal Templates"[\s\S]*?label: "Deal Management"/, "Management Proposal Templates must appear before Deal Management");
 assert.doesNotMatch(nav, /Board · Follow-ups/, "Board and Follow-ups must be hidden from the sidebar");
 assert.deepEqual([...repNav.matchAll(/label: "\d · ([A-Z ]+)"/g)].map((match) => match[1]), [
-  "DASHBOARD", "SALES MATRIX", "PRICE MATRIX", "CONTROL MATRIX", "KNOWLEDGE MATRIX",
+  "CENTRAL VIEW", "SALES MATRIX", "PRICE MATRIX", "CONTROL MATRIX", "KNOWLEDGE MATRIX",
 ]);
+assert.match(repNav, /1 · CENTRAL VIEW[\s\S]*?href: "\/rep-dashboard", label: "Dashboard"[\s\S]*?2 · SALES MATRIX/);
 assert.match(repNav, /4 · CONTROL MATRIX[\s\S]*?label: "My Approval Requests"[\s\S]*?5 · KNOWLEDGE MATRIX/);
 assert.match(repNav, /5 · KNOWLEDGE MATRIX[\s\S]*?label: "Documents"[\s\S]*?label: "Training"[\s\S]*?label: "Product Database"/);
 assert.match(repNav, /label: "Price List", status: "on-hold"/);
