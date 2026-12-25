@@ -1,0 +1,148 @@
+.heroActions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.heroActions a {
+  padding: 9px 12px;
+  color: #eaf6ff;
+  background: #103c58;
+  border: 1px solid #557991;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.heroActions a:last-child { color: #102337; background: #ffc400; border-color: #ffc400; }
+.heroActions a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.overview {
+  --overview-ink: #142c45;
+  --overview-muted: #53677b;
+  --overview-line: #dce6ee;
+  --overview-teal: #107866;
+  display: grid;
+  gap: 24px;
+  margin-top: 24px;
+  color: var(--overview-ink);
+}
+
+.section { display: grid; gap: 12px; min-width: 0; }
+.sectionHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.sectionHeader h2, .previewPanel h2 { margin: 0; font-size: 18px; line-height: 1.25; }
+.sectionHeader p, .sectionHeader > span { margin: 4px 0 0; color: var(--overview-muted); font-size: 14px; }
+.targetGrid, .previewGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+.targetCard, .chartPanel, .previewPanel, .ratePanel {
+  min-width: 0;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid var(--overview-line);
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(20, 44, 69, .045);
+}
+.targetCard { border-top: 3px solid var(--overview-teal); }
+.targetCard:nth-child(2) { border-top-color: #7c92ae; }
+.targetCard h3, .ratePanel h3 { margin: 0 0 8px; color: var(--overview-ink); font-size: 14px; }
+.targetCard > strong, .ratePanel > strong { display: block; font-size: clamp(26px, 3vw, 40px); line-height: 1; font-variant-numeric: tabular-nums; }
+.targetCard p, .ratePanel p { margin: 8px 0 0; color: var(--overview-muted); }
+.targetBottom { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--overview-line); }
+.targetBottom > span { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; color: var(--overview-muted); }
+.targetBottom b { color: var(--overview-ink); }
+.targetBottom progress { width: 100%; height: 8px; accent-color: var(--overview-teal); }
+.targetBottom small { font-size: var(--crm-compact-text-size); }
+
+.periodControls, .segmented { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.segmented { padding: 3px; background: #edf3f7; border-radius: 8px; }
+.periodControls button, .periodControls select {
+  min-height: 32px;
+  padding: 5px 10px;
+  color: var(--overview-ink);
+  background: #fff;
+  border: 1px solid var(--overview-line);
+  border-radius: 6px;
+  font-size: 13px;
+}
+.periodControls button { cursor: pointer; border-color: transparent; background: transparent; }
+.periodControls button[aria-pressed=true] { color: #fff; background: var(--overview-ink); font-weight: 700; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 16px 0 6px; color: var(--overview-muted); font-size: 13px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend span::before { content: ""; width: 10px; height: 9px; border-radius: 2px; background: var(--overview-teal); }
+.legend span:nth-child(2)::before { background: #abc6df; }
+.chartScroll { overflow-x: auto; }
+.chart { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.chart button {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 4px 6px;
+  color: var(--overview-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  text-align: center;
+  font-size: var(--crm-compact-text-size);
+  cursor: pointer;
+}
+.chart button[aria-pressed=true] { color: var(--overview-ink); background: #eaf5f2; font-weight: 800; }
+.chart button:disabled { opacity: .56; cursor: default; }
+.barTrack {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  height: 125px;
+  padding: 8px 3px 0;
+  border-bottom: 1px solid #bbcddd;
+  background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), #e5edf4 calc(25% - 1px) 25%);
+}
+.barTrack i { width: 30%; max-width: 20px; border-radius: 4px 4px 0 0; }
+.actualBar { background: var(--overview-teal); }
+.targetBar { background: #abc6df; }
+.periodResult {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: #f2f6fa;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.periodResult span { color: var(--overview-muted); }
+.periodResult b { color: var(--overview-ink); }
+
+.previewPanel { padding: 14px 16px; }
+.previewPanel > header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.previewPanel h2 { font-size: 15px; }
+.previewPanel > header a { color: #0b6656; font-size: var(--crm-compact-text-size); font-weight: 700; white-space: nowrap; }
+.previewRows { margin: 10px 0 0; padding: 0; list-style: none; }
+.previewRows li { display: flex; align-items: start; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid #e7edf3; }
+.previewRows a { display: grid; min-width: 0; gap: 2px; color: var(--overview-ink); line-height: 1.35; text-decoration: none; }
+.previewRows a:hover strong { text-decoration: underline; }
+.previewRows strong { overflow-wrap: anywhere; font-size: 14px; }
+.previewRows a span { display: -webkit-box; overflow: hidden; color: var(--overview-muted); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.previewRows small { color: var(--overview-muted); text-align: right; font-size: var(--crm-compact-text-size); }
+.count { color: var(--overview-teal); font-variant-numeric: tabular-nums; }
+.empty { margin: 12px 0 0; color: var(--overview-muted); font-size: 14px; }
+.ratePanel { background: #f2f7fb; }
+.ratePanel > strong { font-size: 29px; }
+.ratePanel p { overflow-wrap: anywhere; }
+.overview button:focus-visible, .overview a:focus-visible, .overview select:focus-visible {
+  outline: 2px solid var(--overview-teal);
+  outline-offset: 2px;
+}
+
+@media (min-width: 1220px) {
+  .previewGrid:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .targetGrid, .previewGrid { grid-template-columns: minmax(0, 1fr); }
+  .targetCard, .chartPanel, .previewPanel, .ratePanel { padding: 14px; }
+  .barTrack { height: 96px; }
+}
