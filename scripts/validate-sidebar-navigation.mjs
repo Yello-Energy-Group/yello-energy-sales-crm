@@ -32,12 +32,8 @@ for (const [label, href] of [
   ["Lead Form", "/lead-creation"],
   ["Client Profile", "/client-profile"],
   ["Client Activity Log", "/client-activity"],
-  ["Approved Price Sheet", "/"],
   ["Approval Centre", "/approvals"],
   ["Training & Assessments", "/rep-tools"],
-  ["Inventory", "/inventory"],
-  ["Contractors & Technicians", "/contractors"],
-  ["Management Pricing & GP Protection", "/gp-protection"],
   ["Quote Custom — Easy", "/quick-price"],
   ["Price Match Calculator", "/price-match"],
   ["STC Calculator", "/stc-calculator"],
@@ -52,13 +48,21 @@ for (const [label, href] of [
 }
 
 assert.match(nav, /href=\{previewRep \? `\/rep-dashboard\?rep=\$\{encodeURIComponent\(previewRep\)\}` : "\/rep-dashboard"\}/);
-assert.match(nav, /id: "m-gp", key: "gp-protection", href: "\/gp-protection", icon: "◇", label: "Management Pricing & GP Protection"/);
 assert.match(nav, /const managementItems/);
-for (const section of ["CLIENT PROFILE", "LEAD MANAGEMENT", "DEAL MANAGEMENT", "PRICING & GP", "CALCULATORS", "APPROVALS", "SALES SUBMISSION", "COMMUNICATION", "DOCUMENTS & TRAINING", "REPORTS", "COMMS MANAGEMENT"]) {
+const managementNav = nav.slice(nav.indexOf("const managementItems"), nav.indexOf("const repItems"));
+assert.doesNotMatch(managementNav, /PRICING & GP|href: "\/(?:gp-protection|inventory|extras-addons|contractors)"/, "Management Pricing & GP must be hidden from the sidebar");
+for (const section of ["CLIENT PROFILE", "LEAD MANAGEMENT", "DEAL MANAGEMENT", "CALCULATORS", "APPROVALS", "SALES SUBMISSION", "COMMUNICATION", "DOCUMENTS & TRAINING", "REPORTS", "COMMS MANAGEMENT"]) {
   assert.ok(nav.includes(section), `${section} is missing from the Aaina sidebar hierarchy`);
 }
 assert.match(nav, /const repItems/);
-assert.ok(!nav.slice(nav.indexOf("const repItems"), nav.indexOf("export function")).includes("/client-activity"), "The rep workspace must not expose the management Activity Log");
+const repNav = nav.slice(nav.indexOf("const repItems"), nav.indexOf("export function"));
+assert.ok(!repNav.includes("/client-activity"), "The rep workspace must not expose the management Activity Log");
+assert.doesNotMatch(repNav, /label: "5 · PRICING"|href: "\/"/, "Rep Pricing must be hidden from the sidebar");
+
+for (const [page, href] of [["management-dashboard", "/gp-protection"], ["rep-dashboard", "/"]]) {
+  const dashboard = await readFile(new URL(`../app/${page}/page.tsx`, import.meta.url), "utf8");
+  assert.ok(!dashboard.includes(`href="${href}"`), `${page} must hide the pricing shortcut`);
+}
 
 for (const page of pages) {
   const source = await readFile(new URL(page, import.meta.url), "utf8");

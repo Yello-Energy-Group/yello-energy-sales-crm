@@ -83,15 +83,6 @@ const managementItems: NavGroup[] = [
     ],
   },
   {
-    label: "5 · PRICING & GP",
-    items: [
-      { id: "m-gp", key: "gp-protection", href: "/gp-protection", icon: "◇", label: "Management Pricing & GP Protection" },
-      { id: "m-inventory", key: "inventory", href: "/inventory", icon: "▦", label: "Inventory" },
-      { id: "m-addons", key: "extras-addons", href: "/extras-addons", icon: "+", label: "Extras & Add-ons" },
-      { id: "m-labour", key: "contractors", href: "/contractors", icon: "⚒", label: "Contractors & Technicians" },
-    ],
-  },
-  {
     label: "6 · CALCULATORS",
     items: [
       { id: "m-price-match", key: "price-match", href: "/price-match", icon: "≈", label: "Price Match Calculator" },
@@ -183,13 +174,6 @@ const repItems: NavGroup[] = [
       { id: "r-deals", key: "deals", href: "/deals", icon: "◇", label: "My Deal Management" },
       { id: "r-deal-steps", icon: "└", label: "Board · Follow-ups · Proposals", status: "inside" },
       { id: "r-proposal-templates", key: "proposal-templates", href: "/proposal-templates", icon: "▤", label: "Proposal Templates" },
-    ],
-  },
-  {
-    label: "5 · PRICING",
-    items: [
-      { id: "r-pricing", key: "pricing", href: "/", icon: "◎", label: "Approved Price Sheet" },
-      { id: "r-pricing-rule", icon: "i", label: "No Cost or GP Visibility", status: "inside" },
     ],
   },
   {
