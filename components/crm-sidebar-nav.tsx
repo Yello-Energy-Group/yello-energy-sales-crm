@@ -10,7 +10,6 @@ export type CrmNavPage =
   | "sales-submission"
   | "deals"
   | "site-assessment"
-  | "sales-performance"
   | "reactivation"
   | "proposal-templates"
   | "activity"
@@ -186,7 +185,6 @@ const repItems: NavGroup[] = [
     items: [
       { id: "r-approvals", key: "approvals", href: "/approvals", label: "My Approval Requests" },
       { id: "r-access", key: "my-access", href: "/my-access?role=Sales%20Rep", label: "My Access" },
-      { id: "r-performance", key: "sales-performance", href: "/deals?workspace=performance#sales-performance", label: "My Performance" },
     ],
   },
   {
@@ -217,7 +215,7 @@ export function CrmSidebarNav({ active, activeClass = "active", view, previewRep
   };
 
   const itemHref = (item: NavItem, href: string) =>
-    ["rep", "deals", "site-assessment", "sales-performance"].includes(item.key ?? "")
+    ["rep", "deals", "site-assessment"].includes(item.key ?? "")
       ? withPreviewRep(href, view === "rep" ? previewRep : undefined)
       : href;
 
