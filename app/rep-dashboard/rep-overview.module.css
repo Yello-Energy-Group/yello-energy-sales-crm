@@ -1,16 +1,22 @@
+.dashboardPage {
+  --rep-dashboard-accent: #fa8020;
+  --rep-dashboard-on-accent: #351b05;
+}
+
+.dashboardPage > :global(.db-hero) { border-bottom: 4px solid var(--rep-dashboard-accent); }
+
 .heroActions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .heroActions a {
   padding: 9px 12px;
-  color: #eaf6ff;
-  background: #103c58;
-  border: 1px solid #557991;
+  color: var(--rep-dashboard-on-accent);
+  background: var(--rep-dashboard-accent);
+  border: 1px solid var(--rep-dashboard-accent);
   border-radius: 6px;
   font-size: 13px;
   font-weight: 800;
   text-decoration: none;
   white-space: nowrap;
 }
-.heroActions a:last-child { color: #102337; background: #ffc400; border-color: #ffc400; }
 .heroActions a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 .overview {
@@ -44,7 +50,7 @@
   border-radius: 12px;
   box-shadow: 0 3px 12px rgba(20, 44, 69, .045);
 }
-.targetCard { border-top: 3px solid var(--overview-teal); }
+.targetCard { border-top: 3px solid var(--rep-dashboard-accent); }
 .targetCard:nth-child(2) { border-top-color: #7c92ae; }
 .targetCard h3, .ratePanel h3 { margin: 0 0 8px; color: var(--overview-ink); font-size: 14px; }
 .targetCard > strong, .ratePanel > strong { display: block; font-size: clamp(26px, 3vw, 40px); line-height: 1; font-variant-numeric: tabular-nums; }
@@ -70,7 +76,7 @@
 .periodControls button[aria-pressed=true] { color: #fff; background: var(--overview-ink); font-weight: 700; }
 .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 16px 0 6px; color: var(--overview-muted); font-size: 13px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
-.legend span::before { content: ""; width: 10px; height: 9px; border-radius: 2px; background: var(--overview-teal); }
+.legend span::before { content: ""; width: 10px; height: 9px; border-radius: 2px; background: var(--rep-dashboard-accent); }
 .legend span:nth-child(2)::before { background: #abc6df; }
 .chartScroll { overflow-x: auto; }
 .chart { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
@@ -87,7 +93,7 @@
   font-size: var(--crm-compact-text-size);
   cursor: pointer;
 }
-.chart button[aria-pressed=true] { color: var(--overview-ink); background: #eaf5f2; font-weight: 800; }
+.chart button[aria-pressed=true] { color: var(--overview-ink); background: #fff0e3; font-weight: 800; }
 .chart button:disabled { opacity: .56; cursor: default; }
 .barTrack {
   display: flex;
@@ -100,7 +106,7 @@
   background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), #e5edf4 calc(25% - 1px) 25%);
 }
 .barTrack i { width: 30%; max-width: 20px; border-radius: 4px 4px 0 0; }
-.actualBar { background: var(--overview-teal); }
+.actualBar { background: var(--rep-dashboard-accent); }
 .targetBar { background: #abc6df; }
 .periodResult {
   display: flex;
