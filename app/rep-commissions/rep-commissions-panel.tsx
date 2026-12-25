@@ -89,10 +89,10 @@ export function RepCommissionsPanel({currentRep}: {currentRep:string}) {
           </section>
           <section className={styles.commsNumbers} aria-label="My Comms totals">
             <article><span>Original Estimated Comms</span><strong>{money.format(estimated)}</strong><small>Locked from submitted sales</small></article>
-            <article className={styles.accurateCard}><span>Accurate Comms</span><strong>{money.format(accurate)}</strong><small>{accurate ? "Month-end confirmed" : "Pending month close"}</small></article>
-            <article className={styles.pendingCard}><span>Pending Comms</span><strong>{money.format(pending)}</strong><small>Working unpaid amount</small></article>
-            <article className={styles.paidCard}><span>Paid Comms</span><strong>{money.format(paid)}</strong><small>Confirmed payment records only</small></article>
-            <article className={styles.payPeriodCard}><span>This Month Pay Period</span><strong>{shortMonthLabel.format(payMonthDate)}</strong><small title="Exact payroll date to be confirmed">Payroll date unconfirmed</small></article>
+            <article><span>Accurate Comms</span><strong>{money.format(accurate)}</strong><small>{accurate ? "Month-end confirmed" : "Pending month close"}</small></article>
+            <article><span>Pending Comms</span><strong>{money.format(pending)}</strong><small>Working unpaid amount</small></article>
+            <article><span>Paid Comms</span><strong>{money.format(paid)}</strong><small>Confirmed payment records only</small></article>
+            <article><span>This Month Pay Period</span><strong>{shortMonthLabel.format(payMonthDate)}</strong><small title="Exact payroll date to be confirmed">Payroll date unconfirmed</small></article>
           </section>
           <section className={styles.register}>
             <header><div><span>{monthLabel.format(selectedMonthDate).toUpperCase()}</span><h2>My Comms Sales</h2></div><p>Only your records are shown. Management pricing, GP and team Comms remain private.</p></header>
