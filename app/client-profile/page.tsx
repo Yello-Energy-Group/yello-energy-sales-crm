@@ -1321,6 +1321,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
             </form>
             <div className="cp-register-table" role="region" aria-label="Scrollable client register" tabIndex={0}>
               <table aria-label="Client profiles">
+                <colgroup><col className="cp-client-column" /><col span={6} /></colgroup>
                 <thead><tr>{["Client Name / Contact", "System", "Status", "Creation Date", "Last Notes", "Lead Activity", "View Details"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
                 <tbody>{visibleRegisterProfiles.map((profile) => {
                   const name = profile.preferredName || "New Client";

@@ -130,6 +130,7 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-flow button.acti
   border-spacing: 0;
   font-size: var(--crm-compact-text-size);
 }
+.cp-client-column { width: 252px; }
 .cp-register-table :is(th, td) {
   box-sizing: border-box;
   padding: 4px 8px;
