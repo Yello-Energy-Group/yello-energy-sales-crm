@@ -1322,7 +1322,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
             <div className="cp-register-table" role="region" aria-label="Scrollable client register" tabIndex={0}>
               <table aria-label="Client profiles">
                 <colgroup><col className="cp-col-client" /><col className="cp-col-system" /><col className="cp-col-status" /><col className="cp-col-date" /><col /><col className="cp-col-date" /><col className="cp-col-action" /></colgroup>
-                <thead><tr>{["Client Name / Lead ID / Contact", "System", "Status", "Creation Date", "Last Notes", "Lead Activity", "View Details"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                <thead><tr>{["Client Name / Contact", "System", "Status", "Creation Date", "Last Notes", "Lead Activity", "View Details"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
                 <tbody>{visibleRegisterProfiles.map((profile) => {
                   const name = profile.preferredName || "New Client";
                   const phone = (profile.phone ?? "").replace(/[^+\d]/g, "");
@@ -1338,8 +1338,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                   ];
                   return <tr key={profile.clientId}>
                     <th scope="row"><div className="cp-register-client">
-                      <button type="button" className="cp-client-name" onClick={openClient} title={name}>{name}</button>
-                      <small title={`${profile.clientId} · ${profile.leadId || "Lead ID pending"}`}>{profile.leadId || profile.clientId}{profile.isSample ? " · SAMPLE" : ""}</small>
+                      <button type="button" className="cp-client-name" onClick={openClient} title={!profile.isSample && profile.leadId ? `${name} · ${profile.leadId}` : name}>{name}</button>
                       <div className="cp-client-icons" role="group" aria-label={`Contact ${name}`}>
                         {contacts.map(({ label, icon, href }) => href
                           ? <a key={label} href={href} aria-label={`${label} · ${name}`} title={label}>{icon}</a>

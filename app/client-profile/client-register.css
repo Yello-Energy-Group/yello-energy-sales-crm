@@ -123,10 +123,10 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-flow button.acti
 .cp-register-search button.secondary:hover { background: var(--cp-accent-tint); }
 
 .cp-register-table { max-height: 480px; overflow: auto; border-block: 1px solid var(--cp-line); }
-.cp-register-table table { width: 100%; min-width: 870px; table-layout: fixed; border-spacing: 0; font-size: var(--crm-compact-text-size); }
-.cp-col-client { width: 175px; }
+.cp-register-table table { width: 100%; min-width: 930px; table-layout: fixed; border-spacing: 0; font-size: var(--crm-compact-text-size); }
+.cp-col-client { width: 244px; }
 .cp-col-system, .cp-col-status { width: 98px; }
-.cp-col-date { width: 118px; }
+.cp-col-date { width: 136px; }
 .cp-col-action { width: 114px; }
 .cp-register-table :is(th, td) {
   box-sizing: border-box;
@@ -147,7 +147,7 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-register-table thead th {
   background: #f2e7df;
   font-weight: 800;
 }
-.cp-register-table tbody tr { --cp-row: #fff; height: 61px; }
+.cp-register-table tbody tr { --cp-row: #fff; height: 42px; }
 .cp-register-table tbody tr:nth-child(even) { --cp-row: #fcfaf8; }
 .cp-register-table tbody tr:hover { --cp-row: #fcf1e9; }
 .cp-register-table tbody :is(th, td) { background: var(--cp-row); }
@@ -155,19 +155,17 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-register-table thead th {
 .cp-register-table thead th:first-child { z-index: 3; }
 .cp-register-table tbody th { z-index: 1; }
 .cp-register-table tbody :is(th, td) { padding-block: 2px; }
-.cp-register-client { min-width: 0; display: grid; justify-items: center; gap: 1px; }
-.cp-register-client > small {
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--cp-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--crm-compact-text-size);
-  font-weight: 500;
+.cp-register-table td { white-space: nowrap; }
+.cp-register-client {
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
 }
 .cp-client-name {
   display: block;
-  max-width: 100%;
+  min-width: 0;
   padding: 0 1px;
   overflow: hidden;
   border: 0;
@@ -180,7 +178,7 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-register-table thead th {
   cursor: pointer;
 }
 .cp-client-name:hover { text-decoration: underline; }
-.cp-client-icons { display: flex; gap: 5px; }
+.cp-client-icons { display: flex; flex-shrink: 0; gap: 5px; }
 .cp-client-icons > :is(a, span) {
   width: 22px;
   height: 22px;
@@ -283,6 +281,6 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(input, select, texta
   .cp-register-hero, .cp-register-panel > header { padding-inline: 12px; }
   .cp-register-hero-actions { width: 100%; }
   .cp-register-statuses, .cp-register-search, .cp-register-pagination { padding-inline: 9px; }
-  .cp-col-client { width: 155px; }
+  .cp-col-client { width: 222px; }
   .cp-register-table { max-height: 62vh; }
 }
