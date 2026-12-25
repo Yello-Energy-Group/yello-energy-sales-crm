@@ -28,7 +28,7 @@ export default function ProposalTemplatesWorkspace({ initialView }: { initialVie
   const pageOrder = [...template.corePages.slice(0, 3), ...assessmentPages, ...template.corePages.slice(3)];
 
   return <main className={styles.app}>
-    <aside className={styles.sidebar}><div className={styles.logo}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div><CrmSidebarNav active="proposal-templates" view={view} /></aside>
+    <aside className={styles.sidebar}><div className={styles.logo}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div><CrmSidebarNav active={view === "rep" ? "site-assessment" : "proposal-templates"} view={view} /></aside>
     <section className={styles.workspace}>
       <header className={styles.topbar}><div><span>DEAL MANAGEMENT</span><strong>Proposal Template Library</strong></div><div className={styles.switch}><button className={view === "rep" ? styles.active : ""} onClick={() => setView("rep")}>Rep view</button><button className={view === "management" ? styles.active : ""} onClick={() => setView("management")}>Management</button></div></header>
       <div className={styles.content}>

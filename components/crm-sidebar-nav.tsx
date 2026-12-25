@@ -47,7 +47,7 @@ type NavItem = {
   key?: CrmNavPage;
   href?: string;
   workspace?: string;
-  icon: string;
+  icon?: string;
   label: string;
   status?: "inside" | "planned" | "on-hold";
 };
@@ -161,47 +161,46 @@ const repItems: NavGroup[] = [
   {
     label: "1 · DASHBOARD",
     items: [
-      { id: "r-tasks", key: "rep", href: "/rep-dashboard?workspace=tasks", workspace: "tasks", icon: "✓", label: "My Tasks" },
-      { id: "r-notes", key: "rep-notes", href: "/rep-dashboard?workspace=notes", workspace: "notes", icon: "▤", label: "Notes" },
-      { id: "r-notifications", key: "rep-notifications", href: "/rep-dashboard?workspace=notifications", workspace: "notifications", icon: "●", label: "Notifications" },
-      { id: "r-calendar", key: "rep", href: "/rep-dashboard?workspace=calendar", workspace: "calendar", icon: "▦", label: "Calendar" },
-      { id: "r-comms", key: "commissions", href: "/rep-dashboard?workspace=comms", workspace: "comms", icon: "%", label: "Comms" },
+      { id: "r-tasks", key: "rep", href: "/rep-dashboard?workspace=tasks", workspace: "tasks", label: "My Tasks" },
+      { id: "r-notes", key: "rep-notes", href: "/rep-dashboard?workspace=notes", workspace: "notes", label: "Notes" },
+      { id: "r-notifications", key: "rep-notifications", href: "/rep-dashboard?workspace=notifications", workspace: "notifications", label: "Notifications" },
+      { id: "r-calendar", key: "rep", href: "/rep-dashboard?workspace=calendar", workspace: "calendar", label: "Calendar" },
+      { id: "r-comms", key: "commissions", href: "/rep-dashboard?workspace=comms", workspace: "comms", label: "Comms" },
     ],
   },
   {
     label: "2 · SALES MATRIX",
     items: [
-      { id: "r-client", key: "client-profile", href: "/client-profile", icon: "◆", label: "Client Profile" },
-      { id: "r-lead-form", key: "lead-creation", href: "/lead-creation?mode=rep", icon: "+", label: "Lead Form" },
-      { id: "r-leads", key: "rep-leads", href: "/rep-leads", icon: "●", label: "Prospect Source" },
-      { id: "r-deals", key: "deals", href: "/deals", icon: "◇", label: "Deal Source" },
-      { id: "r-site-assessment", key: "site-assessment", href: "/deals?workspace=assessment", icon: "▦", label: "Site Assessment" },
-      { id: "r-submission", key: "sales-submission", href: "/sales-submission", icon: "✓", label: "Sale Submission" },
-      { id: "r-proposal-templates", key: "proposal-templates", href: "/proposal-templates", icon: "▤", label: "Proposal Templates" },
+      { id: "r-client", key: "client-profile", href: "/client-profile", label: "Client Profile" },
+      { id: "r-lead-form", key: "lead-creation", href: "/lead-creation?mode=rep", label: "Lead Form" },
+      { id: "r-leads", key: "rep-leads", href: "/rep-leads", label: "Prospect Source" },
+      { id: "r-deals", key: "deals", href: "/deals", label: "Deal Source" },
+      { id: "r-site-assessment", key: "site-assessment", href: "/deals?workspace=assessment", label: "Site Assessment" },
+      { id: "r-submission", key: "sales-submission", href: "/sales-submission", label: "Sale Submission" },
     ],
   },
   {
     label: "3 · PRICE MATRIX",
     items: [
-      { id: "r-price-list", icon: "◎", label: "Price List", status: "on-hold" },
-      { id: "r-price-match", key: "price-match", href: "/price-match", icon: "≈", label: "Match Price" },
-      { id: "r-calculators", key: "quick-price", href: "/quick-price", icon: "∑", label: "Calculators" },
+      { id: "r-price-list", label: "Price List", status: "on-hold" },
+      { id: "r-price-match", key: "price-match", href: "/price-match", label: "Match Price" },
+      { id: "r-calculators", key: "quick-price", href: "/quick-price", label: "Calculators" },
     ],
   },
   {
     label: "4 · CONTROL MATRIX",
     items: [
-      { id: "r-approvals", key: "approvals", href: "/approvals", icon: "✓", label: "My Approval Requests" },
-      { id: "r-access", key: "my-access", href: "/my-access?role=Sales%20Rep", icon: "◉", label: "My Access" },
-      { id: "r-performance", key: "sales-performance", href: "/deals?workspace=performance#sales-performance", icon: "▤", label: "My Performance" },
+      { id: "r-approvals", key: "approvals", href: "/approvals", label: "My Approval Requests" },
+      { id: "r-access", key: "my-access", href: "/my-access?role=Sales%20Rep", label: "My Access" },
+      { id: "r-performance", key: "sales-performance", href: "/deals?workspace=performance#sales-performance", label: "My Performance" },
     ],
   },
   {
     label: "5 · KNOWLEDGE MATRIX",
     items: [
-      { id: "r-documents", icon: "□", label: "Documents", status: "planned" },
-      { id: "r-training", icon: "↗", label: "Training", status: "planned" },
-      { id: "r-database", key: "rep-database", href: "/rep-database", icon: "▦", label: "Product Database" },
+      { id: "r-documents", label: "Documents", status: "planned" },
+      { id: "r-training", label: "Training", status: "planned" },
+      { id: "r-database", key: "rep-database", href: "/rep-database", label: "Product Database" },
     ],
   },
 ];
@@ -214,6 +213,7 @@ function withPreviewRep(href: string, rep?: string) {
 
 export function CrmSidebarNav({ active, activeClass = "active", view, previewRep, activeWorkspace = "tasks" }: CrmSidebarNavProps) {
   const items = view === "management" ? managementItems : repItems;
+  const repIcon = view === "rep" ? <span className="crm-nav-rectangle" aria-hidden="true" /> : null;
   const calculatorActive = active === "stc-calculator" || active === "prc-calculator" || active === "finance-calculator";
   const classFor = (key: CrmNavPage) => key === active || (key === "finance-calculator" && calculatorActive) ? activeClass : undefined;
   const itemClass = (item: NavItem) => {
@@ -231,19 +231,19 @@ export function CrmSidebarNav({ active, activeClass = "active", view, previewRep
   return (
     <nav className={`crm-view-${view}`} aria-label={`${view === "management" ? "Management" : "Rep"} CRM navigation`}>
       <span className="crm-nav-label">{view === "rep" ? "CENTRAL VIEW" : "1 · DASHBOARDS"}</span>
-      <Link href="/management-dashboard" className={`crm-nav-pinned ${view === "management" ? "crm-nav-pinned-active" : ""}`}><span>▣</span>Management View</Link>
-      <Link href={withPreviewRep("/rep-dashboard", previewRep)} className={`crm-nav-pinned ${view === "rep" ? "crm-nav-pinned-active" : ""}`}><span>▶</span>Rep View</Link>
+      <Link href="/management-dashboard" className={`crm-nav-pinned ${view === "management" ? "crm-nav-pinned-active" : ""}`}><span aria-hidden="true">{repIcon ?? "▣"}</span>Management View</Link>
+      <Link href={withPreviewRep("/rep-dashboard", previewRep)} className={`crm-nav-pinned ${view === "rep" ? "crm-nav-pinned-active" : ""}`}><span aria-hidden="true">{repIcon ?? "▶"}</span>Rep View</Link>
       {items.map((group) => (
         <details className="crm-nav-section" open={group.items.some((item) => Boolean(itemClass(item)) || (active === "rep" && Boolean(item.workspace)))} key={`${view}-${group.label}`}>
-          <summary className="crm-nav-group"><span>{group.label}</span><b aria-hidden="true">⌄</b></summary>
+          <summary className="crm-nav-group"><span>{repIcon}{group.label}</span><b aria-hidden="true">⌄</b></summary>
           <div className="crm-nav-links">
             {group.items.map((item) => item.href && item.key ? (
               <Link href={itemHref(item, item.href)} className={`crm-nav-subitem ${itemClass(item) ?? ""}`} key={`${view}-${item.id}`}>
-                <span>{item.icon}</span><em>{item.label}</em>
+                <span aria-hidden="true">{repIcon ?? item.icon}</span><em>{item.label}</em>
               </Link>
             ) : (
               <span className={`crm-nav-static crm-nav-${item.status ?? "planned"}`} key={`${view}-${item.id}`}>
-                <i>{item.icon}</i><em>{item.label}</em><b>{item.status === "inside" ? "IN PAGE" : item.status === "on-hold" ? "ON HOLD" : "PLANNED"}</b>
+                <i aria-hidden="true">{repIcon ?? item.icon}</i><em>{item.label}</em><b>{item.status === "inside" ? "IN PAGE" : item.status === "on-hold" ? "ON HOLD" : "PLANNED"}</b>
               </span>
             ))}
           </div>

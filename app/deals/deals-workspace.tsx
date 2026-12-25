@@ -493,7 +493,10 @@ function Assessment({ deal, deals, onSelect, management, onNavigate, admitSelect
         <p>{deal.id} · {systemType} · {deal.stage}{deal.relatedDealId && ` · Previous deal ${deal.relatedDealId}`}</p>
         <p><b>One deal = one site / project.</b> A second address, dwelling or granny flat requires a separate Deal.</p>
       </div>
-      <strong className={styles.assessmentStatus} role="status">{ready ? "Ready to generate" : "Inputs required"}</strong>
+      <div className={styles.assessmentHeaderActions}>
+        <strong className={styles.assessmentStatus} role="status">{ready ? "Ready to generate" : "Inputs required"}</strong>
+        <Link href={management ? "/proposal-templates?view=management" : "/proposal-templates"} className={styles.reportPreviewLink} target="_blank" rel="noopener" title="Opens in a new tab">Proposal Templates</Link>
+      </div>
     </header>
     <section className={styles.assessmentV2}>
     <div className={styles.assessmentTypeSelect}>

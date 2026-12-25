@@ -39,7 +39,6 @@ for (const [label, href] of [
   ["STC Calculator", "/stc-calculator"],
   ["Product Database", "/rep-database"],
   ["Proposal Templates", "/proposal-templates?view=management"],
-  ["Proposal Templates", "/proposal-templates"],
   ["Deal Management", "/deals?view=management"],
   ["Deal Source", "/deals"],
   ["Site Assessment", "/deals?workspace=assessment"],
@@ -68,6 +67,7 @@ assert.deepEqual([...repNav.matchAll(/label: "\d · ([A-Z ]+)"/g)].map((match) =
 assert.match(repNav, /4 · CONTROL MATRIX[\s\S]*?label: "My Approval Requests"[\s\S]*?5 · KNOWLEDGE MATRIX/);
 assert.match(repNav, /5 · KNOWLEDGE MATRIX[\s\S]*?label: "Documents"[\s\S]*?label: "Training"[\s\S]*?label: "Product Database"/);
 assert.match(repNav, /label: "Price List", status: "on-hold"/);
+assert.doesNotMatch(repNav, /label: "Proposal Templates"/, "Rep Proposal Templates must open from Site Assessment");
 assert.ok(!repNav.includes("/client-activity"), "The rep workspace must not expose the management Activity Log");
 assert.doesNotMatch(repNav, /label: "5 · PRICING"|href: "\/"/, "Rep Pricing must be hidden from the sidebar");
 
