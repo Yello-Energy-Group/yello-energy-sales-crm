@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { addCalendarMonths, getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
 import base from "../commissions/commissions.module.css";
 import styles from "./rep-commissions.module.css";
@@ -27,14 +27,19 @@ const previewRows: RepCommsRow[] = [
   { saleId: "YEG-001265", client: "Sofia Taylor", systemType: "PV Only", submittedDate: `${currentCycle.month}-12`, month: currentCycle.month, originalEstimate: 488, accurateComms: null, status: "Estimated" },
 ];
 
-export function RepCommissionsPanel({currentRep}: {currentRep:string}) {
-  const [activeTab, setActiveTab] = useState<RepTab>("comms");
-  const [selectedMonth, setSelectedMonth] = useState(currentCycle.month);
-  const visibleRows = useMemo(() => previewRows.filter((row) => currentRep === "Jack" && row.month === selectedMonth), [selectedMonth, currentRep]);
+export function getRepComms(currentRep: string, month = currentCycle.month) {
+  const visibleRows = previewRows.filter(row => currentRep === "Jack" && row.month === month);
   const estimated = visibleRows.reduce((sum, row) => sum + row.originalEstimate, 0);
   const accurate = visibleRows.reduce((sum, row) => sum + (row.accurateComms ?? 0), 0);
   const pending = visibleRows.reduce((sum, row) => row.status === "Paid" || row.status === "Non-Payable" ? sum : sum + (row.accurateComms ?? row.originalEstimate), 0);
   const paid = visibleRows.reduce((sum, row) => row.status === "Paid" ? sum + (row.accurateComms ?? 0) : sum, 0);
+  return { visibleRows, estimated, accurate, pending, paid };
+}
+
+export function RepCommissionsPanel({currentRep}: {currentRep:string}) {
+  const [activeTab, setActiveTab] = useState<RepTab>("comms");
+  const [selectedMonth, setSelectedMonth] = useState(currentCycle.month);
+  const { visibleRows, estimated, accurate, pending, paid } = getRepComms(currentRep, selectedMonth);
   const selectedMonthDate = new Date(`${selectedMonth}-01T12:00:00+11:00`);
   const payMonth = addCalendarMonths(selectedMonth, 2);
   const payMonthDate = new Date(`${payMonth}-01T12:00:00+11:00`);

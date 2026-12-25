@@ -62,7 +62,7 @@ assert.ok(page.includes("Only Approved sales enter Comms Approved"), "The manual
 assert.ok(!page.includes("sale.submittedDate.slice(0, 7)"), "Comms Approved must not display technical YYYY-MM dates");
 assert.ok(!page.includes("APPROVED COMMISSION FOLLOW-THROUGH"), "Comms Approval must not display finalised commission reporting");
 assert.ok(page.includes('active="commissions"'), "Company Commission page must activate its sidebar tab");
-const repPage = readFileSync(new URL("../app/rep-commissions/page.tsx", import.meta.url), "utf8");
+const repPage = readFileSync(new URL("../app/rep-commissions/rep-commissions-panel.tsx", import.meta.url), "utf8");
 for (const text of ["My Comms", "My Rules", "Original Estimated Comms", "Accurate Comms", "Pending Comms", "Paid Comms", "This Month Pay Period", "exact payroll date to be confirmed", "Only the rules assigned", "currentCycle.month"]) assert.ok(repPage.toLowerCase().includes(text.toLowerCase()), `Rep Comms page is missing: ${text}`);
 assert.ok(!repPage.includes("Rep GP Price"), "Rep Comms must not expose Rep GP Price");
 assert.ok(!repPage.includes("Comms Difference"), "Rep Comms must not expose management variance calculations");

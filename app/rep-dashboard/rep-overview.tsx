@@ -9,6 +9,7 @@ import { loadCreatedRepLeads, loadMissedContactReviews, loadQualifiedLeads, load
 import { buildNotificationInbox } from "@/lib/notifications";
 import type { DealStage } from "@/lib/preview-deals";
 import { applyLeadReactivation, loadPreviewDeals, loadReactivationEvents } from "@/lib/reactivation";
+import { getRepComms } from "../rep-commissions/rep-commissions-panel";
 import { RepPerformance } from "./rep-performance";
 import styles from "./rep-overview.module.css";
 
@@ -53,7 +54,7 @@ function PreviewPanel({ title, href, action = "View all", rows, empty, count }: 
   count?: boolean;
 }) {
   return <section className={styles.previewPanel}>
-    <header><h2>{title}{count && <span className={styles.count}> {rows.length}</span>}</h2><Link href={href}>{action}<span aria-hidden="true"> →</span></Link></header>
+    <header><h3>{title}{count && <span className={styles.count}> {rows.length}</span>}</h3><Link href={href}>{action}<span aria-hidden="true"> →</span></Link></header>
     {rows.length ? <ul className={styles.previewRows}>{rows.slice(0, previewSize).map(row => <li key={row.id}>
       <Link href={row.href}><strong>{row.title}</strong><span>{row.subtitle}</span></Link>
       {row.detail && <small>{row.detail}</small>}
@@ -95,6 +96,7 @@ export function RepOverview({ rep }: { rep: string }) {
   const approvals = deals.filter(deal => deal.managerApproval);
   const won = deals.filter(deal => deal.stage === "Sale Won").length;
   const closed = won + deals.filter(deal => deal.stage === "Sale Lost").length;
+  const comms = getRepComms(rep);
   const tasks = work.filter(item => item.action && !item.done).map(item => ({
     id: item.id, title: item.action, subtitle: item.client, href: workLink(item),
   }));
@@ -116,6 +118,17 @@ export function RepOverview({ rep }: { rep: string }) {
       <PreviewPanel title="Quick Notes" href={workspace("notes")} rows={work.filter(item => item.note).map(item => ({
         id: item.id, title: item.client, subtitle: item.note, href: workLink(item),
       }))} empty="No deal notes recorded yet." />
+      <section className={styles.previewPanel}>
+        <header><h3>My Comms</h3><Link href={workspace("comms")}>Open My Comms<span aria-hidden="true"> →</span></Link></header>
+        {comms.visibleRows.length ? <>
+          <p className={styles.empty}>Current month · Preview data</p>
+          <dl className={styles.commsTotals}>
+            <div><dt>Estimated</dt><dd>{money.format(comms.estimated)}</dd></div>
+            <div><dt>Pending</dt><dd>{money.format(comms.pending)}</dd></div>
+            <div><dt>Paid</dt><dd>{money.format(comms.paid)}</dd></div>
+          </dl>
+        </> : <p className={styles.empty}>No Comms records for this month.</p>}
+      </section>
     </Section>
     <Section title="Notifications & Meetings">
       <PreviewPanel title="System Notifications" href={`/rep-notifications?${repQuery}`} rows={notifications.map(item => ({ ...item, subtitle: item.message }))} empty="No system notifications." />
