@@ -1,9 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
+import { commsHistoryPrefix, readCommsHistory, type CommsHistoryEntry } from "@/lib/comms-history";
 import styles from "./audit-reports.module.css";
+import commsStyles from "../commissions/commissions.module.css";
 
 type ReportKey = "comms" | "inventory" | "leads";
 
@@ -24,6 +26,9 @@ const inventoryDraft = [
 export default function AuditReportsPage() {
   const [activeReport, setActiveReport] = useState<ReportKey>("inventory");
   const current = reports.find((report) => report.key === activeReport) ?? reports[1];
+  useEffect(() => {
+    if (window.location.hash === "#comms-activity") setActiveReport("comms");
+  }, []);
   return <main className={styles.app}>
     <aside className={styles.sidebar}>
       <div className={styles.logo}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div>
@@ -35,8 +40,40 @@ export default function AuditReportsPage() {
         <section className={styles.hero}><span>CENTRAL SALES INTELLIGENCE</span><h1>One Place for the Complete Sales Picture.</h1><p>Sales audit history and report generation will live here. Operational pages will feed this section without duplicating competing reports.</p></section>
         <nav className={styles.reportTabs} aria-label="Planned sales reports">{reports.map((report, index) => <button key={report.key} type="button" className={activeReport === report.key ? styles.activeReport : ""} onClick={() => setActiveReport(report.key)}><span>REPORT {index + 1}</span><strong>{report.name}</strong><small>{report.purpose}</small></button>)}</nav>
         <section className={styles.reportDraft}><header><div><span>QUICK DRAFT · BUILD REGISTER</span><h2>{current.name}</h2></div><b>Planned</b></header>{activeReport === "inventory" ? <><p>This report analyses inventory movement and selling performance. Stock entry and day-to-day availability remain inside Inventory → Stock Levels.</p><div className={styles.draftGrid}>{inventoryDraft.map((item, index) => <article key={item}><i>{index + 1}</i><span>{item}</span></article>)}</div></> : <p>{current.purpose} The exact fields, permissions, filters and export format will be reviewed before this report is built.</p>}</section>
+        {activeReport === "comms" && <CommsActivity />}
         <aside className={styles.note}><strong>Structure reserved</strong><span>These entries prevent the reports from being forgotten. They are scoped drafts only; calculations and report outputs will be built after their source fields are approved.</span></aside>
       </div>
     </section>
   </main>;
+}
+
+const auditDate = new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" });
+
+function CommsActivity() {
+  const [entries, setEntries] = useState<CommsHistoryEntry[]>([]);
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {
+    function refresh() {
+      try { setEntries(readCommsHistory()); setUnavailable(false); }
+      catch { setUnavailable(true); }
+    }
+    function onStorage(event: StorageEvent) {
+      if (!event.key || event.key.startsWith(commsHistoryPrefix)) refresh();
+    }
+    refresh();
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  return <section id="comms-activity" className={styles.reportDraft} aria-labelledby="comms-activity-heading">
+    <header><div><span>THIS BROWSER · PROTOTYPE</span><h2 id="comms-activity-heading">Comms change history</h2></div></header>
+    {unavailable ? <p role="status">Comms history is unavailable in this browser.</p> : entries.length
+      ? <div className={commsStyles.activityTable}><table>
+        <thead><tr><th>Date and time (Sydney)</th><th>Actor</th><th>Record</th><th>Field</th><th>Previous value</th><th>New value</th></tr></thead>
+        <tbody>{[...entries].reverse().map(entry => <tr key={entry.id}>
+          <td><time dateTime={entry.at}>{auditDate.format(new Date(entry.at))}</time></td><td>{entry.actor}</td><td>{entry.target}</td>
+          <td>{entry.field}</td><td>{entry.previous}</td><td>{entry.next}</td>
+        </tr>)}</tbody>
+      </table></div> : <p>No confirmed Comms changes yet.</p>}
+  </section>;
 }

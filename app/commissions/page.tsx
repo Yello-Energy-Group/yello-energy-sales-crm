@@ -3,15 +3,17 @@
 import Image from "next/image";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import { hostedReview } from "@/lib/hosting/profile";
-import { FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
+import Link from "@/components/review-link";
 import { calculateCommission, calculateCommissionSalePrice, calculateSubmittedCommissionEstimate, commissionPlans, CommissionPlanId, evaluateCommsMonthClose, formatCommissionRate } from "@/lib/commissions.mjs";
 import { addCalendarMonths, getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
+import { appendCommsHistory, commsHistoryPrefix, readCommsHistory, type CommsChangeDraft, type CommsHistoryEntry, type PaymentStatus, type RawCommsStatus } from "@/lib/comms-history";
 import styles from "./commissions.module.css";
 
 type WorkspaceTab = "raw" | "criteria" | "approved";
-type RawStatus = "Review" | "Approved" | "Held" | "Cancelled";
-type ApprovedCommsStatus = "Estimated" | "Accurate" | "Non-Payable" | "Ready for Payment" | "Paid";
+type RawStatus = RawCommsStatus;
+type ApprovedCommsStatus = "Estimated" | "Accurate" | PaymentStatus;
 type Assignment = { repName: string; plan: CommissionPlanId | "unassigned"; effectiveFrom: string; status: "Active" | "Needs setup" };
 type RawCommission = {
   saleId: string;
@@ -57,6 +59,9 @@ const criteriaOrder: CommissionPlanId[] = ["australian", "phillip", "overseas", 
 const money = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 });
 const displayDate = new Intl.DateTimeFormat("en-AU", { day: "2-digit", month: "short", year: "numeric", timeZone: "Australia/Sydney" });
 const currentSydneyCycle = getSydneyMonthCycle();
+const emptyRawFilters = { rawSearch: "", statusFilter: "All" as RawStatus | "All", fromDate: "", toDate: "" };
+const emptyApprovedFilters = { search: "", from: "", to: "", payMonth: "", rep: "All", status: "All" as ApprovedCommsStatus | "All" };
+const rawColumns = ["Sale ID", "Client", "Rep", "System Type", "Submitted", "Total OFP", "Status"];
 
 const planNotes: Record<CommissionPlanId, { code: string; current: string }> = {
   australian: { code: "SALARY-4-5", current: "Jack, Jaya, Charisma, Nathan" },
@@ -90,48 +95,115 @@ function matchesRawFilters(sale: RawCommission, filters: {
     (!fromDate || sale.submittedDate >= fromDate) && (!toDate || sale.submittedDate <= toDate);
 }
 
+function ConfirmCommsChange({ change, onCancel, onConfirm }: {
+  change: CommsChangeDraft;
+  onCancel: () => void;
+  onConfirm: () => Promise<void>;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [step, setStep] = useState(1);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { dialog.current?.showModal(); }, []);
+
+  async function submit() {
+    if (step === 1) {
+      setStep(2);
+      return;
+    }
+    if (saving || error) return;
+    setSaving(true);
+    try { await onConfirm(); }
+    catch (failure) {
+      setError(failure instanceof Error ? failure.message : "The change could not be recorded.");
+      setSaving(false);
+    }
+  }
+
+  return <dialog ref={dialog} className={styles.changeDialog} aria-labelledby="comms-confirm-title" onCancel={event => {
+    event.preventDefault();
+    if (!saving) onCancel();
+  }}>
+    <p>Step {step} of 2</p>
+    <h2 id="comms-confirm-title">{step === 1 ? "Review Comms change" : "Confirm Comms change"}</h2>
+    <p>{change.target} · {change.field}</p>
+    <dl><div><dt>Current</dt><dd>{change.previous}</dd></div><div><dt>Proposed</dt><dd>{change.next}</dd></div></dl>
+    {error && <p role="alert">{error}</p>}
+    <footer>
+      <button type="button" disabled={saving} autoFocus onClick={onCancel}>Cancel</button>
+      {step === 2 && <button type="button" disabled={saving || Boolean(error)} onClick={() => setStep(1)}>Back</button>}
+      <button type="button" disabled={saving || Boolean(error)} onClick={() => void submit()}>{step === 1 ? "Continue to confirmation" : "Confirm and record"}</button>
+    </footer>
+  </dialog>;
+}
+
 export default function CompanyCommissionsPage() {
   const { open: admitSelection, cancel: cancelSelection } = useReviewAdmission();
+  const [mobileNav, setMobileNav] = useState(false);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("raw");
-  const [rawCommissions, setRawCommissions] = useState(rawCommissionSeed);
-  const [rawSearch, setRawSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<RawStatus | "All">("All");
-  const [fromDate, setFromDate] = useState(currentSydneyCycle.start);
-  const [toDate, setToDate] = useState(currentSydneyCycle.end);
+  const [history, setHistory] = useState<CommsHistoryEntry[]>([]);
+  const [pendingChange, setPendingChange] = useState<{ change: CommsChangeDraft; reviewedHistory: CommsHistoryEntry[] }>();
+  const [historyNotice, setHistoryNotice] = useState("");
+  const [rawDraft, setRawDraft] = useState({ ...emptyRawFilters, fromDate: currentSydneyCycle.start, toDate: currentSydneyCycle.end });
+  const [rawFilters, setRawFilters] = useState(rawDraft);
   const [activeSaleId, setActiveSaleId] = useState(rawCommissionSeed[0].saleId);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<RawStatus, boolean>>({ Review: false, Approved: true, Held: true, Cancelled: true });
-  const [assignments, setAssignments] = useState(initialAssignments);
   const [selectedRep, setSelectedRep] = useState("Nathan");
   const [newRepName, setNewRepName] = useState("");
   const [selectedPlan, setSelectedPlan] = useState<CommissionPlanId>("australian");
   const [effectiveFrom, setEffectiveFrom] = useState("2026-11");
-  const [confirmation, setConfirmation] = useState("");
   const [approvedDraft, setApprovedDraft] = useState({
-    search: "", from: currentSydneyCycle.start, to: currentSydneyCycle.end,
-    payMonth: addCalendarMonths(currentSydneyCycle.month, 2), rep: "All", status: "All" as ApprovedCommsStatus | "All",
+    ...emptyApprovedFilters, from: currentSydneyCycle.start, to: currentSydneyCycle.end,
+    payMonth: addCalendarMonths(currentSydneyCycle.month, 2),
   });
   const [appliedApprovedFilters, setAppliedApprovedFilters] = useState(approvedDraft);
   const { search: approvedSearch, from: approvedFromDate, to: approvedToDate, payMonth: approvedPayMonth,
     rep: approvedRep, status: approvedStatusFilter } = appliedApprovedFilters;
-  const [balancedMonths, setBalancedMonths] = useState<Record<string, boolean>>({});
-  const [approvedStatusOverrides, setApprovedStatusOverrides] = useState<Partial<Record<string, "Non-Payable" | "Ready for Payment" | "Paid">>>({});
+  useEffect(() => {
+    function refresh() {
+      try { setHistory(readCommsHistory()); }
+      catch { setHistoryNotice("Comms history is unavailable in this browser."); }
+    }
+    function onStorage(event: StorageEvent) {
+      if (!event.key || event.key.startsWith(commsHistoryPrefix)) refresh();
+    }
+    refresh();
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const { rawCommissions, assignments, balancedMonths, approvedStatusOverrides } = useMemo(() => {
+    const approvals = new Map<string, RawStatus>();
+    const approvedStatusOverrides = new Map<string, PaymentStatus>();
+    const balancedMonths = new Set<string>();
+    const assignments = new Map(initialAssignments.map(item => [item.repName.toLowerCase(), item]));
+    for (const entry of history) {
+      switch (entry.field) {
+        case "Approval status": approvals.set(entry.target, entry.next); break;
+        case "Payment status": approvedStatusOverrides.set(entry.target, entry.next); break;
+        case "Month balance": balancedMonths.add(entry.target); break;
+        case "Comms criteria": assignments.set(entry.target.toLowerCase(), {
+          repName: entry.target, plan: entry.plan, effectiveFrom: entry.effectiveFrom, status: "Active",
+        }); break;
+      }
+    }
+    return {
+      rawCommissions: rawCommissionSeed.map(sale => ({ ...sale, status: approvals.get(sale.saleId) ?? sale.status })),
+      assignments: [...assignments.values()].sort((a, b) => a.repName.localeCompare(b.repName)),
+      balancedMonths, approvedStatusOverrides,
+    };
+  }, [history]);
 
   const pricingFor = (sale: RawCommission) => calculateCommissionSalePrice({ signedSaleTotal: sale.totalOfp, approvedSalePrice: sale.totalOfp, repGpPrice: sale.repGpPrice, chargedAddOns: 0, freeAddOns: sale.eaValue, evValue: 0 });
   const originalEstimateFor = (sale: RawCommission) => calculateSubmittedCommissionEstimate({ plan: sale.plan, submittedCommissionBase: Math.max(sale.totalOfp - sale.eaValue, 0), targetMet: false }).originalEstimatedCommission;
-  const rawFilters = { rawSearch, statusFilter, fromDate, toDate };
-  const visibleRawCommissions = useMemo(() => rawCommissions.filter((sale) => matchesRawFilters(sale, { rawSearch, statusFilter, fromDate, toDate })),
-    [rawCommissions, rawSearch, statusFilter, fromDate, toDate]);
+  const visibleRawCommissions = useMemo(() => rawCommissions.filter(sale => matchesRawFilters(sale, rawFilters)), [rawCommissions, rawFilters]);
 
-  function updateFilters(changes: Partial<typeof rawFilters>) {
+  function applyRawFilters(next: typeof rawFilters) {
     cancelSelection();
-    const next = { ...rawFilters, ...changes };
-    if (hostedReview && activeSaleId && !visibleRawCommissions.some((sale) => sale.saleId === activeSaleId && matchesRawFilters(sale, next))) {
+    if (hostedReview && activeSaleId && !rawCommissions.some((sale) => sale.saleId === activeSaleId && matchesRawFilters(sale, next))) {
       setActiveSaleId("");
     }
-    setRawSearch(next.rawSearch);
-    setStatusFilter(next.statusFilter);
-    setFromDate(next.fromDate);
-    setToDate(next.toDate);
+    setRawFilters(next);
   }
 
   function selectTab(tab: WorkspaceTab) {
@@ -163,20 +235,21 @@ export default function CompanyCommissionsPage() {
     cancelled: visibleRawCommissions.filter((sale) => sale.status === "Cancelled").length,
   }), [visibleRawCommissions]);
 
-  const updateRawStatus = (saleId: string, status: RawStatus) => {
-    setRawCommissions((current) => current.map((sale) => sale.saleId === saleId ? { ...sale, status } : sale));
-    setActiveSaleId("");
-    setCollapsedGroups((current) => ({ ...current, [status]: status !== "Review" }));
+  const updateRawStatus = (sale: RawCommission, status: RawStatus) => {
+    if (sale.status !== status) reviewChange({ field: "Approval status", target: sale.saleId, previous: sale.status, next: status });
   };
 
-  const clearFilters = () => updateFilters({ rawSearch: "", statusFilter: "All", fromDate: "", toDate: "" });
+  const clearFilters = () => {
+    setRawDraft(emptyRawFilters);
+    applyRawFilters(emptyRawFilters);
+  };
   const payMonthFor = (submittedDate: string) => {
     const payDate = new Date(`${submittedDate}T12:00:00+11:00`);
     payDate.setMonth(payDate.getMonth() + 2);
     return `${payDate.getFullYear()}-${String(payDate.getMonth() + 1).padStart(2, "0")}`;
   };
   const commsMonthFor = (submittedDate: string) => submittedDate.slice(0, 7);
-  const monthCloseFor = (month: string, balanced = Boolean(balancedMonths[month])) => evaluateCommsMonthClose({
+  const monthCloseFor = (month: string, balanced = balancedMonths.has(month)) => evaluateCommsMonthClose({
     approvalStatuses: rawCommissions.filter((sale) => commsMonthFor(sale.submittedDate) === month).map((sale) => sale.status),
     managementBalanced: balanced,
   });
@@ -195,7 +268,7 @@ export default function CompanyCommissionsPage() {
     const commsDifference = originalEstimate - managementApprovedComms;
     const month = commsMonthFor(sale.submittedDate);
     const automaticallyAccurate = monthCloseFor(month).canMarkAccurate;
-    const override = approvedStatusOverrides[sale.saleId];
+    const override = approvedStatusOverrides.get(sale.saleId);
     const status: ApprovedCommsStatus = override ?? (automaticallyAccurate ? "Accurate" : "Estimated");
     const accurate = status === "Accurate" || status === "Ready for Payment" || status === "Paid" ? managementApprovedComms : null;
     return { sale, pricing, originalEstimate, managementApprovedComms, commsDifference, accurate, status, payMonth: payMonthFor(sale.submittedDate), commsMonth: month };
@@ -218,52 +291,75 @@ export default function CompanyCommissionsPage() {
   const selectedMonthClose = selectedCommsMonth ? monthCloseFor(selectedCommsMonth) : null;
   const selectedMonthPrecheck = selectedCommsMonth ? monthCloseFor(selectedCommsMonth, true) : null;
   const confirmMonthBalanced = () => {
-    if (!selectedCommsMonth || !selectedMonthPrecheck?.canMarkAccurate) return;
-    setBalancedMonths((current) => ({ ...current, [selectedCommsMonth]: true }));
+    if (!selectedCommsMonth || balancedMonths.has(selectedCommsMonth) || !selectedMonthPrecheck?.canMarkAccurate) return;
+    reviewChange({ field: "Month balance", target: selectedCommsMonth, previous: "Pending", next: "Confirmed" });
   };
   const updateApprovedStatus = (saleId: string, currentStatus: ApprovedCommsStatus, nextStatus: ApprovedCommsStatus) => {
-    if (nextStatus === "Non-Payable") {
-      setApprovedStatusOverrides((current) => ({ ...current, [saleId]: "Non-Payable" }));
-      return;
-    }
-    if (nextStatus === "Ready for Payment" && currentStatus === "Accurate") {
-      setApprovedStatusOverrides((current) => ({ ...current, [saleId]: "Ready for Payment" }));
-      return;
-    }
-    if (nextStatus === "Paid" && currentStatus === "Ready for Payment") {
-      setApprovedStatusOverrides((current) => ({ ...current, [saleId]: "Paid" }));
+    if (currentStatus === nextStatus) return;
+    if (nextStatus === "Non-Payable" || (nextStatus === "Ready for Payment" && currentStatus === "Accurate") ||
+      (nextStatus === "Paid" && currentStatus === "Ready for Payment")) {
+      reviewChange({ field: "Payment status", target: saleId, previous: currentStatus, next: nextStatus });
     }
   };
   const updateApprovedFilters = (changes: Partial<typeof approvedDraft>) => {
-    const next = { ...approvedDraft, ...changes };
-    setApprovedDraft(next);
-    void admitSelection(() => setAppliedApprovedFilters(next));
+    setApprovedDraft(current => ({ ...current, ...changes }));
   };
-  const clearApprovedFilters = () => updateApprovedFilters({ search: "", from: "", to: "", payMonth: "", rep: "All", status: "All" });
+  const clearApprovedFilters = () => {
+    setApprovedDraft(emptyApprovedFilters);
+    void admitSelection(() => setAppliedApprovedFilters(emptyApprovedFilters));
+  };
   const applyCriteria = (event: FormEvent) => {
     event.preventDefault();
     const repName = selectedRep === "new" ? newRepName.trim() : selectedRep;
     if (!repName || !effectiveFrom) return;
     const date = displayDate.format(new Date(`${effectiveFrom}-01T12:00:00+11:00`));
-    setAssignments((current) => [...current.filter((item) => item.repName.toLowerCase() !== repName.toLowerCase()), { repName, plan: selectedPlan, effectiveFrom: date, status: "Active" }].sort((a, b) => a.repName.localeCompare(b.repName)) as Assignment[]);
-    setConfirmation(`${repName} is assigned to ${commissionPlans[selectedPlan].label} from ${date}.`);
-    if (selectedRep === "new") setNewRepName("");
+    const previous = assignments.find(item => item.repName.toLowerCase() === repName.toLowerCase());
+    if (previous?.plan === selectedPlan && previous.effectiveFrom === date) return;
+    reviewChange({
+      field: "Comms criteria", target: previous?.repName ?? repName,
+      previous: previous && previous.plan !== "unassigned" ? `${commissionPlans[previous.plan].label} from ${previous.effectiveFrom}` : "Not assigned",
+      next: `${commissionPlans[selectedPlan].label} from ${date}`, plan: selectedPlan, effectiveFrom: date,
+    });
   };
 
-  return <main className={styles.app}>
-    <aside className={styles.sidebar}><div className={styles.logo}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div><CrmSidebarNav active="commissions" view="management" /></aside>
+  function reviewChange(change: CommsChangeDraft) {
+    setPendingChange({ change, reviewedHistory: history });
+  }
+
+  async function confirmChange() {
+    if (!pendingChange) return;
+    const { change, reviewedHistory } = pendingChange;
+    setHistory(await appendCommsHistory(change, reviewedHistory));
+    setHistoryNotice(`${change.field} change recorded for ${change.target}.`);
+    setPendingChange(undefined);
+    if (change.field === "Approval status") {
+      setActiveSaleId("");
+      setCollapsedGroups(current => ({ ...current, [change.next]: change.next !== "Review" }));
+    }
+    if (change.field === "Comms criteria" && selectedRep === "new") {
+      setSelectedRep(change.target);
+      setNewRepName("");
+    }
+  }
+
+  return <main className={styles.app} data-comms-management="" data-mobile-nav={mobileNav}>
+    <aside className={styles.sidebar} id="comms-menu"><div className={styles.logo}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div><CrmSidebarNav active="commissions" view="management" /></aside>
     <section className={styles.workspace}>
-      <header className={styles.topbar}><div><span>COMPANY VIEW</span><strong>Comms Management</strong></div><div className={styles.period}><span>CONTROLLED WORKFLOW</span><strong>Approve · Apply Criteria · Confirm Comms</strong></div></header>
-      <nav className={styles.tabs} aria-label="Comms workspace">{tabs.map((tab) => <button key={tab.id} type="button" className={activeTab === tab.id ? styles.activeTab : ""} onClick={() => selectTab(tab.id)}>{tab.label}{!["raw", "criteria"].includes(tab.id) && <small>Next stage</small>}</button>)}</nav>
+      <header className={styles.topbar}><div><span>COMPANY VIEW</span><strong>Comms Management</strong></div><button type="button" className={styles.mobileMenu} aria-controls="comms-menu" aria-expanded={mobileNav} onClick={() => setMobileNav(open => !open)}>Menu</button><div className={styles.period}><span>CONTROLLED WORKFLOW</span><strong>Approve · Apply Criteria · Confirm Comms</strong></div></header>
+      <nav className={styles.tabs} aria-label="Comms workspace">{tabs.map((tab) => <button key={tab.id} type="button" aria-pressed={activeTab === tab.id} className={activeTab === tab.id ? styles.activeTab : ""} onClick={() => selectTab(tab.id)}>{tab.label}</button>)}</nav>
       <div className={styles.content}>
+        <div className={styles.historyLink}>
+          {historyNotice && <span role="status">{historyNotice}</span>}
+          <Link href="/audit-reports#comms-activity">View Comms change history</Link>
+        </div>
         {activeTab === "raw" && <>
           <section className={styles.rawToolbar}>
             <div><span>COMMS APPROVAL REGISTER</span><h1>Submitted Sales Awaiting Comms Approval</h1></div>
-            <form className={styles.rawFilters} onSubmit={(event) => event.preventDefault()}>
-              <label className={styles.searchField}><span>Search</span><input value={rawSearch} onChange={(event) => updateFilters({ rawSearch: event.target.value })} placeholder="Sale ID, client, rep or system" /></label>
-              <label><span>From</span><input type="date" value={fromDate} onChange={(event) => updateFilters({ fromDate: event.target.value })} /></label>
-              <label><span>To</span><input type="date" value={toDate} onChange={(event) => updateFilters({ toDate: event.target.value })} /></label>
-              <label><span>Status</span><select value={statusFilter} onChange={(event) => updateFilters({ statusFilter: event.target.value as RawStatus | "All" })}><option>All</option><option>Review</option><option>Approved</option><option>Held</option><option>Cancelled</option></select></label>
+            <form className={styles.rawFilters} onSubmit={event => { event.preventDefault(); applyRawFilters(rawDraft); }}>
+              <label className={styles.searchField}><span>Search</span><input type="search" value={rawDraft.rawSearch} onChange={event => setRawDraft({ ...rawDraft, rawSearch: event.target.value })} placeholder="Sale ID, client, rep or system" /></label>
+              <label><span>From</span><input type="date" value={rawDraft.fromDate} max={rawDraft.toDate || undefined} onChange={event => setRawDraft({ ...rawDraft, fromDate: event.target.value })} /></label>
+              <label><span>To</span><input type="date" value={rawDraft.toDate} min={rawDraft.fromDate || undefined} onChange={event => setRawDraft({ ...rawDraft, toDate: event.target.value })} /></label>
+              <label><span>Status</span><select value={rawDraft.statusFilter} onChange={event => setRawDraft({ ...rawDraft, statusFilter: event.target.value as RawStatus | "All" })}><option>All</option><option>Review</option><option>Approved</option><option>Held</option><option>Cancelled</option></select></label>
               <button type="submit" className={styles.submitFilters}>Submit</button>
               <button type="button" onClick={clearFilters}>Clear</button>
             </form>
@@ -276,28 +372,30 @@ export default function CompanyCommissionsPage() {
               const rows = visibleRawCommissions.filter((sale) => sale.status === group.status);
               const collapsed = collapsedGroups[group.status];
               return <section key={group.status} className={`${styles.statusGroup} ${styles[`group${group.status}`]}`}>
-                <button type="button" className={styles.groupHeading} onClick={() => toggleGroup(group.status, collapsed)}><span><b>{group.label}</b><small>{group.description}</small></span><strong>{rows.length}</strong><i>{collapsed ? "+" : "−"}</i></button>
-                {!collapsed && <div className={styles.groupRows}>{rows.length === 0 ? <p className={styles.groupEmpty}>No sales match this period and filter.</p> : rows.map((sale) => {
+                <button type="button" className={styles.groupHeading} aria-expanded={!collapsed} onClick={() => toggleGroup(group.status, collapsed)}><span><b>{group.label}</b><small>{group.description}</small></span><strong>{rows.length}</strong><i aria-hidden="true">{collapsed ? "+" : "−"}</i></button>
+                {!collapsed && <div className={styles.groupRows}>{rows.length === 0 ? <p className={styles.groupEmpty}>No sales match this period and filter.</p> : <>
+                  <div className={styles.saleColumns} aria-hidden="true">{rawColumns.map(label => <span key={label}>{label}</span>)}<span /></div>
+                  {rows.map((sale) => {
                   const pricing = pricingFor(sale);
                   const open = activeSaleId === sale.saleId;
                   return <article key={sale.saleId} className={open ? styles.openSale : ""}>
-                    <button type="button" className={styles.saleRow} onClick={() => {
+                    <button type="button" className={styles.saleRow} aria-expanded={open} onClick={() => {
                       if (open) {
                         cancelSelection();
                         setActiveSaleId("");
                       } else void admitSelection(() => setActiveSaleId(sale.saleId));
                     }}>
-                      <span><small>Sale ID</small><b>{sale.saleId}</b></span><span><small>Client</small><b>{sale.clientName}</b></span><span><small>Rep</small><b>{sale.repName}</b></span><span><small>System Type</small><b>{sale.systemType}</b></span><span><small>Submitted</small><b>{displayDate.format(new Date(`${sale.submittedDate}T12:00:00+11:00`))}</b></span><span><small>Total OFP</small><b>{money.format(sale.totalOfp)}</b></span><span className={styles.rowStatus}>{sale.status}</span><i>{open ? "−" : "+"}</i>
+                      <span><b>{sale.saleId}</b></span><span><b>{sale.clientName}</b></span><span>{sale.repName}</span><span>{sale.systemType}</span><span>{displayDate.format(new Date(`${sale.submittedDate}T12:00:00+11:00`))}</span><span>{money.format(sale.totalOfp)}</span><span><b className={styles.rowStatus}>{sale.status}</b></span><i aria-hidden="true">{open ? "−" : "+"}</i>
                     </button>
                     {open && <div className={styles.saleReview}>
                       <div className={styles.reviewFields}>
                         <span><small>Original Estimated Comms</small><b>{money.format(originalEstimateFor(sale))}</b></span><span><small>Comms Status</small><b className={styles.pendingValue}>Estimated · Locked</b></span><span><small>Rep GP Price</small><b>{money.format(sale.repGpPrice)}</b></span><span><small>Safeguard</small><b className={pricing.gpShortfall ? styles.failText : styles.passText}>{pricing.gpShortfall ? "Below Rep GP" : "Safe"}</b></span><span><small>GP Difference</small><b>{money.format(pricing.gpShortfall)}</b></span><span><small>Extra Given</small><b>{sale.extraGiven}</b></span><span><small>Add-on Given</small><b>{sale.addOnGiven}</b></span><span><small>E + A Value</small><b>{money.format(sale.eaValue)}</b></span><span><small>Final Approved Price</small><b>{money.format(pricing.commissionSalePrice)}</b></span><span><small>Comms Criteria</small><b>{commissionPlans[sale.plan].label}</b></span>
                       </div>
                       <div className={styles.reviewNotes}><p><small>Notes</small><b>{sale.notes}</b></p><button type="button" disabled={!sale.contractAvailable}>{sale.contractAvailable ? "Open Sale Contract" : "Contract Missing"}</button></div>
-                      <div className={styles.rowActions}><button type="button" className={styles.approveButton} onClick={() => updateRawStatus(sale.saleId, "Approved")}>Approve</button><button type="button" onClick={() => updateRawStatus(sale.saleId, "Review")}>Review</button><button type="button" className={styles.holdButton} onClick={() => updateRawStatus(sale.saleId, "Held")}>Hold</button><button type="button" className={styles.cancelButton} onClick={() => updateRawStatus(sale.saleId, "Cancelled")}>Cancel</button></div>
+                      <div className={styles.rowActions}><button type="button" className={styles.approveButton} disabled={sale.status === "Approved"} onClick={() => updateRawStatus(sale, "Approved")}>Approve</button><button type="button" disabled={sale.status === "Review"} onClick={() => updateRawStatus(sale, "Review")}>Review</button><button type="button" disabled={sale.status === "Held"} onClick={() => updateRawStatus(sale, "Held")}>Hold</button><button type="button" disabled={sale.status === "Cancelled"} onClick={() => updateRawStatus(sale, "Cancelled")}>Cancel Sale</button></div>
                     </div>}
                   </article>;
-                })}</div>}
+                })}</>}</div>}
               </section>;
             })}
           </section>
@@ -310,17 +408,17 @@ export default function CompanyCommissionsPage() {
           <section className={styles.approvalFlow}><div><span>1</span><p><b>Sale Submitted</b>Raw Comms and the locked Original Estimate are created.</p></div><div><span>2</span><p><b>Management Approval</b>Safeguard, extras and contract are checked.</p></div><div><span>3</span><p><b>Approved Comms Calculated</b>The corrected amount and permanent difference are recorded.</p></div></section>
           <section className={styles.typeGrid} aria-label="Comms criteria">{criteriaOrder.map((planId, index) => { const plan = commissionPlans[planId]; const note = planNotes[planId]; const isNonSales = planId === "nonSales"; const isFlat = planId === "phillip" || isNonSales; return <article key={planId} className={selectedPlan === planId ? styles.selectedType : ""}><header><span>CRITERIA {index + 1}</span><b>{note.code}</b></header><h2>{plan.label}</h2><div className={styles.rates}><p><strong>{formatCommissionRate(plan.baseRate)}</strong><span>{isFlat ? "Flat Comms" : "Standard Comms"}</span></p><p><strong>{isNonSales ? "None" : formatCommissionRate(plan.targetRate)}</strong><span>{isNonSales ? "Target Required" : planId === "phillip" ? "Flat Comms" : "Target Comms"}</span></p></div><ul>{isNonSales ? <><li>No minimum sales commitment or target</li><li>One lowest-comms eligible sale per applicable week earns no comms</li><li>System Add-ons and EV Chargers earn no comms</li><li>Management approval is required before calculation</li><li>Comms are paid in the second month after sale</li></> : <><li>{planId === "phillip" ? "No base salary · flat contractor rate" : "Monthly target controls the higher rate"}</li><li>System Add-ons and EV Chargers earn no comms</li><li>Included items reduce Effective Deal Value</li><li>Below Rep GP reduces Final Approved Price</li><li>Two-month pay-run delay</li></>}</ul><p className={styles.current}><span>Currently assigned</span>{note.current}</p><button type="button" onClick={() => setSelectedPlan(planId)}>{selectedPlan === planId ? "Selected for Assignment" : "Use This Criteria"}</button></article>; })}</section>
           <section className={styles.rulesPage}><span>ALL COMMS RULES</span><h1>Rules Applied to Every Comms Record</h1><div><article><b>Locked Submission Estimate</b><p>Sale Submission creates Raw Comms and an immutable Original Estimated Comms amount. It is not approval or entitlement.</p></article><article><b>Approval Gate</b><p>Only management approval creates Management-Approved Comms and sends the sale into Comms Approved.</p></article><article><b>Protected GP</b><p>Any shortfall below Rep GP Price reduces Final Approved Price dollar-for-dollar.</p></article><article><b>Add-ons and EV</b><p>System Add-ons and EV Chargers earn no comms. Included items reduce Effective Deal Value.</p></article><article><b>No-Comms Sales</b><p>For salary and overseas reps, one lowest-comms eligible sale is excluded per applicable week at month-end.</p></article><article><b>Payment Timing</b><p>Comms are scheduled two calendar months after the sale month.</p></article><article><b>Permanent Difference</b><p>Original Estimate minus Management-Approved Comms measures pricing-error impact before month-end rules.</p></article><article><b>Audit Protection</b><p>Signed values and the original estimate are never overwritten. Every approval keeps its actor, date, time and rule version.</p></article><article className={styles.pendingRule}><b>Still to Confirm</b><p>Monthly target values, contractor weekly exclusion, GST basis, exact payroll date, cancellations and clawbacks.</p></article></div></section>
-          <section className={styles.assignmentPanel}><div className={styles.assignmentCopy}><span>REP COMMS SETUP</span><h2>Apply Comms Criteria</h2><p>Changes create new effective-dated history and never rewrite earlier sales.</p></div><form onSubmit={applyCriteria}><label><span>Rep Name</span><select value={selectedRep} onChange={(event) => setSelectedRep(event.target.value)}>{assignments.map((item) => <option key={item.repName} value={item.repName}>{item.repName}</option>)}<option value="new">+ Add New Rep</option></select></label>{selectedRep === "new" && <label><span>New Rep Name</span><input value={newRepName} onChange={(event) => setNewRepName(event.target.value)} placeholder="Enter rep name" required /></label>}<label><span>Comms Criteria</span><select value={selectedPlan} onChange={(event) => setSelectedPlan(event.target.value as CommissionPlanId)}><option value="australian">Salary Comms — 4% / 5%</option><option value="phillip">Contractor No Base — 8%</option><option value="overseas">Overseas Contractors — 1.2% / 2%</option><option value="nonSales">Non Sales-Rep Comms — Flat 5%</option></select></label><label><span>Effective From</span><input type="month" value={effectiveFrom} onChange={(event) => setEffectiveFrom(event.target.value)} required /></label><button type="submit">Apply Criteria</button></form>{confirmation && <div className={styles.confirmation} role="status">✓ {confirmation}</div>}</section>
+          <section className={styles.assignmentPanel}><div className={styles.assignmentCopy}><span>REP COMMS SETUP</span><h2>Apply Comms Criteria</h2><p>Changes create new effective-dated history and never rewrite earlier sales.</p></div><form onSubmit={applyCriteria}><label><span>Rep Name</span><select value={selectedRep} onChange={(event) => setSelectedRep(event.target.value)}>{assignments.map((item) => <option key={item.repName} value={item.repName}>{item.repName}</option>)}<option value="new">+ Add New Rep</option></select></label>{selectedRep === "new" && <label><span>New Rep Name</span><input value={newRepName} onChange={(event) => setNewRepName(event.target.value)} placeholder="Enter rep name" required /></label>}<label><span>Comms Criteria</span><select value={selectedPlan} onChange={(event) => setSelectedPlan(event.target.value as CommissionPlanId)}><option value="australian">Salary Comms — 4% / 5%</option><option value="phillip">Contractor No Base — 8%</option><option value="overseas">Overseas Contractors — 1.2% / 2%</option><option value="nonSales">Non Sales-Rep Comms — Flat 5%</option></select></label><label><span>Effective From</span><input type="month" value={effectiveFrom} onChange={(event) => setEffectiveFrom(event.target.value)} required /></label><button type="submit">Apply Criteria</button></form></section>
           <section className={styles.assignmentRegister}><div className={styles.registerHeading}><div><span>CURRENT CRITERIA ASSIGNMENTS</span><h2>Rep Comms Criteria</h2></div></div><div className={styles.tableWrap}><table><thead><tr><th>Rep Name</th><th>Comms Criteria</th><th>Standard Comms</th><th>Target Comms</th><th>Effective From</th><th>Status</th></tr></thead><tbody>{assignments.map((item) => { const plan = item.plan === "unassigned" ? null : commissionPlans[item.plan]; return <tr key={item.repName}><td><b>{item.repName}</b></td><td>{plan?.label ?? "Not assigned"}</td><td>{plan ? formatCommissionRate(plan.baseRate) : "—"}</td><td>{plan ? formatCommissionRate(plan.targetRate) : "—"}</td><td>{item.effectiveFrom}</td><td><span className={item.status === "Active" ? styles.assignmentActive : styles.assignmentMissing}>{item.status}</span></td></tr>; })}</tbody></table></div></section>
         </>}
 
         {activeTab === "approved" && <>
           <section className={styles.approvedToolbar}>
             <div><span>MANAGEMENT-APPROVED SALES ONLY</span><h1>Comms Approved</h1><p><b>Only Approved sales enter Comms Approved and become accountable for Comms.</b> Review, Held and Cancelled sales remain outside every Comms calculation.</p></div>
-            <form className={styles.approvedFilters} onSubmit={(event) => event.preventDefault()}>
-              <label className={styles.approvedSearch}><span>Search</span><input value={approvedDraft.search} onChange={(event) => updateApprovedFilters({ search: event.target.value })} placeholder="Sale ID, client, rep or system" /></label>
-              <label><span>From</span><input type="date" value={approvedDraft.from} onChange={(event) => updateApprovedFilters({ from: event.target.value })} /></label>
-              <label><span>To</span><input type="date" value={approvedDraft.to} onChange={(event) => updateApprovedFilters({ to: event.target.value })} /></label>
+            <form className={styles.approvedFilters} onSubmit={event => { event.preventDefault(); void admitSelection(() => setAppliedApprovedFilters(approvedDraft)); }}>
+              <label className={styles.approvedSearch}><span>Search</span><input type="search" value={approvedDraft.search} onChange={(event) => updateApprovedFilters({ search: event.target.value })} placeholder="Sale ID, client, rep or system" /></label>
+              <label><span>From</span><input type="date" value={approvedDraft.from} max={approvedDraft.to || undefined} onChange={(event) => updateApprovedFilters({ from: event.target.value })} /></label>
+              <label><span>To</span><input type="date" value={approvedDraft.to} min={approvedDraft.from || undefined} onChange={(event) => updateApprovedFilters({ to: event.target.value })} /></label>
               <label><span>Pay Period</span><select value={approvedDraft.payMonth} onChange={(event) => updateApprovedFilters({ payMonth: event.target.value })}><option value="">All Pay Periods</option>{approvedPayMonths.map((month) => <option key={month} value={month}>{monthPeriodLabel(month)}</option>)}</select></label>
               <label><span>Rep Name</span><select value={approvedDraft.rep} onChange={(event) => updateApprovedFilters({ rep: event.target.value })}><option>All</option>{assignments.map((item) => <option key={item.repName}>{item.repName}</option>)}</select></label>
               <label><span>Status</span><select value={approvedDraft.status} onChange={(event) => updateApprovedFilters({ status: event.target.value as ApprovedCommsStatus | "All" })}><option>All</option><option>Estimated</option><option>Accurate</option><option>Non-Payable</option><option>Ready for Payment</option><option>Paid</option></select></label>
@@ -332,9 +430,9 @@ export default function CompanyCommissionsPage() {
             <div className={styles.closeChecks}>
               <p><span>Manual approvals</span><strong>{selectedMonthClose?.approvedCount ?? "—"}</strong></p>
               <p><span>Review / Held</span><strong className={selectedMonthClose?.unresolvedCount ? styles.blockedCount : styles.clearCount}>{selectedMonthClose?.unresolvedCount ?? "—"}</strong></p>
-              <p><span>Month balance</span><strong>{selectedCommsMonth && balancedMonths[selectedCommsMonth] ? "Confirmed" : "Pending"}</strong></p>
+              <p><span>Month balance</span><strong>{balancedMonths.has(selectedCommsMonth) ? "Confirmed" : "Pending"}</strong></p>
             </div>
-            <button type="button" disabled={!selectedCommsMonth || !selectedMonthPrecheck?.canMarkAccurate || Boolean(balancedMonths[selectedCommsMonth])} onClick={confirmMonthBalanced}>{selectedCommsMonth && balancedMonths[selectedCommsMonth] ? "Month Accurate" : "Confirm Month Balanced"}</button>
+            <button type="button" disabled={!selectedCommsMonth || !selectedMonthPrecheck?.canMarkAccurate || balancedMonths.has(selectedCommsMonth)} onClick={confirmMonthBalanced}>{balancedMonths.has(selectedCommsMonth) ? "Month Accurate" : "Confirm Month Balanced"}</button>
             <small>{selectedMonthClose?.canMarkAccurate ? "Gate passed. Approved sales are Accurate." : selectedMonthPrecheck?.blockers[0] ?? "Use From and To dates within the same month."}</small>
           </section>
           <section className={styles.approvedTotals} aria-label="Approved comms totals">
@@ -361,5 +459,6 @@ export default function CompanyCommissionsPage() {
         </>}
       </div>
     </section>
+    {pendingChange && <ConfirmCommsChange change={pendingChange.change} onCancel={() => setPendingChange(undefined)} onConfirm={confirmChange} />}
   </main>;
 }

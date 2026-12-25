@@ -6,3 +6,63 @@
 @media(max-width:700px){.commsNumbers,.ruleGrid{grid-template-columns:1fr}.commsNumbers .payPeriodCard{grid-column:1}.register header{align-items:start;flex-direction:column}.register header p{text-align:left}}
 .commsWorkspace :is(.commsHero, .rulesHero) h1 { color: inherit; }
 .commsWorkspace .tableWrap th { color: #142033 !important; background: #edf2f7; }
+
+.commsWorkspace {
+  --comms-accent: var(--work-primary, #205583);
+  --comms-soft: var(--work-soft, #edf4fa);
+  --cm-blue: var(--comms-accent);
+  --cm-gold: var(--comms-accent);
+}
+.commsWorkspace nav button[aria-pressed=true] { background: var(--comms-soft); }
+.commsWorkspace :is(.commsHero, .rulesHero) {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 18px 22px;
+  background: var(--comms-accent);
+  border-bottom: 4px solid var(--comms-accent);
+}
+.commsWorkspace :is(.commsHero, .rulesHero) :is(span, p) { color: #fff; }
+.commsWorkspace .commsNumbers { grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr)); }
+.commsWorkspace .commsNumbers article {
+  grid-column: auto;
+  min-height: 96px;
+  padding: 10px;
+  align-content: center;
+  gap: 4px;
+  border-top-color: var(--comms-accent);
+  text-align: center;
+}
+.commsWorkspace .ruleGrid article { border-top-color: var(--comms-accent); }
+.commsWorkspace .tableWrap table { min-width: 770px; table-layout: fixed; }
+.commsWorkspace .tableWrap :is(th, td) {
+  height: 36px;
+  padding: 4px 8px;
+  border-inline-end: 1px solid #d7dfe7;
+  border-bottom: 1px solid #d7dfe7;
+  text-align: center;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.commsWorkspace .tableWrap .status {
+  display: inline-grid;
+  place-items: center;
+  width: 100%;
+  min-height: 25px;
+  padding: 3px 5px;
+  border-radius: 6px;
+  background: var(--comms-soft);
+  color: var(--comms-accent);
+}
+.commsFilters { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; padding: 10px 16px; border-bottom: 1px solid #d7dfe7; }
+.commsFilters label { display: grid; flex: 1 1 138px; gap: 4px; min-width: 0; }
+.commsFilters label:first-child { flex-basis: 220px; }
+.commsFilters :is(input, button) {
+  min-height: 42px;
+  min-width: 0;
+  padding: 6px 10px;
+  color: #142033;
+  background: #fff;
+  border: 1px solid #b8c9dc;
+  border-radius: 6px;
+}
+.commsFilters button { min-width: 78px; color: var(--comms-accent); cursor: pointer; }
+.commsFilters button[type="submit"] { background: var(--comms-accent); border-color: var(--comms-accent); color: #fff; }

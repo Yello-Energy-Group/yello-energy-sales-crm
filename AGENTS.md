@@ -129,6 +129,18 @@ For the rep Client Profile, follow the 16 December 2026 entry in `docs/DECISIONS
 ## Sales register and assessment design
 Use the Work Management [shared visual rules](https://github.com/Yello-Energy-Group/Yello---Work-Management/blob/patrick-handoff/work-management/docs/CRM-STANDARDS.md#visual-design) when revising Sales CRM screens. Grid Management is the register reference. Keep the compact client identity and contact shortcuts together in the sticky first column. Follow the Sales register order below. The client name opens the deal. Retain Sales field meanings, rep visibility and existing workflow permissions. Use the approved typography, palette, centred headings, light cell borders, component radii, filter behaviour and consistent KPI layout.
 
+### Mandatory Sales CRM design and change controls
+
+1. Separate front-register columns with visible vertical lines aligned between the header and rows.
+2. Use compact, consistent front-register rows. Put longer details in the record or expanded row.
+3. Give adjacent icon controls consistent gaps, rounded corners and accessible labels.
+4. Size equivalent front-register boxes, badges and summary cards consistently within their group.
+5. Centre front-register headings, cell values and summary figures.
+6. Put **Submit** and **Clear** on register searches. Submit applies draft filters, and Clear resets draft and applied filters together.
+7. Require two distinct steps for critical changes, including approvals, criteria assignments, month close and payment status. Show the current and proposed values for review, then require explicit final confirmation.
+8. Record confirmed changes as append-only history with record identity, previous value, new value, actor and timestamp. Derive the current state from the latest applicable change. Correct it with another entry and retain the submitted record and earlier history.
+9. Use one colour theme across each page. Carry the same accent family through banners, tabs, controls and cards. Keep text readable and reserve semantic colours for meaning.
+
 ### Deals and Assessment decisions · 18 December 2026
 
 - Front register order: Client Name, Location, Status, Deal Type, No. of Proposals, Average Price, Creation Log, Last Update Log. Deal Type uses the selected system. Count a generated proposal once. Average the recorded option prices; show a dash for unknown figures and dates.

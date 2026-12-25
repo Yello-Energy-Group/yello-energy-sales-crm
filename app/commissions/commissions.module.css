@@ -43,3 +43,150 @@
 @media(max-width:1280px){.monthCloseGate{grid-template-columns:1fr 1fr}.monthCloseGate>button{grid-column:2}}
 @media(max-width:720px){.monthCloseGate{grid-template-columns:1fr}.monthCloseGate>button{grid-column:1}.closeChecks{grid-template-columns:1fr}.closeChecks p+p{border-left:0;border-top:1px solid var(--cm-line)}}
 
+.app[data-comms-management] {
+  --cm-blue: #205583;
+  --cm-navy: #173a5b;
+  --cm-accent-soft: #edf4fa;
+  --cm-gold: var(--cm-blue);
+  --cm-green: var(--cm-blue);
+  --cm-red: var(--cm-blue);
+}
+.historyLink { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 14px; margin: 0 0 10px; }
+.historyLink a { color: var(--cm-blue); font-weight: 750; }
+[data-comms-management] .tabs .activeTab { background: var(--cm-accent-soft); }
+[data-comms-management] .setupHero :is(h1, span),
+[data-comms-management] .approvalFlow > div > span { color: #fff; }
+[data-comms-management] .typeGrid article.selectedType { box-shadow: 0 0 0 2px var(--cm-line); }
+[data-comms-management] .typeGrid .selectedType > button { color: #fff !important; }
+[data-comms-management] :is(.rawToolbar, .approvedToolbar) { grid-template-columns: 1fr; gap: 10px; padding: 12px 16px; }
+[data-comms-management] .rawToolbar h1 { white-space: normal; }
+[data-comms-management] :is(.rawFilters, .approvedFilters) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+[data-comms-management] :is(.rawFilters, .approvedFilters) label { flex: 1 1 116px; min-width: 0; }
+[data-comms-management] :is(.searchField, .approvedSearch) { flex-basis: 220px !important; }
+[data-comms-management] :is(.rawFilters, .approvedFilters) :is(input, select, button) { border-radius: 6px; }
+[data-comms-management] :is(.rawFilters, .approvedFilters) button {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 78px;
+  min-height: 42px;
+  margin: 0;
+  color: var(--cm-blue);
+  background: #fff;
+  border-color: var(--cm-line);
+}
+[data-comms-management] :is(.submitFilters, .approvedSubmit) {
+  color: #fff !important;
+  background: var(--cm-blue) !important;
+  border-color: var(--cm-blue) !important;
+}
+[data-comms-management] .workQueue { grid-template-columns: minmax(0, 1fr); }
+[data-comms-management] :is(.statusGroup, .groupRows) { min-width: 0; }
+[data-comms-management] .groupRows { overflow-x: auto; }
+[data-comms-management] :is(.saleColumns, .saleRow) {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(100px, 1fr)) 46px;
+  width: 100%;
+  min-width: 746px;
+  min-height: 36px;
+  gap: 0;
+  align-items: stretch;
+  padding: 0;
+  text-align: center;
+}
+.saleColumns { color: var(--cm-ink); background: var(--cm-accent-soft); font-weight: 750; }
+[data-comms-management] :is(.saleColumns, .saleRow) > span {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 4px 5px;
+  border-inline-end: 1px solid var(--cm-line);
+  line-height: 1.2;
+}
+[data-comms-management] .saleRow > i, [data-comms-management] .groupHeading > i {
+  display: grid;
+  place-items: center;
+  place-self: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--cm-line);
+  border-radius: 6px;
+  background: var(--cm-accent-soft);
+  color: var(--cm-blue);
+}
+[data-comms-management] .groupHeading { grid-template-columns: 1fr 42px 30px; gap: 8px; }
+[data-comms-management] .rowStatus, [data-comms-management] .commsStatus {
+  display: inline-grid;
+  place-items: center;
+  width: min(100%, 126px);
+  min-height: 25px;
+  padding: 3px 5px;
+  border-radius: 6px;
+  color: var(--cm-navy);
+  background: var(--cm-accent-soft);
+  text-align: center;
+  white-space: normal;
+}
+[data-comms-management] .saleRow:hover { background: var(--cm-accent-soft); }
+[data-comms-management] .rowActions button { border-radius: 6px; }
+[data-comms-management] .rowActions button:disabled { opacity: .65; cursor: default; }
+[data-comms-management] .monthCloseGate > button:enabled { color: #fff; }
+[data-comms-management] :is(.compactSummary, .approvedTotals) article { min-width: 0; min-height: 62px; padding: 8px; text-align: center; }
+[data-comms-management] :is(.safety, .pendingRule, .pendingValue, .awaitingStatus, .assignmentActive, .assignmentMissing, .openSale) {
+  color: var(--cm-navy);
+  background: var(--cm-accent-soft);
+}
+[data-comms-management] .safety span { color: var(--cm-navy); }
+[data-comms-management] :is(.approvedTableWrap, .tableWrap) table, .activityTable table { table-layout: fixed; }
+[data-comms-management] :is(.approvedTableWrap, .tableWrap) :is(th, td), .activityTable :is(th, td) {
+  height: 36px;
+  padding: 5px 8px;
+  border-bottom: 1px solid #d7dfe7;
+  border-inline-end: 1px solid #d7dfe7;
+  text-align: center;
+  vertical-align: middle;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-comms-management] :is(.approvedTableWrap, .tableWrap) th, .activityTable th {
+  color: #142033 !important;
+  background: #edf4fa;
+}
+[data-comms-management] .approvedTableWrap table { min-width: 1550px; }
+[data-comms-management] .tableWrap table { min-width: 780px; }
+.activityTable { overflow-x: auto; }
+.activityTable table { width: 100%; min-width: 760px; border-collapse: collapse; background: #fff; }
+[data-comms-rep] .safety { border-color: var(--comms-accent); background: var(--comms-soft); }
+[data-comms-rep] .safety span { color: var(--cm-ink); }
+.changeDialog {
+  width: min(480px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid var(--cm-line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--cm-ink);
+}
+.changeDialog::backdrop { background: #14203380; }
+.changeDialog :is(h2, p) { margin: 0 0 8px; }
+.changeDialog dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.changeDialog dl div { padding: 8px; background: var(--cm-accent-soft); overflow-wrap: anywhere; }
+.changeDialog dd { margin: 4px 0 0; font-weight: 750; }
+.changeDialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.changeDialog button { padding: 8px 12px; border: 1px solid var(--cm-line); border-radius: 6px; background: #fff; color: var(--cm-ink); cursor: pointer; }
+.changeDialog button:last-child { background: var(--cm-blue); color: #fff; }
+.mobileMenu { display: none; }
+@media (max-width: 760px) {
+  .app[data-comms-management] { display: block; }
+  [data-comms-management] .sidebar { display: none; }
+  [data-comms-management][data-mobile-nav="true"] .sidebar { display: block; position: static; height: auto; max-height: 55vh; }
+  [data-comms-management] .mobileMenu { display: inline-block; padding: 7px 12px; border: 1px solid var(--cm-line); border-radius: 6px; background: #fff; color: var(--cm-blue); }
+  [data-comms-management] .period { display: none; }
+  [data-comms-management] .content { padding: 12px; }
+  [data-comms-management] :is(.typeGrid, .monthCloseGate, .assignmentPanel) { grid-template-columns: minmax(0, 1fr); }
+}

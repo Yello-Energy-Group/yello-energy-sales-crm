@@ -64,23 +64,27 @@ function getRepComms(currentRep: string, month = currentCycle.month) {
 
 export function RepCommissionsPanel({currentRep}: {currentRep:string}) {
   const [activeTab, setActiveTab] = useState<RepTab>("comms");
-  const [selectedMonth, setSelectedMonth] = useState(currentCycle.month);
+  const defaultFilters = { month: currentCycle.month, search: "" };
+  const [draft, setDraft] = useState(defaultFilters);
+  const [filters, setFilters] = useState(defaultFilters);
+  const selectedMonth = filters.month;
   const { visibleRows, estimated, accurate, pending, paid } = getRepComms(currentRep, selectedMonth);
+  const term = filters.search.trim().toLowerCase();
+  const matchingRows = visibleRows.filter(row => !term || [row.saleId, row.client, row.systemType, row.status].some(value => value.toLowerCase().includes(term)));
   const selectedMonthDate = new Date(`${selectedMonth}-01T12:00:00+11:00`);
   const payMonth = addCalendarMonths(selectedMonth, 2);
   const payMonthDate = new Date(`${payMonth}-01T12:00:00+11:00`);
 
-  return <div className={`${base.app} ${styles.commsWorkspace}`} style={{display:"block",minHeight:0}}>
+  return <div className={`${base.app} ${styles.commsWorkspace}`} data-comms-rep="" style={{display:"block",minHeight:0}}>
       <header className={base.topbar}><div><span>REP VIEW</span><strong>My Comms</strong></div><div className={base.period}><span>CURRENT COMMS CYCLE</span><strong>{monthLabel.format(selectedMonthDate)}</strong></div></header>
       <nav className={base.tabs} aria-label="Rep Comms workspace">
-        <button type="button" className={activeTab === "comms" ? base.activeTab : ""} onClick={() => setActiveTab("comms")}>My Comms</button>
-        <button type="button" className={activeTab === "rules" ? base.activeTab : ""} onClick={() => setActiveTab("rules")}>My Rules</button>
+        <button type="button" aria-pressed={activeTab === "comms"} className={activeTab === "comms" ? base.activeTab : ""} onClick={() => setActiveTab("comms")}>My Comms</button>
+        <button type="button" aria-pressed={activeTab === "rules"} className={activeTab === "rules" ? base.activeTab : ""} onClick={() => setActiveTab("rules")}>My Rules</button>
       </nav>
       <div className={base.content}>
         {activeTab === "comms" && <>
           <section className={styles.commsHero}>
             <div><span>MY COMMS · {currentRep.toUpperCase()}</span><h1>Know What You Have Earned.</h1><p>Your original estimate stays visible. Accurate Comms appears after management completes the month and every sale is resolved.</p></div>
-            <label><span>Comms Month</span><input type="month" value={selectedMonth} onChange={(event) => event.target.value && setSelectedMonth(event.target.value)} /></label>
           </section>
           <section className={styles.commsNumbers} aria-label="My Comms totals">
             <article><span>Original Estimated Comms</span><strong>{money.format(estimated)}</strong><small>Locked from submitted sales</small></article>
@@ -91,7 +95,13 @@ export function RepCommissionsPanel({currentRep}: {currentRep:string}) {
           </section>
           <section className={styles.register}>
             <header><div><span>{monthLabel.format(selectedMonthDate).toUpperCase()}</span><h2>My Comms Sales</h2></div><p>Only your records are shown. Management pricing, GP and team Comms remain private.</p></header>
-            <div className={styles.tableWrap}><table><thead><tr><th>Sale ID</th><th>Client</th><th>System Type</th><th>Submitted</th><th>Original Estimate</th><th>Accurate Comms</th><th>Status</th></tr></thead><tbody>{visibleRows.map((row) => <tr key={row.saleId}><td><b>{row.saleId}</b></td><td>{row.client}</td><td>{row.systemType}</td><td>{dateLabel.format(new Date(`${row.submittedDate}T12:00:00+11:00`))}</td><td>{money.format(row.originalEstimate)}</td><td>{row.accurateComms === null ? "Pending" : money.format(row.accurateComms)}</td><td><span className={styles.status}>{row.status}</span></td></tr>)}{!visibleRows.length && <tr><td colSpan={7} className={styles.empty}>No Comms records for this month.</td></tr>}</tbody></table></div>
+            <form className={styles.commsFilters} onSubmit={event => { event.preventDefault(); setFilters(draft); }}>
+              <label><span>Search</span><input type="search" value={draft.search} placeholder="Sale ID, client, system or status" onChange={event => setDraft({ ...draft, search: event.target.value })} /></label>
+              <label><span>Comms Month</span><input type="month" required value={draft.month} onChange={event => setDraft({ ...draft, month: event.target.value })} /></label>
+              <button type="submit">Submit</button>
+              <button type="button" onClick={() => { setDraft(defaultFilters); setFilters(defaultFilters); }}>Clear</button>
+            </form>
+            <div className={styles.tableWrap}><table><thead><tr><th>Sale ID</th><th>Client</th><th>System Type</th><th>Submitted</th><th>Original Estimate</th><th>Accurate Comms</th><th>Status</th></tr></thead><tbody>{matchingRows.map((row) => <tr key={row.saleId}><td><b>{row.saleId}</b></td><td>{row.client}</td><td>{row.systemType}</td><td>{dateLabel.format(new Date(`${row.submittedDate}T12:00:00+11:00`))}</td><td>{money.format(row.originalEstimate)}</td><td>{row.accurateComms === null ? "Pending" : money.format(row.accurateComms)}</td><td><span className={styles.status}>{row.status}</span></td></tr>)}{!matchingRows.length && <tr><td colSpan={7} className={styles.empty}>No Comms records match the selected filters.</td></tr>}</tbody></table></div>
           </section>
         </>}
         {activeTab === "rules" && <>
