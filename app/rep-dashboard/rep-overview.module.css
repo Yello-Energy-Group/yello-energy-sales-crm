@@ -58,10 +58,27 @@
   --overview-line: #dce6ee;
   --overview-teal: #107866;
   display: grid;
-  gap: 24px;
+  gap: 18px;
   margin-top: 24px;
   color: var(--overview-ink);
 }
+
+.dataMode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--overview-line);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+}
+.dataMode[data-demo=true] { border-color: var(--work-line); background: var(--work-soft); }
+.dataMode > div { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.dataMode span { color: var(--overview-muted); }
+.dataMode a, .sectionLink { color: var(--work-primary); font-weight: 750; }
 
 .section { display: grid; gap: 12px; min-width: 0; }
 .sectionHeader {
@@ -74,8 +91,9 @@
 .sectionHeader h2, .previewPanel h3 { margin: 0; font-size: 18px; line-height: 1.25; }
 .sectionHeader p, .sectionHeader > span { margin: 4px 0 0; color: var(--overview-muted); font-size: 14px; }
 .targetGrid, .previewGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.commsGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 
-.section, .targetCard, .chartPanel, .previewPanel, .ratePanel {
+.section, .targetCard, .commsCard, .chartPanel, .previewPanel, .ratePanel {
   min-width: 0;
   padding: 18px;
   background: #fff;
@@ -85,14 +103,33 @@
 }
 .targetCard { border-top: 3px solid var(--rep-dashboard-accent); }
 .targetCard:nth-child(2) { border-top-color: #7c92ae; }
-.targetCard h3, .ratePanel h3 { margin: 0 0 8px; color: var(--overview-ink); font-size: 14px; }
-.targetCard > strong, .ratePanel > strong { display: block; font-size: clamp(26px, 3vw, 40px); line-height: 1; font-variant-numeric: tabular-nums; }
-.targetCard p, .ratePanel p { margin: 8px 0 0; color: var(--overview-muted); }
+.commsCard { border-top: 3px solid var(--work-primary); background: var(--work-soft); }
+.sectionLink { font-size: var(--crm-compact-text-size); }
+.targetCard h3, .commsCard h3, .ratePanel h3 { margin: 0; color: var(--overview-ink); font-size: 14px; }
+.targetCard h3, .commsCard h3, .ratePanel h3 { margin-bottom: 8px; }
+.targetCard > strong, .commsCard > strong, .ratePanel > strong { display: block; font-size: clamp(26px, 3vw, 40px); line-height: 1; font-variant-numeric: tabular-nums; }
+.targetCard p, .commsCard p, .ratePanel p { margin: 8px 0 0; color: var(--overview-muted); }
 .targetBottom { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--overview-line); }
 .targetBottom > span { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; color: var(--overview-muted); }
 .targetBottom b { color: var(--overview-ink); }
-.targetBottom progress { width: 100%; height: 8px; accent-color: var(--overview-teal); }
+.targetBottom progress, .ratePanel progress { width: 100%; height: 8px; accent-color: var(--overview-teal); }
 .targetBottom small { font-size: var(--crm-compact-text-size); }
+.targetStatus { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; color: var(--overview-muted); }
+.targetStatus[data-met=true] b { color: var(--overview-teal); }
+
+.overallMetrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 12px 24px;
+  padding: 14px 16px;
+  border: 1px solid var(--work-line);
+  border-radius: 8px;
+  background: var(--work-soft);
+}
+.overallMetrics > div { display: grid; gap: 3px; }
+.overallMetrics strong { color: var(--work-primary); font-size: clamp(24px, 3vw, 34px); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.overallMetrics :is(span, p) { color: var(--overview-muted); font-size: 14px; margin: 0; }
 
 .periodControls, .segmented { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .segmented { padding: 3px; background: #edf3f7; border-radius: 8px; }
@@ -162,18 +199,16 @@
 .previewPanel > header a { color: #0b6656; font-size: var(--crm-compact-text-size); font-weight: 700; white-space: nowrap; }
 .previewRows { margin: 10px 0 0; padding: 0; list-style: none; }
 .previewRows li { display: flex; align-items: start; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid #e7edf3; }
-.previewRows a { display: grid; min-width: 0; gap: 2px; color: var(--overview-ink); line-height: 1.35; text-decoration: none; }
+.rowText { display: grid; min-width: 0; gap: 2px; color: var(--overview-ink); line-height: 1.35; text-decoration: none; }
 .previewRows a:hover strong { text-decoration: underline; }
 .previewRows strong { overflow-wrap: anywhere; font-size: 14px; }
-.previewRows a span { display: -webkit-box; overflow: hidden; color: var(--overview-muted); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.rowText span { display: -webkit-box; overflow: hidden; color: var(--overview-muted); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .previewRows small { color: var(--overview-muted); text-align: right; font-size: var(--crm-compact-text-size); }
-.commsTotals { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 10px 0 0; }
-.commsTotals dt { color: var(--overview-muted); font-size: var(--crm-compact-text-size); }
-.commsTotals dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }
 .count { color: var(--overview-teal); font-variant-numeric: tabular-nums; }
 .empty { margin: 12px 0 0; color: var(--overview-muted); font-size: 14px; }
 .ratePanel { background: #f2f7fb; }
 .ratePanel > strong { font-size: 29px; }
+.ratePanel progress { display: block; margin-top: 10px; }
 .ratePanel p { overflow-wrap: anywhere; }
 .overview button:focus-visible, .overview a:focus-visible, .overview select:focus-visible {
   outline: 2px solid var(--overview-teal);
@@ -184,7 +219,7 @@
   .previewGrid:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
-  .targetGrid, .previewGrid { grid-template-columns: minmax(0, 1fr); }
-  .section, .targetCard, .chartPanel, .previewPanel, .ratePanel { padding: 14px; }
+  .targetGrid, .previewGrid, .overallMetrics, .commsGrid { grid-template-columns: minmax(0, 1fr); }
+  .section, .targetCard, .commsCard, .chartPanel, .previewPanel, .ratePanel { padding: 14px; }
   .barTrack { height: 96px; }
 }

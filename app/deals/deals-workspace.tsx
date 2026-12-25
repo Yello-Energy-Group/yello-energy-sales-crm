@@ -174,7 +174,6 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
     const deal = dealRows.find((row) => row.id === dealId);
     const updatedAt = new Date().toISOString();
     if (deal) {
-      if (deal.stage !== stage) writeDealWork({id:crypto.randomUUID(), rep:deal.rep, dealId, client:deal.client, created:updatedAt, type:"Stage changed", activity:deal.stage + " → " + stage, note:"", action:""});
       window.localStorage.setItem(dealOutcomeStorageKey(dealId), JSON.stringify({
         dealId,
         repName: deal.rep,
@@ -182,6 +181,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
         outcome: dealOutcomeFromStage(stage),
         updatedAt,
       }));
+      if (deal.stage !== stage) writeDealWork({id:crypto.randomUUID(), rep:deal.rep, dealId, client:deal.client, created:updatedAt, type:"Stage changed", activity:deal.stage + " → " + stage, note:"", action:""});
     }
     setDealRows((current) => current.map((row) => row.id === dealId ? { ...row, stage, updatedAt, wonAt: stage === "Sale Won" ? updatedAt : undefined, managerApproval:stage === "No Response" } : row));
     setSelected((current) => current?.id === dealId ? { ...current, stage, managerApproval:stage === "No Response" } : current);

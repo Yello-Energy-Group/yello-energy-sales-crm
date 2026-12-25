@@ -9,8 +9,9 @@ import { loadCreatedRepLeads, loadMissedContactReviews, loadQualifiedLeads, load
 import { buildNotificationInbox } from "@/lib/notifications";
 import type { DealStage } from "@/lib/preview-deals";
 import { applyLeadReactivation, loadPreviewDeals, loadReactivationEvents } from "@/lib/reactivation";
-import { getRepComms } from "../rep-commissions/rep-commissions-panel";
+import { getRepClosedComms } from "../rep-commissions/rep-commissions-panel";
 import { RepPerformance } from "./rep-performance";
+import { sampleComms, sampleConversions, sampleDashboard } from "./rep-dashboard-demo";
 import styles from "./rep-overview.module.css";
 
 const proposalStages = new Set<DealStage>(["Prepare Proposal", "Proposal Sent", "Follow Up", "Negotiation"]);
@@ -43,7 +44,7 @@ function readOverview(rep: string) {
   };
 }
 
-type PreviewRow = { id: string; title: string; subtitle: string; href: string; detail?: string };
+type PreviewRow = { id: string; title: string; subtitle: string; href?: string; detail?: string };
 
 function PreviewPanel({ title, href, action = "View all", rows, empty, count }: {
   title: string;
@@ -56,7 +57,8 @@ function PreviewPanel({ title, href, action = "View all", rows, empty, count }: 
   return <section className={styles.previewPanel}>
     <header><h3>{title}{count && <span className={styles.count}> {rows.length}</span>}</h3><Link href={href}>{action}<span aria-hidden="true"> →</span></Link></header>
     {rows.length ? <ul className={styles.previewRows}>{rows.slice(0, previewSize).map(row => <li key={row.id}>
-      <Link href={row.href}><strong>{row.title}</strong><span>{row.subtitle}</span></Link>
+      {row.href ? <Link className={styles.rowText} href={row.href}><strong>{row.title}</strong><span>{row.subtitle}</span></Link>
+        : <div className={styles.rowText}><strong>{row.title}</strong><span>{row.subtitle}</span></div>}
       {row.detail && <small>{row.detail}</small>}
     </li>)}</ul> : <p className={styles.empty}>{empty}</p>}
   </section>;
@@ -69,7 +71,19 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   </section>;
 }
 
-export function RepOverview({ rep }: { rep: string }) {
+function StrikeRate({ title, numerator, denominator, description }: {
+  title: string; numerator: number; denominator: number; description: string;
+}) {
+  const rate = denominator ? numerator / denominator : undefined;
+  return <article className={styles.ratePanel}>
+    <h3>{title}</h3>
+    <strong>{rate === undefined ? "—" : percent.format(rate)}</strong>
+    {rate !== undefined && <progress aria-label={title + " strike rate"} max={1} value={rate} />}
+    <p>{description}</p>
+  </article>;
+}
+
+export function RepOverview({ rep, demo }: { rep: string; demo: boolean }) {
   const [snapshot, setSnapshot] = useState<ReturnType<typeof readOverview>>();
   useEffect(() => {
     const refresh = () => setSnapshot(readOverview(rep));
@@ -96,7 +110,16 @@ export function RepOverview({ rep }: { rep: string }) {
   const approvals = deals.filter(deal => deal.managerApproval);
   const won = deals.filter(deal => deal.stage === "Sale Won").length;
   const closed = won + deals.filter(deal => deal.stage === "Sale Lost").length;
-  const comms = getRepComms(rep);
+  const comms = demo ? sampleComms : getRepClosedComms(rep, deals, now);
+  const commsMetrics = [
+    { label: "Current Month Comms Earned", amount: comms.earnedThisMonth, source: "Confirmed on deals won this month", empty: "Awaiting confirmed Comms" },
+    { label: "Current Month Estimated Comms", amount: comms.estimatedThisMonth, source: "Recorded estimates on deals won this month", empty: "No estimates recorded on deals won this month" },
+    { label: "Overall Comms Earned", amount: comms.earnedOverall, source: "Confirmed on all won deals", empty: "Awaiting confirmed Comms" },
+  ];
+  const conversions = demo ? sampleConversions : { proposals: 0, converted: 0, closed, won };
+  const displayRows = (key: keyof typeof sampleDashboard, rows: PreviewRow[]) => demo
+    ? sampleDashboard[key].map(([title, subtitle, detail], index) => ({ id: key + index, title, subtitle, detail }))
+    : rows;
   const tasks = work.filter(item => item.action && !item.done).map(item => ({
     id: item.id, title: item.action, subtitle: item.client, href: workLink(item),
   }));
@@ -112,41 +135,48 @@ export function RepOverview({ rep }: { rep: string }) {
     .map(item => ({ ...item, detail: meetingDate.format(new Date(item.at)) }));
 
   return <div className={styles.overview}>
-    <RepPerformance deals={deals} now={now} />
+    <div className={styles.dataMode} data-demo={demo}>
+      <div><strong>{demo ? "Demo data" : "CRM overview"}</strong>{demo && <span>Fictional figures and records for layout review.</span>}</div>
+      <Link href={`/rep-dashboard?${repQuery}${demo ? "" : "&demo=1"}`}>{demo ? "Show CRM data" : "Show demo data"}</Link>
+    </div>
+    <RepPerformance deals={demo ? [] : deals} now={now} demo={demo} />
+    <section className={styles.section} aria-labelledby="dashboard-comms">
+      <header className={styles.sectionHeader}>
+        <h2 id="dashboard-comms">My Comms</h2>
+        <Link className={styles.sectionLink} href={workspace("comms")}>Open My Comms<span aria-hidden="true"> →</span></Link>
+      </header>
+      <div className={styles.commsGrid}>
+        {commsMetrics.map(({ label, amount, source, empty }) => <article className={styles.commsCard} key={label}>
+          <h3>{label}</h3>
+          <strong>{amount === undefined ? "—" : money.format(amount)}</strong>
+          <p>{amount === undefined ? empty : source}</p>
+        </article>)}
+      </div>
+    </section>
     <Section title="Your Work">
-      <PreviewPanel title="Quick Tasks" href={workspace("tasks")} rows={[...tasks, ...leadTasks]} empty="No open tasks or lead follow-ups." />
-      <PreviewPanel title="Quick Notes" href={workspace("notes")} rows={work.filter(item => item.note).map(item => ({
+      <PreviewPanel title="Quick Tasks" href={workspace("tasks")} rows={displayRows("tasks", [...tasks, ...leadTasks])} empty="No open tasks or lead follow-ups." />
+      <PreviewPanel title="Quick Notes" href={workspace("notes")} rows={displayRows("notes", work.filter(item => item.note).map(item => ({
         id: item.id, title: item.client, subtitle: item.note, href: workLink(item),
-      }))} empty="No deal notes recorded yet." />
-      <section className={styles.previewPanel}>
-        <header><h3>My Comms</h3><Link href={workspace("comms")}>Open My Comms<span aria-hidden="true"> →</span></Link></header>
-        {comms.visibleRows.length ? <>
-          <p className={styles.empty}>Current month · Preview data</p>
-          <dl className={styles.commsTotals}>
-            <div><dt>Estimated</dt><dd>{money.format(comms.estimated)}</dd></div>
-            <div><dt>Pending</dt><dd>{money.format(comms.pending)}</dd></div>
-            <div><dt>Paid</dt><dd>{money.format(comms.paid)}</dd></div>
-          </dl>
-        </> : <p className={styles.empty}>No Comms records for this month.</p>}
-      </section>
+      })))} empty="No deal notes recorded yet." />
     </Section>
     <Section title="Notifications & Meetings">
-      <PreviewPanel title="System Notifications" href={`/rep-notifications?${repQuery}`} rows={notifications.map(item => ({ ...item, subtitle: item.message }))} empty="No system notifications." />
-      <PreviewPanel title="Approval Notifications" href="/approvals" action="Open approvals" rows={approvals.map(deal => ({
+      <PreviewPanel title="System Notifications" href={`/rep-notifications?${repQuery}`} rows={displayRows("notifications", notifications.map(item => ({ ...item, subtitle: item.message })))} empty="No system notifications." />
+      <PreviewPanel title="Approval Notifications" href="/approvals" action="Open approvals" rows={displayRows("approvals", approvals.map(deal => ({
         id: deal.id, title: deal.client, subtitle: "Awaiting management approval", href: dealLink(deal.id),
-      }))} empty="No deal approvals are awaiting management in your CRM records." />
-      <PreviewPanel title="Upcoming Meetings" href={workspace("calendar")} action="Open calendar" rows={meetings} empty="No future meetings are scheduled." />
+      })))} empty="No deal approvals are awaiting management in your CRM records." />
+      <PreviewPanel title="Upcoming Meetings" href={workspace("calendar")} action="Open calendar" rows={displayRows("meetings", meetings)} empty="No future meetings are scheduled." />
     </Section>
     <Section title="Pipeline & Strike Rates">
-      <PreviewPanel title="Proposals in Pipeline" href={`/deals?${repQuery}`} action="Open deals" count rows={proposals.map(deal => ({
+      <PreviewPanel title="Proposals in Pipeline" href={`/deals?${repQuery}`} action="Open deals" count rows={displayRows("proposals", proposals.map(deal => ({
         id: deal.id, title: deal.client, subtitle: deal.stage, href: dealLink(deal.id), detail: deal.value > 0 ? money.format(deal.value) : undefined,
-      }))} empty="No deals are in a proposal stage." />
-      <PreviewPanel title="Prospects in Pipeline" href={`/rep-leads?${repQuery}`} action="Open prospects" count rows={prospects.map(lead => ({
+      })))} empty="No deals are in a proposal stage." />
+      <PreviewPanel title="Prospects in Pipeline" href={`/rep-leads?${repQuery}`} action="Open prospects" count rows={displayRows("prospects", prospects.map(lead => ({
         id: lead.id, title: lead.clientName, subtitle: lead.leadStatus, href: leadLink(lead.id),
-      }))} empty="No prospects are waiting to become deals." />
-      <article className={styles.ratePanel}><h3>Proposal → Deal</h3><strong>—</strong><p>Awaiting recorded proposal-to-deal conversion history.</p></article>
-      <article className={styles.ratePanel}><h3>Deal → Close</h3><strong>{closed ? percent.format(won / closed) : "—"}</strong>
-        <p>{closed ? `${won} won out of ${closed} closed deals` : "No closed deals recorded."}</p></article>
+      })))} empty="No prospects are waiting to become deals." />
+      <StrikeRate title="Proposal → Deal" numerator={conversions.converted} denominator={conversions.proposals}
+        description={demo ? `${conversions.converted} of ${conversions.proposals} proposals converted` : "Awaiting recorded proposal-to-deal conversion history."} />
+      <StrikeRate title="Deal → Close" numerator={conversions.won} denominator={conversions.closed}
+        description={conversions.closed ? `${conversions.won} won out of ${conversions.closed} closed deals` : "No closed deals recorded."} />
     </Section>
   </div>;
 }

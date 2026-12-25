@@ -97,7 +97,7 @@ export function RepWorkspace({rep, query}: {rep: string; query: string}) {
   return <div id="rep-workspace">
     <nav className={styles.tabs} aria-label="Workspace views">{tabs.map(t => <button key={t.key} type="button" aria-pressed={t.view===tab} onClick={() => select(t.view)}>{t.label}</button>)}</nav>
     {origin && <div id="deal-action" className={styles.workspace} hidden={tab === "Dashboard"}><DealAction {...origin} /></div>}
-    {tab === "Dashboard" ? <RepOverview rep={rep} /> : tab === "Commissions" ? <RepCommissionsPanel currentRep={rep} /> : <section className={styles.workspace} aria-label="My workspace">
+    {tab === "Dashboard" ? <RepOverview rep={rep} demo={new URLSearchParams(query).get("demo") === "1"} /> : tab === "Commissions" ? <RepCommissionsPanel currentRep={rep} /> : <section className={styles.workspace} aria-label="My workspace">
     <h2>{tabs.find(item => item.view === tab)?.label ?? "Reminders"}</h2>
     {tab === "Overview" || tab === "Calendar" ? <div className={styles.calendarWorkspace}>
       <div id="rep-calendar"><RepCalendar now={now} rows={rows} /></div>

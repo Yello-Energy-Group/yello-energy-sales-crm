@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { addCalendarMonths, getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
+import type { Deal } from "@/lib/preview-deals";
 import base from "../commissions/commissions.module.css";
 import styles from "./rep-commissions.module.css";
 
 type RepTab = "comms" | "rules";
 type RepCommsRow = {
   saleId: string;
+  dealId?: string;
   client: string;
   systemType: string;
   submittedDate: string;
@@ -23,12 +25,36 @@ const monthLabel = new Intl.DateTimeFormat("en-AU", { month: "long", year: "nume
 const dateLabel = new Intl.DateTimeFormat("en-AU", { day: "2-digit", month: "short", year: "numeric", timeZone: "Australia/Sydney" });
 
 const previewRows: RepCommsRow[] = [
-  { saleId: "YEG-001214", client: "Aarav Sharma", systemType: "PV + Battery", submittedDate: currentCycle.start, month: currentCycle.month, originalEstimate: 752, accurateComms: null, status: "Awaiting Approval" },
+  { saleId: "YEG-001214", dealId: "DEAL-001214", client: "Aarav Sharma", systemType: "PV + Battery", submittedDate: currentCycle.start, month: currentCycle.month, originalEstimate: 752, accurateComms: null, status: "Awaiting Approval" },
   { saleId: "YEG-001265", client: "Sofia Taylor", systemType: "PV Only", submittedDate: `${currentCycle.month}-12`, month: currentCycle.month, originalEstimate: 488, accurateComms: null, status: "Estimated" },
 ];
 
-export function getRepComms(currentRep: string, month = currentCycle.month) {
-  const visibleRows = previewRows.filter(row => currentRep === "Jack" && row.month === month);
+function repCommsRows(rep: string) {
+  return rep === "Jack" ? previewRows : [];
+}
+
+export function getRepClosedComms(rep: string, deals: readonly Deal[], now: number) {
+  const month = getSydneyMonthCycle(new Date(now)).month;
+  const confirmed = new Map(repCommsRows(rep).flatMap(row =>
+    row.dealId && (row.status === "Accurate" || row.status === "Paid") &&
+      typeof row.accurateComms === "number" && Number.isFinite(row.accurateComms)
+      ? [[row.dealId, row.accurateComms] as const] : []));
+  let earnedThisMonth: number | undefined;
+  let estimatedThisMonth: number | undefined;
+  let earnedOverall: number | undefined;
+  for (const deal of deals) {
+    if (deal.rep !== rep || deal.stage !== "Sale Won") continue;
+    const earned = confirmed.get(deal.id);
+    if (earned !== undefined) earnedOverall = (earnedOverall ?? 0) + earned;
+    if (!deal.wonAt || !Number.isFinite(Date.parse(deal.wonAt)) || getSydneyMonthCycle(new Date(deal.wonAt)).month !== month) continue;
+    if (earned !== undefined) earnedThisMonth = (earnedThisMonth ?? 0) + earned;
+    if (Number.isFinite(deal.comms) && deal.comms > 0) estimatedThisMonth = (estimatedThisMonth ?? 0) + deal.comms;
+  }
+  return { earnedThisMonth, estimatedThisMonth, earnedOverall };
+}
+
+function getRepComms(currentRep: string, month = currentCycle.month) {
+  const visibleRows = repCommsRows(currentRep).filter(row => row.month === month);
   const estimated = visibleRows.reduce((sum, row) => sum + row.originalEstimate, 0);
   const accurate = visibleRows.reduce((sum, row) => sum + (row.accurateComms ?? 0), 0);
   const pending = visibleRows.reduce((sum, row) => row.status === "Paid" || row.status === "Non-Payable" ? sum : sum + (row.accurateComms ?? row.originalEstimate), 0);
