@@ -1,16 +1,16 @@
 .cp-profile-theme {
-  --cp-accent: #963c16;
-  --cp-accent-deep: #713013;
-  --cp-accent-tint: #fcf1e9;
+  --cp-accent: #a9420b;
+  --cp-accent-deep: #783015;
+  --cp-accent-tint: #fff0e3;
   --cp-navy: #432419;
   --cp-navy-2: var(--cp-accent-deep);
   --cp-blue: var(--cp-accent);
   --cp-orange: var(--cp-accent);
-  --cp-gold: #f3bc92;
-  --cp-bg: #f7f3f0;
+  --cp-gold: #ffd0a4;
+  --cp-bg: #faf4ef;
   --cp-ink: #2b211d;
   --cp-muted: #63524a;
-  --cp-line: #dfd2ca;
+  --cp-line: #e5cfc0;
   --cp-green: #246048;
   --cp-radius: 10px;
 }
@@ -19,7 +19,7 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-register-hero, .
   border: 0 !important;
   border-radius: var(--cp-radius) !important;
   color: #fff;
-  background: linear-gradient(115deg, #572514, #873714) !important;
+  background: linear-gradient(115deg, #7d3014, #a9420b) !important;
   box-shadow: none !important;
 }
 .cp-profile-theme :is(.cp-register-hero, .cp-hero) h1 { color: #fff; }
@@ -69,7 +69,7 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-flow button.acti
   font-weight: 750;
   white-space: nowrap;
 }
-.cp-register-hero-actions .lead-create { color: #572514; background: #f6cfb3; }
+.cp-register-hero-actions .lead-create { color: #572514; background: var(--cp-gold); }
 .cp-register-hero-actions a:hover { color: #572514; background: #fff2e8; }
 
 .cp-register-panel { margin-top: 16px; min-width: 0; border: 1px solid var(--cp-line); border-radius: var(--cp-radius); background: #fff; }
@@ -147,7 +147,7 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-register-table thead th {
   top: 0;
   height: 39px;
   color: var(--cp-navy) !important;
-  background: #f2e7df;
+  background: #f8e5d6;
   font-weight: 800;
 }
 .cp-register-table tbody tr { --cp-row: #fff; height: 42px; }
@@ -161,14 +161,16 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-register-table thead th {
 .cp-register-table td { white-space: nowrap; }
 .cp-register-client {
   min-width: 0;
-  display: flex;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 7px;
 }
 .cp-client-name {
   display: block;
   min-width: 0;
+  max-width: 100%;
+  justify-self: center;
   padding: 0 1px;
   overflow: hidden;
   border: 0;
@@ -181,21 +183,22 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-register-table thead th {
   cursor: pointer;
 }
 .cp-client-name:hover { text-decoration: underline; }
-.cp-client-icons { display: flex; flex-shrink: 0; gap: 5px; }
-.cp-client-icons > :is(a, span) {
+.cp-client-icons { display: flex; gap: 5px; }
+.cp-client-icons > :is(button, span) {
   width: 22px;
   height: 22px;
   display: grid;
   place-items: center;
-  border: 1px solid #d8b7a5;
-  border-radius: 5px;
+  padding: 0;
+  border: 1px solid #dbb499;
+  border-radius: 0;
   color: var(--cp-accent-deep);
-  background: #fff5ee;
-  text-decoration: none;
+  background: var(--cp-accent-tint);
   font-weight: 700;
 }
-.cp-client-icons a:hover { color: #fff; background: var(--cp-accent); }
-.cp-client-icons > span { border-color: var(--cp-line); color: #685851; background: #f6f3f1; }
+.cp-client-icons button { cursor: pointer; }
+.cp-client-icons button:hover { color: #fff; background: var(--cp-accent); }
+.cp-client-icons > span { border-color: var(--cp-line); color: var(--cp-muted); background: #fbf7f4; }
 .cp-stage { width: 74px; min-height: 24px; display: inline-grid; place-items: center; border-radius: 5px; color: #524540; background: #eee9e6; font-weight: 750; }
 .cp-stage.deal { color: var(--cp-accent-deep); background: #f7e0d3; }
 .cp-stage.sale { color: #205540; background: #e3f1e9; }
@@ -252,6 +255,27 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-register-table thead th {
 .cp-change-dialog footer button { min-height: 38px; padding: 5px 12px; border: 1px solid var(--cp-line); border-radius: 6px; color: var(--cp-ink); background: #fff; font-weight: 750; cursor: pointer; }
 .cp-change-dialog footer button.primary { border-color: var(--cp-accent, var(--cp-navy)); color: #fff; background: var(--cp-accent, var(--cp-navy)); }
 .cp-change-dialog footer button:disabled { opacity: .65; cursor: default; }
+.cp-contact-dialog .cp-contact-value {
+  margin: 12px 0 16px;
+  padding: 12px;
+  border-left: 3px solid var(--cp-accent);
+  color: var(--cp-ink);
+  background: var(--cp-accent-tint);
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.cp-contact-action {
+  min-height: 38px;
+  display: inline-grid;
+  place-items: center;
+  padding: 5px 12px;
+  border-radius: 6px;
+  color: #fff;
+  background: var(--cp-accent);
+  font-weight: 750;
+  text-decoration: none;
+}
+.cp-contact-action:hover { background: var(--cp-accent-deep); }
 
 /* Match the register and record controls to the profile palette over the shared rep skin. */
 body:has(.crm-view-rep) .cp-profile-theme :is(.cp-register-search .primary, .cp-actions .primary, .cp-client-actions button:not(.secondary), .cp-change-dialog .primary) {

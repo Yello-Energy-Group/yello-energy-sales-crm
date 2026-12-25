@@ -93,6 +93,7 @@ type ClientProfileSummary = {
 };
 
 type PendingClientChange = { title: string; values: ClientProfileChange[]; confirm: () => void };
+type ClientContact = { label: string; icon: string; value: string; href: string; action: string };
 
 const editableProfileFields = [
   ["preferredName", "Preferred name"], ["legalName", "Legal name"], ["phone", "Contact number"], ["email", "Email"],
@@ -133,6 +134,22 @@ function ConfirmClientChange({ change, client, onCancel }: { change: PendingClie
         try { change.confirm(); onCancel(); }
         catch (failure) { setError(failure instanceof Error ? failure.message : "The change could not be recorded."); }
       }}>{reviewed ? "Confirm change" : "Continue to confirmation"}</button>
+    </footer>
+  </dialog>;
+}
+
+function ClientContactDialog({ contact, client, onClose }: { contact: ClientContact; client: string; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  const opensMap = contact.label === "Address";
+
+  return <dialog ref={dialog} className="cp-change-dialog cp-contact-dialog" aria-labelledby="cp-contact-title" onClose={onClose}>
+    <p className="cp-change-step">{contact.label}</p>
+    <h2 id="cp-contact-title">{client}</h2>
+    <p className="cp-contact-value">{contact.value}</p>
+    <footer>
+      <form method="dialog"><button type="submit">Close</button></form>
+      <a className="cp-contact-action" href={contact.href} target={opensMap ? "_blank" : undefined} rel={opensMap ? "noopener noreferrer" : undefined}>{contact.action}</a>
     </footer>
   </dialog>;
 }
@@ -393,6 +410,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const [fileError, setFileError] = useState("");
   const [profileSaveMessage, setProfileSaveMessage] = useState("");
   const [pendingChange, setPendingChange] = useState<PendingClientChange | null>(null);
+  const [selectedContact, setSelectedContact] = useState<{ contact: ClientContact; client: string } | null>(null);
   const [profileHistory, setProfileHistory] = useState<ReturnType<typeof readClientProfileHistory>>([]);
   const initialCriticalValues = useRef<Partial<ClientProfileSummary>>({});
   const pendingRegisterReturn = useRef<{ cancelled: boolean } | null>(null);
@@ -1325,24 +1343,26 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                 <thead><tr>{["Client Name / Contact", "System", "Status", "Creation Date", "Last Notes", "Lead Activity", "View Details"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
                 <tbody>{visibleRegisterProfiles.map((profile) => {
                   const name = profile.preferredName || "New Client";
-                  const phone = (profile.phone ?? "").replace(/[^+\d]/g, "");
-                  const whatsapp = phone.startsWith("0") ? "61" + phone.slice(1) : phone.replace(/^\+/, "");
-                  const fullAddress = [profile.address, profile.suburb, profile.postcode].filter(Boolean).join(" ");
+                  const phoneValue = profile.phone?.trim() ?? "";
+                  const phone = phoneValue.replace(/[^+\d]/g, "");
+                  const hasPhone = /^\+?\d+$/.test(phone);
+                  const email = profile.email?.trim() ?? "";
+                  const emailHref = /^[^@\s]+@[^@\s]+$/.test(email) ? "mailto:" + email.split("@").map(encodeURIComponent).join("@") : "";
+                  const fullAddress = [profile.address, profile.suburb, profile.postcode].map(part => part?.trim()).filter(Boolean).join(" ");
                   const openClient = () => void admitSelection(() => openSavedProfile(profile));
-                  const contacts = [
-                    { label: "Call", icon: "☎", href: phone && `tel:${phone}` },
-                    { label: "SMS", icon: "▣", href: phone && `sms:${phone}` },
-                    { label: "Email", icon: "✉", href: profile.email && `mailto:${profile.email}` },
-                    { label: "WhatsApp", icon: "◉", href: whatsapp && `https://wa.me/${whatsapp}` },
-                    { label: "Address", icon: "⌖", href: fullAddress && `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}` },
+                  const contacts: ClientContact[] = [
+                    { label: "Call", icon: "☎", value: phoneValue, href: hasPhone ? `tel:${phone}` : "", action: "Call number" },
+                    { label: "SMS", icon: "▣", value: phoneValue, href: hasPhone ? `sms:${phone}` : "", action: "Open SMS" },
+                    { label: "Email", icon: "✉", value: email, href: emailHref, action: "Open email app" },
+                    { label: "Address", icon: "⌖", value: fullAddress, href: fullAddress ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}` : "", action: "Open in Maps" },
                   ];
                   return <tr key={profile.clientId}>
                     <th scope="row"><div className="cp-register-client">
                       <button type="button" className="cp-client-name" onClick={openClient} title={!profile.isSample && profile.leadId ? `${name} · ${profile.leadId}` : name}>{name}</button>
                       <div className="cp-client-icons" role="group" aria-label={`Contact ${name}`}>
-                        {contacts.map(({ label, icon, href }) => href
-                          ? <a key={label} href={href} aria-label={`${label} · ${name}`} title={label}>{icon}</a>
-                          : <span key={label} aria-label={`${label} unavailable`} role="img" title={`${label} unavailable`}>{icon}</span>)}
+                        {contacts.map(contact => contact.href
+                          ? <button key={contact.label} type="button" aria-label={`Show ${contact.label.toLowerCase()} details for ${name}`} aria-haspopup="dialog" title={contact.label} onClick={() => setSelectedContact({ contact, client: name })}>{contact.icon}</button>
+                          : <span key={contact.label} aria-label={`${contact.label} unavailable`} role="img" title={`${contact.label} unavailable`}>{contact.icon}</span>)}
                       </div>
                     </div></th>
                     <td>{profile.systemType}</td>
@@ -1359,6 +1379,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
           </section>
         </div>
       </section>
+      {selectedContact && <ClientContactDialog {...selectedContact} onClose={() => setSelectedContact(null)} />}
     </main> : <main className={`cp-app${salesSubmissionMode ? "" : " cp-profile-theme"}`} onClickCapture={cancelRegisterReturn} onChangeCapture={cancelRegisterReturn}>
       <aside className="cp-sidebar">
         <div className="cp-logo"><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div>
