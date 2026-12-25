@@ -215,7 +215,7 @@ export function CrmSidebarNav({ active, activeClass = "active", view, previewRep
   };
 
   const itemHref = (item: NavItem, href: string) =>
-    ["rep", "deals", "site-assessment"].includes(item.key ?? "")
+    ["rep", "deals", "site-assessment", "lead-creation", "rep-leads"].includes(item.key ?? "")
       ? withPreviewRep(href, view === "rep" ? previewRep : undefined)
       : href;
 

@@ -31,6 +31,10 @@
 .workspace button,.workspace input:not([type=checkbox]) {font:inherit;border:1px solid #b8c9dc;border-radius:5px;padding:8px;background:white;color:#162c49;}
 .workspace button {cursor:pointer;}
 .workspace > section, .calendarWorkspace > section { padding: 12px; background: var(--work-soft); border-radius: 8px; }
+.workspace .dealApprovals { margin-top: 12px; }
+.deskSearch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.deskSearch input[type=search] { flex: 1 1 150px; min-width: 0; }
+.workspace .deskSearch button[type=submit] { background: var(--work-primary); color: #fff; border-color: var(--work-primary); }
 .calendarWorkspace > section { margin-top: 12px; }
 .workspace article {display:flex;align-items:center;justify-content:space-between;background:white;border-bottom:1px solid #c3d0df;padding:8px;margin-top:5px;}
 .workspace article p {margin:3px 0;white-space:pre-wrap;overflow-wrap:anywhere;}

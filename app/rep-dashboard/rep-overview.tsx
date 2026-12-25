@@ -1,49 +1,23 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import Link from "@/components/review-link";
-import { previewLeads } from "@/app/lead-management/page";
-import { dealWork, dueDealReminders, workLink } from "@/lib/deal-reminders";
-import { getLeadActionFlag, visibleLeadsForViewer } from "@/lib/leads/lead-management";
-import { loadCreatedRepLeads, loadMissedContactReviews, loadQualifiedLeads, loadRepWorkspace } from "@/lib/leads/rep-workspace-storage";
 import { getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
-import { buildNotificationInbox } from "@/lib/notifications";
 import type { DealStage } from "@/lib/preview-deals";
-import { applyLeadReactivation, loadPreviewDeals, loadReactivationEvents } from "@/lib/reactivation";
 import { getRepClosedComms } from "../rep-commissions/rep-commissions-panel";
 import { RepPerformance } from "./rep-performance";
 import { sampleComms, sampleDashboard, sampleStrikeRates } from "./rep-dashboard-demo";
+import type { RepDashboardData } from "./rep-dashboard-data";
 import styles from "./rep-overview.module.css";
 
 const proposalStages = new Set<DealStage>(["Prepare Proposal", "Proposal Sent", "Follow Up", "Negotiation"]);
 const meetingDate = new Intl.DateTimeFormat("en-AU", {
   day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney",
 });
+const calendarDay = new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Australia/Sydney" });
 const money = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 });
 const percent = new Intl.NumberFormat("en-AU", { style: "percent", maximumFractionDigits: 1 });
 const previewSize = 3;
-
-function readOverview(rep: string) {
-  const now = Date.now();
-  const assignments = loadReactivationEvents();
-  const created = loadCreatedRepLeads();
-  const stored = loadRepWorkspace();
-  const leads = visibleLeadsForViewer(
-    [...previewLeads, ...created].map(lead => applyLeadReactivation({ ...lead, ...stored[lead.id] }, assignments)),
-    { role: "rep", repName: rep },
-  );
-  const deals = loadPreviewDeals(loadQualifiedLeads(), assignments).filter(deal => deal.rep === rep);
-  const notifications = buildNotificationInbox(
-    { role: "Sales Rep", rep },
-    leads.filter(lead => lead.id.startsWith("LOCAL-") || lead.contactScheduleSetAt),
-    created, assignments, loadMissedContactReviews(), now,
-  );
-  const work = dealWork(rep);
-  return {
-    rep, now, leads, deals, work,
-    notifications: [...notifications, ...dueDealReminders(rep, now)].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
-  };
-}
 
 type PreviewRow = { id: string; title: string; subtitle: string; href?: string; detail?: string };
 
@@ -99,20 +73,8 @@ function StrikeRate({ title, overall, thisMonth, detail, empty }: {
   </article>;
 }
 
-export function RepOverview({ rep, demo }: { rep: string; demo: boolean }) {
-  const [snapshot, setSnapshot] = useState<ReturnType<typeof readOverview>>();
-  const ready = snapshot?.rep === rep;
-  useEffect(() => {
-    const refresh = () => setSnapshot(readOverview(rep));
-    refresh();
-    const timer = window.setInterval(refresh, 30_000);
-    const events = ["focus", "storage", "deal-work-changed"];
-    for (const event of events) window.addEventListener(event, refresh);
-    return () => {
-      window.clearInterval(timer);
-      for (const event of events) window.removeEventListener(event, refresh);
-    };
-  }, [rep]);
+export function RepOverview({ rep, demo, snapshot }: { rep: string; demo: boolean; snapshot?: RepDashboardData }) {
+  const ready = snapshot !== undefined;
   useEffect(() => {
     if (ready && window.location.hash === "#pipeline-strike-rates") {
       document.getElementById("pipeline-strike-rates")?.scrollIntoView({ block: "start" });
@@ -121,15 +83,13 @@ export function RepOverview({ rep, demo }: { rep: string; demo: boolean }) {
 
   if (!ready) return <p className={styles.empty} role="status">Loading your sales overview…</p>;
 
-  const { deals, leads, notifications, now, work } = snapshot;
+  const { deals, prospects, notifications, now, tasks, notes, meetings, approvals } = snapshot;
   const repQuery = `rep=${encodeURIComponent(rep)}`;
-  const workspace = (tab: string) => `/rep-dashboard?workspace=${tab}&${repQuery}`;
+  const workspace = (tab: string, extra: Record<string, string> = {}) =>
+    "/rep-dashboard?" + new URLSearchParams({ workspace: tab, rep, ...(demo ? { demo: "1" } : {}), ...extra });
   const dealLink = (id: string) => `/deals?${new URLSearchParams({ rep, dealId: id })}`;
   const leadLink = (id: string) => `/rep-leads?${new URLSearchParams({ rep, leadId: id })}`;
-  const linkedLeads = new Set(deals.map(deal => deal.leadId));
-  const prospects = leads.filter(lead => !linkedLeads.has(lead.id) && lead.leadStatus !== "Rejected" && lead.leadStatus !== "Nurture");
   const proposals = deals.filter(deal => proposalStages.has(deal.stage));
-  const approvals = deals.filter(deal => deal.managerApproval);
   const month = getSydneyMonthCycle(new Date(now)).month;
   const closedDeals = deals.filter(deal => deal.stage === "Sale Won" || deal.stage === "Sale Lost");
   const monthClosures = closedDeals.filter(deal => {
@@ -146,25 +106,25 @@ export function RepOverview({ rep, demo }: { rep: string; demo: boolean }) {
   const displayRows = (key: keyof typeof sampleDashboard, rows: PreviewRow[]) => demo
     ? sampleDashboard[key].map(([title, subtitle, detail], index) => ({ id: key + index, title, subtitle, detail }))
     : rows;
-  const tasks = work.filter(item => item.action && !item.done).map(item => ({
-    id: item.id, title: item.action, subtitle: item.client, href: workLink(item),
-  }));
-  const leadTasks = prospects.flatMap(lead => {
-    const flag = getLeadActionFlag(lead, new Date(now));
-    return flag.needsAction ? [{ id: lead.id, title: flag.reason, subtitle: lead.clientName, href: leadLink(lead.id) }] : [];
-  });
-  const meetings = [
-    ...leads.flatMap(lead => lead.bookDateTime ? [{ id: lead.id, title: lead.clientName, subtitle: "Lead meeting", href: leadLink(lead.id), at: lead.bookDateTime }] : []),
-    ...work.flatMap(item => item.calendar && !item.done ? [{ id: item.id, title: item.client, subtitle: item.action || "Deal calendar", href: workLink(item), at: item.calendar }] : []),
-  ].filter(item => Date.parse(item.at) >= now)
-    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  const upcoming = meetings.filter(item => !item.done && Date.parse(item.at) >= now)
     .map(item => ({ ...item, detail: meetingDate.format(new Date(item.at)) }));
+  const calendarParams = !demo && upcoming.length ? { date: calendarDay.format(new Date(upcoming[0].at)) } : undefined;
 
   return <div className={styles.overview}>
     <div className={styles.dataMode} data-demo={demo}>
       <div><strong>{demo ? "Demo data" : "CRM overview"}</strong>{demo && <span>Fictional figures and records for layout review.</span>}</div>
       <Link href={`/rep-dashboard?${repQuery}${demo ? "" : "&demo=1"}`}>{demo ? "Show CRM data" : "Show demo data"}</Link>
     </div>
+    <Section title="Your Work">
+      <PreviewPanel title="Quick Tasks" href={workspace("tasks")} action="Open My Tasks" rows={displayRows("tasks", tasks.filter(item => !item.done))} empty="No open tasks or lead follow-ups." />
+      <PreviewPanel title="Quick Notes" href={workspace("notes")} action="Open Notes" rows={displayRows("notes", notes)} empty="No notes recorded yet." />
+      <PreviewPanel title="Upcoming Meetings" href={workspace("calendar", calendarParams)} action="Open calendar" rows={displayRows("meetings", upcoming)} empty="No future meetings are scheduled." />
+    </Section>
+    <Section title="Notifications & Approvals">
+      <PreviewPanel title="System Notifications" href={workspace("notifications")} action="Open notifications" rows={displayRows("notifications", notifications.map(item => ({ ...item, subtitle: item.message })))} empty="No system notifications." />
+      <PreviewPanel title="Approval Notifications" href={workspace("notifications", { section: "approvals" })} action="Open deal reviews"
+        rows={displayRows("approvals", approvals)} empty="No deals are awaiting a No Response review." />
+    </Section>
     <RepPerformance deals={demo ? [] : deals} now={now} demo={demo} />
     <section className={styles.section} aria-labelledby="dashboard-comms">
       <header className={styles.sectionHeader}>
@@ -179,19 +139,6 @@ export function RepOverview({ rep, demo }: { rep: string; demo: boolean }) {
         </article>)}
       </div>
     </section>
-    <Section title="Your Work">
-      <PreviewPanel title="Quick Tasks" href={workspace("tasks")} rows={displayRows("tasks", [...tasks, ...leadTasks])} empty="No open tasks or lead follow-ups." />
-      <PreviewPanel title="Quick Notes" href={workspace("notes")} rows={displayRows("notes", work.filter(item => item.note).map(item => ({
-        id: item.id, title: item.client, subtitle: item.note, href: workLink(item),
-      })))} empty="No deal notes recorded yet." />
-    </Section>
-    <Section title="Notifications & Meetings">
-      <PreviewPanel title="System Notifications" href={`/rep-notifications?${repQuery}`} rows={displayRows("notifications", notifications.map(item => ({ ...item, subtitle: item.message })))} empty="No system notifications." />
-      <PreviewPanel title="Approval Notifications" href="/approvals" action="Open approvals" rows={displayRows("approvals", approvals.map(deal => ({
-        id: deal.id, title: deal.client, subtitle: "Awaiting management approval", href: dealLink(deal.id),
-      })))} empty="No deal approvals are awaiting management in your CRM records." />
-      <PreviewPanel title="Upcoming Meetings" href={workspace("calendar")} action="Open calendar" rows={displayRows("meetings", meetings)} empty="No future meetings are scheduled." />
-    </Section>
     <Section id="pipeline-strike-rates" title="Pipeline & Strike Rates">
       <PreviewPanel title="Proposals in Pipeline" href={`/deals?${repQuery}`} action="Open deals" count rows={displayRows("proposals", proposals.map(deal => ({
         id: deal.id, title: deal.client, subtitle: deal.stage, href: dealLink(deal.id), detail: deal.value > 0 ? money.format(deal.value) : undefined,

@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import Link from "@/components/review-link";
-import { workLink, type DealWorkItem } from "@/lib/deal-reminders";
+import type { DashboardMeeting } from "./rep-dashboard-data";
 import styles from "./rep-workspace.module.css";
 
-const sydneyDay = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Australia/Sydney" });
+const sydneyDay = new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Australia/Sydney" });
 const monthTitle = new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric", timeZone: "UTC" });
 const dayTitle = new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const sydneyTime = new Intl.DateTimeFormat("en-AU", { hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney" });
@@ -13,8 +13,9 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const dateKey = (date: Date) => date.toISOString().slice(0, 10);
 const calendarDate = (day: string) => new Date(day + "T00:00:00Z");
 
-export function RepCalendar({ now, rows }: { now: number; rows: readonly DealWorkItem[] }) {
-  const [selected, setSelected] = useState<string>();
+export function RepCalendar({ now, rows, initialDay }: { now: number; rows: readonly DashboardMeeting[]; initialDay?: string }) {
+  const [selected, setSelected] = useState(() => initialDay && /^\d{4}-\d{2}-\d{2}$/.test(initialDay) &&
+    Number.isFinite(calendarDate(initialDay).getTime()) && dateKey(calendarDate(initialDay)) === initialDay ? initialDay : undefined);
   if (!now) return <p role="status">Loading your calendar…</p>;
 
   const today = sydneyDay.format(now);
@@ -23,13 +24,13 @@ export function RepCalendar({ now, rows }: { now: number; rows: readonly DealWor
   const offset = (start.getUTCDay() + 6) % 7;
   const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
   const days = Array.from({ length: end }, (_, index) => dateKey(new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), index + 1))));
-  const events = new Map<string, DealWorkItem[]>();
+  const events = new Map<string, DashboardMeeting[]>();
   for (const event of rows) {
-    if (!event.calendar || !Number.isFinite(Date.parse(event.calendar))) continue;
-    const on = sydneyDay.format(new Date(event.calendar));
+    if (!Number.isFinite(Date.parse(event.at))) continue;
+    const on = sydneyDay.format(new Date(event.at));
     events.set(on, [...(events.get(on) ?? []), event]);
   }
-  const agenda = (events.get(day) ?? []).sort((a, b) => Date.parse(a.calendar!) - Date.parse(b.calendar!));
+  const agenda = (events.get(day) ?? []).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const changeMonth = (difference: number) => {
     const next = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + difference, 1));
     setSelected(dateKey(next));
@@ -58,8 +59,8 @@ export function RepCalendar({ now, rows }: { now: number; rows: readonly DealWor
     <section className={styles.agendaPanel} aria-label="Daily agenda">
       <header className={styles.deskHeading}><h3>{dayTitle.format(calendarDate(day))}</h3><span>Australia/Sydney</span></header>
       {agenda.length ? <ul className={styles.agendaList}>{agenda.map(event => <li key={event.id}>
-        <time dateTime={event.calendar}>{sydneyTime.format(new Date(event.calendar!))}</time>
-        <Link href={workLink(event)}><strong>{event.client}</strong><span>{event.action}</span></Link>
+        <time dateTime={event.at}>{sydneyTime.format(new Date(event.at))}</time>
+        <Link href={event.href}><strong>{event.title}</strong><span>{event.subtitle}</span></Link>
       </li>)}</ul> : <p className={styles.emptyDesk}>Nothing scheduled.</p>}
     </section>
   </div>;

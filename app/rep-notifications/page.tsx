@@ -9,8 +9,9 @@ import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import { loadCreatedRepLeads, loadMissedContactReviews, loadRepWorkspace } from "@/lib/leads/rep-workspace-storage";
 import { buildNotificationInbox, type InboxViewer, type Notification } from "@/lib/notifications";
 import { applyLeadReactivation, loadReactivationEvents, previewRepName } from "@/lib/reactivation";
-import { dueDealReminders } from "@/lib/deal-reminders";
+import { repPersonalWorkChanged } from "@/lib/rep-personal-work";
 import base from "../lead-management/lead-management.module.css";
+import { readRepDashboard } from "../rep-dashboard/rep-dashboard-data";
 import styles from "./rep-notifications.module.css";
 
 const dateTime = new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" });
@@ -51,6 +52,11 @@ export default function NotificationsPage() {
   useEffect(() => {
     if (!loaded) return;
     function refresh() {
+      setRead(getRead(viewer));
+      if (viewer.role === "Sales Rep") {
+        setItems(readRepDashboard(viewer.rep).notifications);
+        return;
+      }
       const created = loadCreatedRepLeads();
       const stored = loadRepWorkspace();
       const assignments = loadReactivationEvents();
@@ -58,19 +64,15 @@ export default function NotificationsPage() {
         .map((lead) => applyLeadReactivation({ ...lead, ...stored[lead.id] }, assignments))
         .filter((lead) => lead.id.startsWith("LOCAL-") || lead.contactScheduleSetAt);
       const now = Date.now();
-      const inbox = buildNotificationInbox(viewer, leads, created, assignments, loadMissedContactReviews(), now);
-      const reminders = viewer.role === "Sales Rep" ? dueDealReminders(viewer.rep, now) : [];
-      setItems([...inbox, ...reminders].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)));
-      setRead(getRead(viewer));
+      setItems(buildNotificationInbox(viewer, leads, created, assignments, loadMissedContactReviews(), now));
     }
     refresh();
     const timer = window.setInterval(refresh, 30_000);
-    window.addEventListener("storage", refresh);
-    window.addEventListener("focus", refresh);
+    const events = ["storage", "focus", repPersonalWorkChanged, "deal-work-changed"];
+    for (const event of events) window.addEventListener(event, refresh);
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener("storage", refresh);
-      window.removeEventListener("focus", refresh);
+      for (const event of events) window.removeEventListener(event, refresh);
     };
   }, [loaded, viewer]);
 

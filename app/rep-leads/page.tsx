@@ -266,11 +266,13 @@ export default function RepLeadViewPage() {
     saveQualifiedLead(updated);
   };
 
-  const navigateHosted = (search = "") => {
+  const leadWorkspaceHref = (search = "") => {
     const params = new URLSearchParams(search);
-    const rep = new URLSearchParams(window.location.search).get("rep");
-    if (rep) params.set("rep", rep);
-    window.location.assign(params.size ? `/rep-leads?${params}` : "/rep-leads");
+    params.set("rep", signedInRep);
+    return `/rep-leads?${params}`;
+  };
+  const navigateHosted = (search = "") => {
+    window.location.assign(leadWorkspaceHref(search));
   };
   const openLead = (lead: LeadSummary) => {
     if (hostedReview) return navigateHosted(`leadId=${encodeURIComponent(lead.id)}`);
@@ -282,13 +284,13 @@ export default function RepLeadViewPage() {
     setCallDraft(Math.min((lead.callAttempt ?? 0) + 1, 10));
     setCallOutcome("No answer");
     setMissReasonDraft("");
-    window.history.replaceState(null, "", `/rep-leads?leadId=${encodeURIComponent(lead.id)}`);
+    window.history.replaceState(null, "", leadWorkspaceHref(new URLSearchParams({ leadId: lead.id }).toString()));
   };
   const closeLead = () => {
     if (hostedReview) return navigateHosted();
     setSelectedLeadId(null);
     setWorkMessage("");
-    window.history.replaceState(null, "", "/rep-leads");
+    window.history.replaceState(null, "", leadWorkspaceHref());
   };
   const openBooking = (lead: LeadSummary) => {
     const search = `view=book&leadId=${encodeURIComponent(lead.id)}`;
@@ -296,7 +298,7 @@ export default function RepLeadViewPage() {
     setBookingLeadId(lead.id);
     setOrganizerView("book");
     setSelectedLeadId(null);
-    window.history.replaceState(null, "", `/rep-leads?${search}`);
+    window.history.replaceState(null, "", leadWorkspaceHref(search));
   };
   const changeOrganizerView = (next: OrganizerView) => {
     if (next === "list" || next === organizerView) {
@@ -522,7 +524,7 @@ export default function RepLeadViewPage() {
                 {!upcomingMeetings.length && <div className={base.emptyState}><strong>No meetings in this period.</strong><span>Choose a wider meeting timeframe or check the Calendar.</span></div>}
               </div>
             </div> : organizerView === "calendar" ? <div className={styles.calendarView}>
-              <div className={styles.calendarReturnRow}><button type="button" className={styles.returnToClient} onClick={() => { if (hostedReview) return navigateHosted(); setOrganizerView("list"); window.history.replaceState(null, "", "/rep-leads"); }}>← Back to Lead Management</button><span>Return to the lead register.</span></div>
+              <div className={styles.calendarReturnRow}><button type="button" className={styles.returnToClient} onClick={() => { if (hostedReview) return navigateHosted(); setOrganizerView("list"); window.history.replaceState(null, "", leadWorkspaceHref()); }}>← Back to Lead Management</button><span>Return to the lead register.</span></div>
               <div className={styles.calendarHeading}><div><span>Grid Calendar</span><h3>{new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric" }).format(new Date(`${bookingDate.slice(0, 7)}-01T00:00:00`))}</h3></div><p><b>Google Calendar sync point</b> · Booked leads appear here and will sync when the approved connection is enabled.</p></div>
               <div className={styles.calendarWeekdays}>{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => <span key={day}>{day}</span>)}</div>
               <div className={styles.calendarGrid}>

@@ -65,7 +65,7 @@ function RepDashboard() {
               <span>Colour theme</span>
               <select value={theme} onChange={event => changeTheme(event.target.value)}>{themes.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}</select>
             </label>
-            <Link href="/lead-creation?mode=rep">Create Lead</Link>
+            <Link href={`/lead-creation?${new URLSearchParams({ mode: "rep", rep })}`}>Create Lead</Link>
           </div>
         </section>
         <RepWorkspace key={rep} rep={rep} query={params.toString()} />

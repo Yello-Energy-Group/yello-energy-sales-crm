@@ -7,6 +7,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import type { LeadSummary } from "@/lib/leads/lead-management";
 import { formatLeadReference } from "@/lib/leads/lead-reference";
 import { appendCreatedRepLead, appendLeadWorkEntry } from "@/lib/leads/rep-workspace-storage";
+import { previewRepName } from "@/lib/reactivation";
 import styles from "./lead-creation.module.css";
 
 const leadTypes = ["New Site", "Existing PV", "ADD PV", "New Construction", "Not Given"];
@@ -115,6 +116,7 @@ export default function LeadCreationPage() {
   const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState("");
   const [repMode, setRepMode] = useState(false);
+  const [rep, setRep] = useState("Jack");
   const [createdLeadId, setCreatedLeadId] = useState("");
   const previewLeadReference = formatLeadReference("PL", 1000);
 
@@ -122,6 +124,7 @@ export default function LeadCreationPage() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("mode") === "rep") {
       setRepMode(true);
+      setRep(previewRepName(params.get("rep")));
       setForm((current) => ({ ...current, leadSource: "Yello - Self Generated" }));
     }
   }, []);
@@ -190,7 +193,7 @@ export default function LeadCreationPage() {
     const lead: LeadSummary = {
       id,
       leadCost: 0,
-      leadOwner: repMode ? "Jack" : "Unassigned",
+      leadOwner: repMode ? rep : "Unassigned",
       leadStatus: "New Lead",
       leadType: form.leadType,
       leadSource: form.leadSource,
@@ -211,7 +214,7 @@ export default function LeadCreationPage() {
       documentsGiven: files.length,
     };
     appendCreatedRepLead(lead);
-    appendLeadWorkEntry({ id: crypto.randomUUID(), leadId: id, createdAt: createdAt.toISOString(), kind: "Created", detail: `Lead created by ${repMode ? "Jack" : "Management"} · ${form.leadSource}` });
+    appendLeadWorkEntry({ id: crypto.randomUUID(), leadId: id, createdAt: createdAt.toISOString(), kind: "Created", detail: `Lead created by ${repMode ? rep : "Management"} · ${form.leadSource}` });
     setCreatedLeadId(id);
     setSubmitted(true);
   };
@@ -222,7 +225,7 @@ export default function LeadCreationPage() {
         <div className={styles.logoWrap}>
           <Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority />
         </div>
-        <CrmSidebarNav active="lead-creation" activeClass={styles.active} view={repMode ? "rep" : "management"} />
+        <CrmSidebarNav active="lead-creation" activeClass={styles.active} view={repMode ? "rep" : "management"} previewRep={repMode ? rep : undefined} />
         <section className={styles.supportCard}>
           <span>Need a hand?</span>
           <strong>We&apos;re here to help.</strong>
@@ -230,7 +233,7 @@ export default function LeadCreationPage() {
           <button type="button">Open Sales Support</button>
         </section>
         <div className={styles.userCard}>
-          <b>JR</b><div><strong>Jack Rep</strong><span>Sales Representative</span></div>
+          <b>{repMode ? rep.slice(0, 1) : "M"}</b><div><strong>{repMode ? rep : "Management"}</strong><span>{repMode ? "Sales Representative" : "Company View"}</span></div>
         </div>
       </aside>
 
@@ -238,7 +241,7 @@ export default function LeadCreationPage() {
         <header className={styles.topbar}>
           <div><span>Leads</span><strong>Own the Day.</strong></div>
           <label className={styles.globalSearch}><span>⌕</span><input placeholder="Search your clients or deals" /></label>
-          <Link href={repMode ? "/rep-notifications" : "/rep-notifications?view=management"} className={styles.notification} aria-label="Notifications">●</Link>
+          <Link href={repMode ? "/rep-notifications?" + new URLSearchParams({ rep }) : "/rep-notifications?view=management"} className={styles.notification} aria-label="Notifications">●</Link>
         </header>
 
         <div className={styles.content}>
@@ -347,11 +350,11 @@ export default function LeadCreationPage() {
                 </section>
               </div>}
 
-              {repMode && <div className={styles.success}><b>✓</b><div><strong>This lead will be allocated to Jack automatically.</strong><span>Reps can create only their own Self Generated or Referral leads. Lead Owner is assigned by the system and cannot be changed here.</span></div></div>}
+              {repMode && <div className={styles.success}><b>✓</b><div><strong>This lead will be allocated to {rep} automatically.</strong><span>Reps can create only their own Self Generated or Referral leads. Lead Owner is assigned by the system and cannot be changed here.</span></div></div>}
               <div className={styles.fieldGrid}><SelectField label="Lead Source" value={form.leadSource} options={repMode ? repLeadSources : leadSources} onChange={(value) => update("leadSource", value)} /></div>
 
               {attempted && !formReady && <div className={styles.formError}>Complete the required fields and fix the highlighted contact details.</div>}
-              {submitted && <div className={styles.success}><b>✓</b><div><strong>{`Lead created for review · ${createdLeadId}`}</strong><span>{repMode ? <>This lead now appears in My Lead Management on this device. <Link href={`/rep-leads?leadId=${encodeURIComponent(createdLeadId)}`}>Open the lead →</Link> Shared CRM saving and file uploads are still pending connection.</> : <>Saved on this device. The Admin and Manager inboxes show this lead. Saving to the live CRM will be connected after approval. In the live CRM, the number stays fixed while PL changes to NL, AL, DEAL or DC. <Link href={`/reactivation?leadId=${encodeURIComponent(createdLeadId)}`}>Allocate the lead →</Link></>}</span></div></div>}
+              {submitted && <div className={styles.success}><b>✓</b><div><strong>{`Lead created for review · ${createdLeadId}`}</strong><span>{repMode ? <>This lead now appears in My Lead Management on this device. <Link href={`/rep-leads?${new URLSearchParams({ rep, leadId: createdLeadId })}`}>Open the lead →</Link> Shared CRM saving and file uploads are still pending connection.</> : <>Saved on this device. The Admin and Manager inboxes show this lead. Saving to the live CRM will be connected after approval. In the live CRM, the number stays fixed while PL changes to NL, AL, DEAL or DC. <Link href={`/reactivation?leadId=${encodeURIComponent(createdLeadId)}`}>Allocate the lead →</Link></>}</span></div></div>}
 
               <div className={styles.actions}>
                 <button type="button" className={styles.secondary} onClick={() => { setForm(initialForm); setAttempted(false); setSubmitted(false); setCreatedLeadId(""); setFiles([]); setFileError(""); }}>Clear</button>

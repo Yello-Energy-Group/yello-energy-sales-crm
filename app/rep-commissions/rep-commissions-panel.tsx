@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "@/components/review-link";
 import { getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
 import type { Deal } from "@/lib/preview-deals";
 import base from "../commissions/commissions.module.css";
@@ -33,6 +34,15 @@ function repCommsRows(rep: string) {
   return rep === "Jack" ? previewRows : [];
 }
 
+function wonInMonth(deal: Deal, month: string) {
+  return Boolean(deal.wonAt && Number.isFinite(Date.parse(deal.wonAt)) && getSydneyMonthCycle(new Date(deal.wonAt)).month === month);
+}
+
+function wonDealEstimates(rep: string, deals: readonly Deal[], month: string) {
+  return deals.filter(deal => deal.rep === rep && deal.stage === "Sale Won" &&
+    wonInMonth(deal, month) && Number.isFinite(deal.comms) && deal.comms > 0);
+}
+
 export function getRepClosedComms(rep: string, deals: readonly Deal[], now: number) {
   const month = getSydneyMonthCycle(new Date(now)).month;
   const confirmed = new Map(repCommsRows(rep).flatMap(row =>
@@ -40,15 +50,15 @@ export function getRepClosedComms(rep: string, deals: readonly Deal[], now: numb
       typeof row.accurateComms === "number" && Number.isFinite(row.accurateComms)
       ? [[row.dealId, row.accurateComms] as const] : []));
   let earnedThisMonth: number | undefined;
-  let estimatedThisMonth: number | undefined;
+  const estimates = wonDealEstimates(rep, deals, month);
+  const estimatedThisMonth = estimates.length ? estimates.reduce((sum, deal) => sum + deal.comms, 0) : undefined;
   let earnedOverall: number | undefined;
   for (const deal of deals) {
     if (deal.rep !== rep || deal.stage !== "Sale Won") continue;
     const earned = confirmed.get(deal.id);
     if (earned !== undefined) earnedOverall = (earnedOverall ?? 0) + earned;
-    if (!deal.wonAt || !Number.isFinite(Date.parse(deal.wonAt)) || getSydneyMonthCycle(new Date(deal.wonAt)).month !== month) continue;
+    if (!wonInMonth(deal, month)) continue;
     if (earned !== undefined) earnedThisMonth = (earnedThisMonth ?? 0) + earned;
-    if (Number.isFinite(deal.comms) && deal.comms > 0) estimatedThisMonth = (estimatedThisMonth ?? 0) + deal.comms;
   }
   return { earnedThisMonth, estimatedThisMonth, earnedOverall };
 }
@@ -62,7 +72,7 @@ function getRepComms(currentRep: string, month = currentCycle.month) {
   return { visibleRows, estimated, accurate, pending, paid };
 }
 
-export function RepCommissionsPanel({currentRep}: {currentRep:string}) {
+export function RepCommissionsPanel({currentRep, deals = []}: {currentRep:string; deals?: readonly Deal[]}) {
   const [activeTab, setActiveTab] = useState<RepTab>("comms");
   const defaultFilters = { month: currentCycle.month, search: "" };
   const [draft, setDraft] = useState(defaultFilters);
@@ -71,6 +81,8 @@ export function RepCommissionsPanel({currentRep}: {currentRep:string}) {
   const { visibleRows, estimated, accurate, pending, paid } = getRepComms(currentRep, selectedMonth);
   const term = filters.search.trim().toLowerCase();
   const matchingRows = visibleRows.filter(row => !term || [row.saleId, row.client, row.systemType, row.status].some(value => value.toLowerCase().includes(term)));
+  const dealEstimates = wonDealEstimates(currentRep, deals, selectedMonth);
+  const matchingEstimates = dealEstimates.filter(deal => !term || [deal.id, deal.client, deal.system, deal.stage].some(value => value.toLowerCase().includes(term)));
   const selectedMonthDate = new Date(`${selectedMonth}-01T12:00:00+11:00`);
 
   return <div className={`${base.app} ${styles.commsWorkspace}`} data-comms-rep="" style={{display:"block",minHeight:0}}>
@@ -100,6 +112,17 @@ export function RepCommissionsPanel({currentRep}: {currentRep:string}) {
             </form>
             <div className={styles.tableWrap}><table><thead><tr><th>Sale ID</th><th>Client</th><th>System Type</th><th>Submitted</th><th>Original Estimate</th><th>Accurate Comms</th><th>Status</th></tr></thead><tbody>{matchingRows.map((row) => <tr key={row.saleId}><td><b>{row.saleId}</b></td><td>{row.client}</td><td>{row.systemType}</td><td>{dateLabel.format(new Date(`${row.submittedDate}T12:00:00+11:00`))}</td><td>{money.format(row.originalEstimate)}</td><td>{row.accurateComms === null ? "Pending" : money.format(row.accurateComms)}</td><td><span className={styles.status}>{row.status}</span></td></tr>)}{!matchingRows.length && <tr><td colSpan={7} className={styles.empty}>No Comms records match the selected filters.</td></tr>}</tbody></table></div>
           </section>
+          {dealEstimates.length > 0 && <section className={styles.register}>
+            <header><div><h2>Won Deal Estimates</h2></div><p>Estimates from the deals included in your dashboard total.</p></header>
+            <div className={styles.tableWrap}>
+              <table><thead><tr><th scope="col">Deal</th><th scope="col">Client</th><th scope="col">System</th><th scope="col">Won</th><th scope="col">Estimated Comms</th></tr></thead>
+                <tbody>{matchingEstimates.map(deal => <tr key={deal.id}>
+                  <td><Link href={"/deals?" + new URLSearchParams({ rep: currentRep, dealId: deal.id })}>{deal.id}</Link></td>
+                  <td>{deal.client}</td><td>{deal.system}</td><td>{dateLabel.format(new Date(deal.wonAt!))}</td><td>{money.format(deal.comms)}</td>
+                </tr>)}{!matchingEstimates.length && <tr><td colSpan={5} className={styles.empty}>No won deals match the search.</td></tr>}</tbody>
+              </table>
+            </div>
+          </section>}
         </>}
         {activeTab === "rules" && <>
           <section className={styles.rulesHero}><h1>My Comms Rules</h1></section>
