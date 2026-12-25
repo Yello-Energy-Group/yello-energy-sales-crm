@@ -21,16 +21,17 @@
   border-bottom: 4px solid var(--comms-accent);
 }
 .commsWorkspace :is(.commsHero, .rulesHero) :is(span, p) { color: #fff; }
-.commsWorkspace .commsNumbers { grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr)); }
-.commsWorkspace .commsNumbers article {
+.commsWorkspace .commsNumbers { grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr)); grid-auto-rows: 1fr; }
+.commsWorkspace[data-comms-rep] .commsNumbers article {
   grid-column: auto;
   min-height: 96px;
   padding: 10px;
   align-content: center;
   gap: 4px;
-  border-top-color: var(--comms-accent);
+  border-top-color: var(--comms-accent) !important;
   text-align: center;
 }
+.commsWorkspace .commsNumbers strong { font-size: 22px; line-height: 1.15; }
 .commsWorkspace .ruleGrid article { border-top-color: var(--comms-accent); }
 .commsWorkspace .tableWrap table { min-width: 770px; table-layout: fixed; }
 .commsWorkspace .tableWrap :is(th, td) {
