@@ -6,12 +6,13 @@ import { previewLeads } from "@/app/lead-management/page";
 import { dealWork, dueDealReminders, workLink } from "@/lib/deal-reminders";
 import { getLeadActionFlag, visibleLeadsForViewer } from "@/lib/leads/lead-management";
 import { loadCreatedRepLeads, loadMissedContactReviews, loadQualifiedLeads, loadRepWorkspace } from "@/lib/leads/rep-workspace-storage";
+import { getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
 import { buildNotificationInbox } from "@/lib/notifications";
 import type { DealStage } from "@/lib/preview-deals";
 import { applyLeadReactivation, loadPreviewDeals, loadReactivationEvents } from "@/lib/reactivation";
 import { getRepClosedComms } from "../rep-commissions/rep-commissions-panel";
 import { RepPerformance } from "./rep-performance";
-import { sampleComms, sampleConversions, sampleDashboard } from "./rep-dashboard-demo";
+import { sampleComms, sampleDashboard, sampleStrikeRates } from "./rep-dashboard-demo";
 import styles from "./rep-overview.module.css";
 
 const proposalStages = new Set<DealStage>(["Prepare Proposal", "Proposal Sent", "Follow Up", "Negotiation"]);
@@ -64,27 +65,43 @@ function PreviewPanel({ title, href, action = "View all", rows, empty, count }: 
   </section>;
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <section className={styles.section}>
-    <header className={styles.sectionHeader}><h2>{title}</h2></header>
+function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
+  const headingId = id && id + "-heading";
+  return <section id={id} className={styles.section} aria-labelledby={headingId}>
+    <header className={styles.sectionHeader}><h2 id={headingId}>{title}</h2></header>
     <div className={styles.previewGrid}>{children}</div>
   </section>;
 }
 
-function StrikeRate({ title, numerator, denominator, description }: {
-  title: string; numerator: number; denominator: number; description: string;
+type RateCounts = { successes: number; total: number };
+
+function StrikeRate({ title, overall, thisMonth, detail, empty }: {
+  title: string;
+  overall?: RateCounts;
+  thisMonth?: RateCounts;
+  detail: (value: RateCounts) => string;
+  empty: string;
 }) {
-  const rate = denominator ? numerator / denominator : undefined;
   return <article className={styles.ratePanel}>
     <h3>{title}</h3>
-    <strong>{rate === undefined ? "—" : percent.format(rate)}</strong>
-    {rate !== undefined && <progress aria-label={title + " strike rate"} max={1} value={rate} />}
-    <p>{description}</p>
+    <ul className={styles.rateChart}>
+      {[{ label: "Overall", counts: overall }, { label: "This Month", counts: thisMonth }].map(({ label, counts }) => {
+        const rate = counts?.total ? counts.successes / counts.total : undefined;
+        return <li key={label}>
+          <div className={styles.rateLabel}><span>{label}</span><strong>{rate === undefined ? "—" : percent.format(rate)}</strong></div>
+          {rate === undefined ? <div className={styles.rateTrack} aria-hidden="true" />
+            : <progress aria-label={`${title} · ${label}`} max={1} value={rate} />}
+          {counts && <small>{counts.total ? detail(counts) : empty}</small>}
+        </li>;
+      })}
+    </ul>
+    {!overall && <p>{empty}</p>}
   </article>;
 }
 
 export function RepOverview({ rep, demo }: { rep: string; demo: boolean }) {
   const [snapshot, setSnapshot] = useState<ReturnType<typeof readOverview>>();
+  const ready = snapshot?.rep === rep;
   useEffect(() => {
     const refresh = () => setSnapshot(readOverview(rep));
     refresh();
@@ -96,8 +113,13 @@ export function RepOverview({ rep, demo }: { rep: string; demo: boolean }) {
       for (const event of events) window.removeEventListener(event, refresh);
     };
   }, [rep]);
+  useEffect(() => {
+    if (ready && window.location.hash === "#pipeline-strike-rates") {
+      document.getElementById("pipeline-strike-rates")?.scrollIntoView({ block: "start" });
+    }
+  }, [ready]);
 
-  if (snapshot?.rep !== rep) return <p className={styles.empty} role="status">Loading your sales overview…</p>;
+  if (!ready) return <p className={styles.empty} role="status">Loading your sales overview…</p>;
 
   const { deals, leads, notifications, now, work } = snapshot;
   const repQuery = `rep=${encodeURIComponent(rep)}`;
@@ -108,15 +130,19 @@ export function RepOverview({ rep, demo }: { rep: string; demo: boolean }) {
   const prospects = leads.filter(lead => !linkedLeads.has(lead.id) && lead.leadStatus !== "Rejected" && lead.leadStatus !== "Nurture");
   const proposals = deals.filter(deal => proposalStages.has(deal.stage));
   const approvals = deals.filter(deal => deal.managerApproval);
-  const won = deals.filter(deal => deal.stage === "Sale Won").length;
-  const closed = won + deals.filter(deal => deal.stage === "Sale Lost").length;
+  const month = getSydneyMonthCycle(new Date(now)).month;
+  const closedDeals = deals.filter(deal => deal.stage === "Sale Won" || deal.stage === "Sale Lost");
+  const monthClosures = closedDeals.filter(deal => {
+    const date = Date.parse(deal.closedAt ?? deal.wonAt ?? "");
+    return Number.isFinite(date) && date <= now && getSydneyMonthCycle(new Date(date)).month === month;
+  });
   const comms = demo ? sampleComms : getRepClosedComms(rep, deals, now);
   const commsMetrics = [
     { label: "Current Month Comms Earned", amount: comms.earnedThisMonth, source: "Confirmed on deals won this month", empty: "Awaiting confirmed Comms" },
     { label: "Current Month Estimated Comms", amount: comms.estimatedThisMonth, source: "Recorded estimates on deals won this month", empty: "No estimates recorded on deals won this month" },
     { label: "Overall Comms Earned", amount: comms.earnedOverall, source: "Confirmed on all won deals", empty: "Awaiting confirmed Comms" },
   ];
-  const conversions = demo ? sampleConversions : { proposals: 0, converted: 0, closed, won };
+  const sampleRates = demo ? sampleStrikeRates(month) : undefined;
   const displayRows = (key: keyof typeof sampleDashboard, rows: PreviewRow[]) => demo
     ? sampleDashboard[key].map(([title, subtitle, detail], index) => ({ id: key + index, title, subtitle, detail }))
     : rows;
@@ -166,17 +192,25 @@ export function RepOverview({ rep, demo }: { rep: string; demo: boolean }) {
       })))} empty="No deal approvals are awaiting management in your CRM records." />
       <PreviewPanel title="Upcoming Meetings" href={workspace("calendar")} action="Open calendar" rows={displayRows("meetings", meetings)} empty="No future meetings are scheduled." />
     </Section>
-    <Section title="Pipeline & Strike Rates">
+    <Section id="pipeline-strike-rates" title="Pipeline & Strike Rates">
       <PreviewPanel title="Proposals in Pipeline" href={`/deals?${repQuery}`} action="Open deals" count rows={displayRows("proposals", proposals.map(deal => ({
         id: deal.id, title: deal.client, subtitle: deal.stage, href: dealLink(deal.id), detail: deal.value > 0 ? money.format(deal.value) : undefined,
       })))} empty="No deals are in a proposal stage." />
       <PreviewPanel title="Prospects in Pipeline" href={`/rep-leads?${repQuery}`} action="Open prospects" count rows={displayRows("prospects", prospects.map(lead => ({
         id: lead.id, title: lead.clientName, subtitle: lead.leadStatus, href: leadLink(lead.id),
       })))} empty="No prospects are waiting to become deals." />
-      <StrikeRate title="Proposal → Deal" numerator={conversions.converted} denominator={conversions.proposals}
-        description={demo ? `${conversions.converted} of ${conversions.proposals} proposals converted` : "Awaiting recorded proposal-to-deal conversion history."} />
-      <StrikeRate title="Deal → Close" numerator={conversions.won} denominator={conversions.closed}
-        description={conversions.closed ? `${conversions.won} won out of ${conversions.closed} closed deals` : "No closed deals recorded."} />
+      <StrikeRate title="Proposal → Deal"
+        overall={sampleRates && { successes: sampleRates.overall.converted, total: sampleRates.overall.proposals }}
+        thisMonth={sampleRates && { successes: sampleRates.thisMonth.converted, total: sampleRates.thisMonth.proposals }}
+        detail={({ successes, total }) => `${successes} of ${total} proposals converted`}
+        empty="Awaiting proposal-to-deal conversion records." />
+      <StrikeRate title="Deal → Close"
+        overall={sampleRates ? { successes: sampleRates.overall.won, total: sampleRates.overall.closed }
+          : { successes: closedDeals.filter(deal => deal.stage === "Sale Won").length, total: closedDeals.length }}
+        thisMonth={sampleRates ? { successes: sampleRates.thisMonth.won, total: sampleRates.thisMonth.closed }
+          : { successes: monthClosures.filter(deal => deal.stage === "Sale Won").length, total: monthClosures.length }}
+        detail={({ successes, total }) => `${successes} of ${total} closed deals won`}
+        empty="No deals closed" />
     </Section>
   </div>;
 }

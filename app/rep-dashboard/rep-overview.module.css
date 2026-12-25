@@ -107,12 +107,12 @@
 .sectionLink { font-size: var(--crm-compact-text-size); }
 .targetCard h3, .commsCard h3, .ratePanel h3 { margin: 0; color: var(--overview-ink); font-size: 14px; }
 .targetCard h3, .commsCard h3, .ratePanel h3 { margin-bottom: 8px; }
-.targetCard > strong, .commsCard > strong, .ratePanel > strong { display: block; font-size: clamp(26px, 3vw, 40px); line-height: 1; font-variant-numeric: tabular-nums; }
+.targetCard > strong, .commsCard > strong { display: block; font-size: clamp(26px, 3vw, 40px); line-height: 1; font-variant-numeric: tabular-nums; }
 .targetCard p, .commsCard p, .ratePanel p { margin: 8px 0 0; color: var(--overview-muted); }
 .targetBottom { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--overview-line); }
 .targetBottom > span { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; color: var(--overview-muted); }
 .targetBottom b { color: var(--overview-ink); }
-.targetBottom progress, .ratePanel progress { width: 100%; height: 8px; accent-color: var(--overview-teal); }
+.targetBottom progress { width: 100%; height: 8px; accent-color: var(--overview-teal); }
 .targetBottom small { font-size: var(--crm-compact-text-size); }
 .targetStatus { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; color: var(--overview-muted); }
 .targetStatus[data-met=true] b { color: var(--overview-teal); }
@@ -207,8 +207,17 @@
 .count { color: var(--overview-teal); font-variant-numeric: tabular-nums; }
 .empty { margin: 12px 0 0; color: var(--overview-muted); font-size: 14px; }
 .ratePanel { background: #f2f7fb; }
-.ratePanel > strong { font-size: 29px; }
-.ratePanel progress { display: block; margin-top: 10px; }
+.rateChart { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.rateChart li { display: grid; gap: 5px; }
+.rateLabel { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 13px; }
+.rateLabel strong { color: var(--work-primary); font-size: 21px; font-variant-numeric: tabular-nums; }
+.rateChart progress, .rateTrack { display: block; width: 100%; height: 9px; border: 0; border-radius: 5px; overflow: hidden; background: #dce6ee; }
+.rateChart progress { appearance: none; --rate-fill: var(--work-primary); }
+.rateChart li:last-child progress { --rate-fill: var(--work-bright); }
+.rateChart progress::-webkit-progress-bar { background: #dce6ee; }
+.rateChart progress::-webkit-progress-value { background: var(--rate-fill); border-radius: 5px; }
+.rateChart progress::-moz-progress-bar { background: var(--rate-fill); border-radius: 5px; }
+.rateChart small { color: var(--overview-muted); font-size: var(--crm-compact-text-size); }
 .ratePanel p { overflow-wrap: anywhere; }
 .overview button:focus-visible, .overview a:focus-visible, .overview select:focus-visible {
   outline: 2px solid var(--overview-teal);

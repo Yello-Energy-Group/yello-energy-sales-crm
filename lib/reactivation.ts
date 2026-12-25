@@ -96,7 +96,10 @@ function applyStoredDealStage(deal: Deal, after = ""): Deal {
   try {
     const saved = JSON.parse(window.localStorage.getItem(dealOutcomeStorageKey(deal.id)) ?? "null") as StoredDealOutcome | null;
     const stage = dealStages.find((item) => item === saved?.dealStage);
-    if (stage && saved?.updatedAt && saved.updatedAt > after) return { ...deal, stage, updatedAt: saved.updatedAt, wonAt: stage === "Sale Won" ? saved.updatedAt : undefined, managerApproval: stage === "No Response" };
+    if (stage && saved?.updatedAt && saved.updatedAt > after) {
+      const closedAt = stage === "Sale Won" || stage === "Sale Lost" ? saved.updatedAt : undefined;
+      return { ...deal, stage, updatedAt: saved.updatedAt, closedAt, wonAt: stage === "Sale Won" ? closedAt : undefined, managerApproval: stage === "No Response" };
+    }
   } catch {
     return deal;
   }
