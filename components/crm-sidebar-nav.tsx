@@ -1,4 +1,6 @@
 import Link from "@/components/review-link";
+import { CrmThemeSection } from "@/components/crm-theme";
+import type { CrmSection } from "@/lib/crm-themes";
 
 export type CrmNavPage =
   | "management"
@@ -154,14 +156,16 @@ const managementItems: NavGroup[] = [
   },
 ];
 
-const repItems: NavGroup[] = [
+const repItems: (NavGroup & { section: CrmSection })[] = [
   {
+    section: "central",
     label: "1 · CENTRAL VIEW",
     items: [
       { id: "r-dashboard", key: "rep", href: "/rep-dashboard", label: "Dashboard" },
     ],
   },
   {
+    section: "sales",
     label: "2 · SALES MATRIX",
     items: [
       { id: "r-client", key: "client-profile", href: "/client-profile", label: "Client Profile" },
@@ -173,6 +177,7 @@ const repItems: NavGroup[] = [
     ],
   },
   {
+    section: "price",
     label: "3 · PRICE MATRIX",
     items: [
       { id: "r-price-list", label: "Price List", status: "on-hold" },
@@ -181,6 +186,7 @@ const repItems: NavGroup[] = [
     ],
   },
   {
+    section: "control",
     label: "4 · CONTROL MATRIX",
     items: [
       { id: "r-approvals", key: "approvals", href: "/approvals", label: "My Approval Requests" },
@@ -188,6 +194,7 @@ const repItems: NavGroup[] = [
     ],
   },
   {
+    section: "knowledge",
     label: "5 · KNOWLEDGE MATRIX",
     items: [
       { id: "r-documents", label: "Documents", status: "planned" },
@@ -213,6 +220,8 @@ export function CrmSidebarNav({ active, activeClass = "active", view, previewRep
     if (item.key === "quick-price" && view === "rep" && calculatorActive) return activeClass;
     return item.key ? classFor(item.key) : undefined;
   };
+  const matchingSection = repItems.find(group => group.items.some(item => itemClass(item)))?.section;
+  const themeSection = matchingSection ?? (active === "rep-tools" ? "knowledge" : active === "pricing" ? "price" : undefined);
 
   const itemHref = (item: NavItem, href: string) =>
     ["rep", "deals", "site-assessment", "lead-creation", "rep-leads"].includes(item.key ?? "")
@@ -221,6 +230,7 @@ export function CrmSidebarNav({ active, activeClass = "active", view, previewRep
 
   return (
     <nav className={`crm-view-${view}`} aria-label={`${view === "management" ? "Management" : "Rep"} CRM navigation`}>
+      {view === "rep" && themeSection && <CrmThemeSection section={themeSection} />}
       {view === "management" && <span className="crm-nav-label">1 · DASHBOARDS</span>}
       <Link href="/management-dashboard" className={`crm-nav-pinned ${view === "management" ? "crm-nav-pinned-active" : ""}`} aria-current={active === "management" ? "page" : undefined}><span aria-hidden="true">{repIcon ?? "▣"}</span>Management View</Link>
       <Link href={withPreviewRep("/rep-dashboard", previewRep)} className={`crm-nav-pinned ${view === "rep" ? "crm-nav-pinned-active" : ""}`}><span aria-hidden="true">{repIcon ?? "▶"}</span>Rep View</Link>

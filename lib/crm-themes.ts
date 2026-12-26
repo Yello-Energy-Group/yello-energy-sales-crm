@@ -14,3 +14,13 @@ export const crmThemes = [
 ] as const;
 
 export type CrmTheme = typeof crmThemes[number];
+
+export const crmSectionLabels = {
+  central: "Central View",
+  sales: "Sales Matrix",
+  price: "Price Matrix",
+  control: "Control Matrix",
+  knowledge: "Knowledge Matrix",
+} as const;
+
+export type CrmSection = keyof typeof crmSectionLabels;

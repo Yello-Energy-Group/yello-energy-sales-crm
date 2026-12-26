@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import Link from "@/components/review-link";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
-import { CrmThemePicker, useCrmTheme } from "@/components/crm-theme";
+import { CrmSectionThemeSettings, CrmThemePicker, useCrmTheme } from "@/components/crm-theme";
 import { previewRepName } from "@/lib/reactivation";
 import "../management-dashboard/dashboard.css";
 import { RepWorkspace } from "./rep-workspace";
@@ -26,9 +26,9 @@ function RepDashboard() {
       <CrmSidebarNav active="rep" view="rep" previewRep={rep} />
     </aside>
     <section className="db-workspace">
-      <header className="db-topbar">
+      <header className={`db-topbar ${styles.repTopbar}`}>
         <div><span>CENTRAL VIEW</span><strong>Rep Dashboard</strong></div>
-        <aside><Link href="/my-access?role=Sales%20Rep">My Access</Link><b>{rep.slice(0, 1)}</b></aside>
+        <CrmSectionThemeSettings className={styles.sectionThemeSettings} />
       </header>
       <div className={`db-content ${styles.dashboardPage}`} data-dashboard-theme={theme?.id ?? "projects"}>
         <section className="db-hero">

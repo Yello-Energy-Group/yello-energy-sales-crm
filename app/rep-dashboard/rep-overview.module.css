@@ -243,3 +243,53 @@
   .section, .targetCard, .commsCard, .chartPanel, .previewPanel, .ratePanel { padding: 14px; }
   .barTrack { height: 96px; }
 }
+.repTopbar { flex-wrap: wrap; gap: 12px 24px; }
+.sectionThemeSettings { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; max-width: 100%; }
+.sectionThemeSettings fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sectionThemeSettings fieldset label {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 2px 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--team-line, #dbe3ed);
+  border-radius: 6px;
+  background: var(--team-soft, #f7f9fc);
+  cursor: pointer;
+}
+.repTopbar .sectionThemeSettings label > span {
+  color: var(--team-deep, #24354b);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: normal;
+}
+.sectionThemeSettings small { grid-column: 1 / -1; color: var(--team-deep, #24354b); font-size: 11px; }
+.sectionThemeSettings input { margin: 0; }
+.sectionThemeSettings > div { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; }
+.sectionThemeSettings > div label { display: grid; gap: 3px; }
+.sectionThemeSettings :is(select, button) {
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px solid var(--team-line, #bccbd8);
+  border-radius: 6px;
+  color: var(--team-deep, #24354b);
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+}
+.sectionThemeSettings button { font-weight: 750; }
+.sectionThemeSettings button:not(:disabled) { cursor: pointer; }
+.sectionThemeSettings button:disabled { opacity: .65; }
+.repTopbar .sectionThemeSettings > [role="status"] {
+  flex-basis: 100%;
+  color: var(--team-deep, #24354b);
+  letter-spacing: normal;
+}
