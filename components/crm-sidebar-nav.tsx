@@ -179,7 +179,7 @@ export function CrmSidebarNav({ active, activeClass = "active", view, previewRep
       <Link href="/management-dashboard" className={`crm-nav-pinned ${view === "management" ? "crm-nav-pinned-active" : ""}`}><span aria-hidden="true">{navIcon}</span>Management View</Link>
       <Link href={withPreviewRep("/rep-dashboard", previewRep)} className={`crm-nav-pinned ${view === "rep" ? "crm-nav-pinned-active" : ""}`}><span aria-hidden="true">{navIcon}</span>Rep View</Link>
       {items.map((group) => {
-        return <details className="crm-nav-section" open={group.items.some((item) => Boolean(itemClass(item)))} key={`${view}-${group.label}`}>
+        return <details className="crm-nav-section" name={`crm-sidebar-${view}`} open={group.items.some((item) => Boolean(itemClass(item)))} key={`${view}-${group.label}`}>
           <summary className="crm-nav-group"><span>{navIcon}{group.label}</span><b aria-hidden="true">⌄</b></summary>
           <div className="crm-nav-links">
             {group.items.map((item) => item.href && item.key ? (
