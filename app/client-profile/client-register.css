@@ -130,7 +130,7 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-flow button.acti
 }
 .cp-register-table table {
   width: 100%;
-  min-width: 1470px;
+  min-width: 1673px;
   table-layout: fixed;
   border-spacing: 0;
   font-size: var(--crm-compact-text-size);
@@ -172,11 +172,11 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-register-table thead th {
   gap: 7px;
   text-align: left;
 }
-.cp-client-name-block { min-width: 0; display: grid; justify-items: start; }
 .cp-client-name {
   display: block;
   min-width: 0;
   max-width: 100%;
+  justify-self: start;
   padding: 0 1px;
   overflow: hidden;
   border: 0;
@@ -191,7 +191,6 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-register-table thead th {
   cursor: pointer;
 }
 .cp-client-name:hover { text-decoration: underline; }
-.cp-client-id { max-width: 100%; padding-inline: 1px; overflow: hidden; color: var(--cp-muted); text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .cp-client-icons { display: flex; gap: 5px; }
 .cp-client-icons > :is(button, span) {
   width: 22px;

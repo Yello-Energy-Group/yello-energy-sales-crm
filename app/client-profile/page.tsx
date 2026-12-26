@@ -1339,8 +1339,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
             </form>
             <div className="cp-register-table" role="region" aria-label="Scrollable client register" tabIndex={0}>
               <table aria-label="Client profiles">
-                <colgroup><col className="cp-client-column" /><col span={6} /></colgroup>
-                <thead><tr>{["Client Name / Contact", "System", "Status", "Creation Date", "Last Notes", "Lead Activity", "View Details"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                <colgroup><col className="cp-client-column" /><col span={7} /></colgroup>
+                <thead><tr>{["Client Name / Contact", "System", "Client ID", "Status", "Creation Date", "Last Notes", "Lead Activity", "View Details"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
                 <tbody>{visibleRegisterProfiles.map((profile) => {
                   const name = profile.preferredName || "New Client";
                   const phoneValue = profile.phone?.trim() ?? "";
@@ -1358,10 +1358,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                   ];
                   return <tr key={profile.clientId}>
                     <th scope="row"><div className="cp-client-identity">
-                      <div className="cp-client-name-block">
-                        <button type="button" className="cp-client-name" onClick={openClient} title={name}>{name}</button>
-                        <small className="cp-client-id" title={`Client ID · ${profile.clientId}`}>{profile.clientId}</small>
-                      </div>
+                      <button type="button" className="cp-client-name" onClick={openClient} title={name}>{name}</button>
                       <div className="cp-client-icons" role="group" aria-label={`Contact ${name}`}>
                         {contacts.map(contact => contact.href
                           ? <button key={contact.label} type="button" aria-label={`Show ${contact.label.toLowerCase()} details for ${name}`} aria-haspopup="dialog" title={contact.label} onClick={() => setSelectedContact({ contact, client: name })}>{contact.icon}</button>
@@ -1369,13 +1366,14 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                       </div>
                     </div></th>
                     <td><span className="cp-value-badge cp-system-badge" title={profile.systemType}><span>{profile.systemType}</span></span></td>
+                    <td>{profile.isSample ? <span title="No Client ID assigned" aria-label="No Client ID assigned">—</span> : profile.clientId}</td>
                     <td><span className={`cp-value-badge cp-stage ${profile.stage.toLowerCase()}`}>{profile.stage === "Sale" ? "Won" : profile.stage}</span></td>
                     <td><time dateTime={profile.creationDate}>{formatAustralianDateTime(profile.creationDate)}</time></td>
                     <td><span className="cp-note-preview" title={profile.lastNote}>{profile.lastNote}</span></td>
                     <td>{profile.lastActivity ? <time dateTime={profile.lastActivity}>{formatAustralianDateTime(profile.lastActivity)}</time> : "No activity recorded"}</td>
                     <td><button className="cp-open-client" type="button" onClick={openClient} aria-label={`View Client Details · ${name}`}>View details →</button></td>
                   </tr>;
-                })}{!filteredRegisterProfiles.length && <tr><td className="cp-register-empty" colSpan={7}>No client profile matches this search.</td></tr>}</tbody>
+                })}{!filteredRegisterProfiles.length && <tr><td className="cp-register-empty" colSpan={8}>No client profile matches this search.</td></tr>}</tbody>
               </table>
             </div>
             <footer className="cp-register-pagination"><span>Showing {filteredRegisterProfiles.length ? (currentRegisterPage - 1) * 20 + 1 : 0}–{Math.min(currentRegisterPage * 20, filteredRegisterProfiles.length)} of {filteredRegisterProfiles.length} clients</span><div><button type="button" aria-label="Previous clients" disabled={currentRegisterPage <= 1} onClick={() => setRegisterPage(currentRegisterPage - 1)}>← Previous</button><strong>Page {currentRegisterPage} of {registerPageCount}</strong><button type="button" aria-label="Next clients" disabled={currentRegisterPage >= registerPageCount} onClick={() => setRegisterPage(currentRegisterPage + 1)}>Next →</button></div></footer>
