@@ -17,7 +17,7 @@ import { getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
 import { contractSystemTypes, type ContractSystemType } from "@/lib/product-system-groups.mjs";
 import { calculateRackingKitCount, calculateRailCount } from "@/lib/racking-calculations.mjs";
 import { appendLeadWorkEntry, loadCreatedRepLeads, loadLeadWorkEntries, loadRepWorkspace, resolveProfileLead, updateStoredLead } from "@/lib/leads/rep-workspace-storage";
-import type { LeadStatus } from "@/lib/leads/lead-management";
+import { CLIENT_TYPE_LABEL, clientTypes, type LeadSiteType, type LeadStatus } from "@/lib/leads/lead-management";
 import "./client-profile.css";
 import "./client-register.css";
 
@@ -33,7 +33,7 @@ type SectionKey =
 
 type ProfileSection = SectionKey | "installation-progress";
 
-type SiteType = "Residential" | "Commercial";
+type SiteType = LeadSiteType;
 type ResidentialBuildingType = "Torrens Title" | "Residential - New Build" | "Townhouse" | "Duplex - Strata" | "Villa Strata";
 type StrataManagedChoice = "" | "Yes" | "No";
 type SiteVisitStatus = "Visit Done" | "Visit Post Contract" | "Visit Pre Contract" | "Scheduled Visit" | "Request Inspection" | "Visit not Required";
@@ -68,6 +68,7 @@ type ContractExtra = {
 
 type ClientStage = "Leads" | "Deal" | "Sale" | "Nurture" | "Lost";
 type ClientProfileSummary = {
+  siteType?: SiteType;
   nmi?: string;
   gridProvider?: GridProvider;
   phaseType?: string;
@@ -100,9 +101,9 @@ const editableProfileFields = [
   ["preferredName", "Preferred name"], ["legalName", "Legal name"], ["phone", "Contact number"], ["email", "Email"],
   ["address", "Install address"], ["suburb", "Suburb"], ["postcode", "Postcode"], ["nmi", "NMI"],
   ["gridProvider", "Grid provider"], ["phaseType", "Phase type"], ["height", "Storey"], ["systemType", "System type"],
-  ["siteInstructions", "Site instructions"],
+  ["siteInstructions", "Site instructions"], ["siteType", CLIENT_TYPE_LABEL],
 ] as const;
-const criticalProfileFields = new Set(["Legal name", "Install address", "Suburb", "Postcode", "NMI", "Grid provider", "Phase type", "Storey", "System type", "Finance"]);
+const criticalProfileFields = new Set(["Legal name", "Install address", "Suburb", "Postcode", "NMI", "Grid provider", "Phase type", "Storey", "System type", CLIENT_TYPE_LABEL, "Finance"]);
 
 function describeFinance(finance: ClientProfileSummary["finance"]) {
   if (!finance) return "";
@@ -210,6 +211,7 @@ const progressProfiles: ClientProfileSummary[] = progressExamples.map((deal) => 
     address: deal.address, suburb: deal.location.split(" NSW ")[0], postcode: deal.location.slice(-4),
     gridProvider: deal.gridProvider as GridProvider, phaseType: deal.phaseType, height: deal.height,
     systemType: deal.system as ContractSystemType, stage: won ? "Sale" : "Deal",
+    siteType: deal.assessmentType.endsWith("Commercial") ? "Commercial" : "Residential",
     creationDate: activityAt, lastActivity: activityAt, lastNote: deal.lastConversation,
     ...(won && { wonAt: activityAt, submission: { at: activityAt, signed: true, path: "approved" as const, repName: deal.rep } }),
   };
@@ -236,7 +238,11 @@ const sydneyClock = new Intl.DateTimeFormat("en-AU", {
   minute: "2-digit",
   hourCycle: "h23",
 });
-const registerMonthLabel = new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric", timeZone: "Australia/Sydney" });
+const registerMonthLabel = new Intl.DateTimeFormat("en-AU", { month: "long", timeZone: "UTC" });
+const registerMonths = Array.from({ length: 12 }, (_, index) => ({
+  key: String(index + 1).padStart(2, "0"),
+  label: registerMonthLabel.format(new Date(Date.UTC(2026, index, 1))),
+}));
 
 function sydneyDateAndTime(date: Date) {
   const parts = Object.fromEntries(sydneyClock.formatToParts(date).map(part => [part.type, part.value]));
@@ -372,9 +378,12 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const [registerOpen, setRegisterOpen] = useState(!salesSubmissionMode);
   const [registerQuery, setRegisterQuery] = useState("");
   const [registerStage, setRegisterStage] = useState<ClientStage | "All">("All");
-  const [currentMonth, setCurrentMonth] = useState(() => getSydneyMonthCycle().month);
-  const [registerMonth, setRegisterMonth] = useState<string | null>(null);
-  const [draftMonth, setDraftMonth] = useState<string | null>(null);
+  const [currentMonth, setCurrentMonth] = useState(() => getSydneyMonthCycle().month.slice(5));
+  const [appliedMonths, setAppliedMonths] = useState<string[] | null>(null);
+  const [draftMonths, setDraftMonths] = useState<string[] | null>(null);
+  const monthFilter = useRef<HTMLDetailsElement>(null);
+  const [registerClientType, setRegisterClientType] = useState<SiteType | "">("");
+  const [draftClientType, setDraftClientType] = useState<SiteType | "">("");
   const [registerYear, setRegisterYear] = useState("All");
   const [draftYear, setDraftYear] = useState("All");
   const [draftQuery, setDraftQuery] = useState("");
@@ -383,7 +392,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const [clientRecordId, setClientRecordId] = useState(defaultClientId);
   const [profileCreatedAt, setProfileCreatedAt] = useState("2026-10-18T09:00:00+11:00");
   const [activeSection, setActiveSection] = useState<ProfileSection>(salesSubmissionMode ? "submission" : "client");
-  const [siteType, setSiteType] = useState<SiteType>("Residential");
+  const [siteType, setSiteType] = useState<SiteType | "">("Residential");
+  const [createdLeads, setCreatedLeads] = useState<ReturnType<typeof loadCreatedRepLeads>>([]);
   const [siteVisitStatus, setSiteVisitStatus] = useState<SiteVisitStatus>("Visit Done");
   const [residentialBuildingType, setResidentialBuildingType] = useState<ResidentialBuildingType[]>(["Torrens Title"]);
   const [strataManagedChoice, setStrataManagedChoice] = useState<StrataManagedChoice>("No");
@@ -454,7 +464,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const todaySydneyLabel = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", day: "2-digit", month: "short", year: "numeric" }).format(new Date()).toUpperCase();
 
   useEffect(() => {
-    const refreshMonth = () => setCurrentMonth(getSydneyMonthCycle().month);
+    const refreshMonth = () => setCurrentMonth(getSydneyMonthCycle().month.slice(5));
     const timer = window.setInterval(refreshMonth, 30000);
     window.addEventListener("focus", refreshMonth);
     return () => {
@@ -468,7 +478,9 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     if (params.get("from") === "rep-leads") setReturnToLeadId(leadId);
     setRepActivityEntries(leadProfileActivity(leadId));
     const workspace = loadRepWorkspace();
-    const lead = resolveProfileLead(leadId, previewLeads, loadCreatedRepLeads(), workspace);
+    const created = loadCreatedRepLeads();
+    setCreatedLeads(created);
+    const lead = resolveProfileLead(leadId, previewLeads, created, workspace);
     const registerLead = lead && "leadCreationDate" in lead ? lead : undefined;
     const selectedLead = registerLead ? applyLeadReactivation(registerLead, loadReactivationEvents()) : lead;
     const profiles = loadSavedProfiles();
@@ -483,9 +495,12 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     setManualApprovalRequested(matchedProfile?.submission?.path === "management");
     const legacy = leadId === defaultLeadId ? window.localStorage.getItem(reviewSystemTypeStorageKey) : null;
     const initialSystem = matchedProfile?.systemType ?? contractSystemTypes.find(option => option === legacy) ?? "PV + Battery";
+    const initialType = matchedProfile?.siteType ?? registerLead?.siteType ?? (leadId === defaultLeadId ? "Residential" : "");
     setProjectSystemType(initialSystem);
+    setSiteType(initialType);
     initialCriticalValues.current = matchedProfile ?? {
       systemType: initialSystem,
+      siteType: initialType || undefined,
       legalName: selectedLead ? "" : "Aarav Sharma",
       address: selectedLead?.location ?? (leadId === defaultLeadId ? "12 Solar Street" : ""),
       suburb: selectedLead ? "" : "Parramatta",
@@ -512,7 +527,6 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
       setHeight(matchedProfile?.height ?? "");
       if (selectedLead) setLeadStatus(selectedLead.leadStatus);
       setLeadBookedAt(selectedLead?.bookDateTime);
-      if (registerLead) setSiteType(registerLead.siteType);
       const createdAt = matchedProfile?.creationDate ?? registerLead?.leadCreationDate;
       if (createdAt) setProfileCreatedAt(createdAt);
       setSelectedReviewDocumentName("");
@@ -656,6 +670,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     address: clientLocation,
     suburb: clientSuburb,
     postcode: clientPostcode,
+    siteType: siteType || undefined,
     nmi, gridProvider, phaseType, height,
     systemType: documents.some((document) => document.label === "Signed Contract") ? contractSystemType : projectSystemType,
     finance: paymentMethod === "Bank" ? undefined : { method: paymentMethod, provider: financeProvider, status: financeStatus, applicationNo: financeApplicationNo.trim() },
@@ -669,16 +684,17 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   };
   const defaultRegisterProfile = useRef(currentProfileSummary);
   const registerProfiles = [...savedProfiles, ...(!savedProfiles.some(profile => profile.clientId === defaultClientId) ? [defaultRegisterProfile.current] : []), ...sampleProfiles];
+  const leadTypeById = useMemo(() => new Map([...previewLeads, ...createdLeads].map(lead => [lead.id, lead.siteType])), [createdLeads]);
   const normalizedRegisterQuery = registerQuery.trim().toLowerCase();
-  const selectedRegisterMonth = registerMonth ?? currentMonth;
+  const selectedRegisterMonths = appliedMonths ?? [currentMonth];
+  const selectedDraftMonths = draftMonths ?? [currentMonth];
+  const selectedMonthLabels = registerMonths.filter(({ key }) => selectedDraftMonths.includes(key)).map(({ label }) => label);
   const profilesWithMonth = registerProfiles.flatMap(profile => Number.isFinite(Date.parse(profile.creationDate))
-    ? [{ profile, month: sydneyDateAndTime(new Date(profile.creationDate)).day.slice(0, 7) }]
+    ? [{ profile, month: sydneyDateAndTime(new Date(profile.creationDate)).day.slice(5, 7) }]
     : []);
-  const historicalMonths = new Set(profilesWithMonth.map(({ month }) => month));
-  historicalMonths.delete(currentMonth);
-  const registerMonths = [currentMonth, ...[...historicalMonths].sort().reverse()];
-  const matchingProfiles = profilesWithMonth.filter(({ month }) => month === selectedRegisterMonth).map(({ profile }) => profile)
-    .filter(profile => (registerYear === "All" || (profile.stage === "Sale" && profile.wonAt?.slice(0, 4) === registerYear)) && (!normalizedRegisterQuery || [
+  const matchingProfiles = profilesWithMonth.filter(({ month }) => selectedRegisterMonths.includes(month)).map(({ profile }) => profile)
+    .filter(profile => (!registerClientType || (profile.siteType ?? leadTypeById.get(profile.leadId ?? "")) === registerClientType) &&
+    (registerYear === "All" || (profile.stage === "Sale" && profile.wonAt?.slice(0, 4) === registerYear)) && (!normalizedRegisterQuery || [
     profile.preferredName,
     profile.clientId,
     profile.leadId,
@@ -704,7 +720,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const selectedReviewDocument = reviewingContract ? signedContractDocument : documents.find((document) => document.name === selectedReviewDocumentName) ?? documents[0];
   const financeApprovalComplete = paymentMethod !== "Finance" || financeStatus === "Approved";
   const clientChecklist = siteType === "Commercial" ? [
-    { id: "client-type", label: "Site Type", value: siteType },
+    { id: "client-type", label: CLIENT_TYPE_LABEL, value: siteType },
     { id: "client-company", label: "Company Name", value: "Yello Customer Pty Ltd" },
     { id: "client-business", label: "Business Name", value: "Yello Customer" },
     { id: "client-industry", label: "Industry", value: "Warehouse" },
@@ -721,7 +737,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     { id: "client-postcode", label: "Postcode", value: clientPostcode || "Not Given" },
     { id: "client-bill-amount", label: "Bill Amount", value: billAmount ? `$${Number(billAmount).toLocaleString("en-AU")}` : "Not Given" },
   ] : [
-    { id: "client-type", label: "Site Type", value: siteType },
+    { id: "client-type", label: CLIENT_TYPE_LABEL, value: siteType },
     { id: "client-name", label: "Preferred Name", value: clientName },
     { id: "client-legal-name", label: "Legal Name", value: legalClientName },
     { id: "client-phone", label: "Contact 1", value: clientPhone || "Not Given" },
@@ -1054,7 +1070,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     setRepActivityEntries(!profile.isSample && profile.leadId ? leadProfileActivity(profile.leadId) : []);
     setLeadBookedAt(lead?.bookDateTime);
     setLeadStatus(lead?.leadStatus ?? (profile.stage === "Nurture" ? "Nurture" : profile.stage === "Lost" ? "Rejected" : profile.stage === "Deal" ? "Approved" : "New Lead"));
-    setSiteType(lead && "siteType" in lead && lead.siteType === "Commercial" ? "Commercial" : "Residential");
+    setSiteType(profile.siteType ?? leadTypeById.get(profile.leadId ?? "") ?? "");
     setBookingOpen(false);
     setRegisterOpen(false);
     setActiveSection("client");
@@ -1078,7 +1094,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
           <>
             <div className="cp-section-intro"><div><span>Step 01</span><h2>Client Details</h2><p>Identity and contact information.</p></div><em>Rep editable</em></div>
             <div className="cp-form-grid">
-              <Field label="Site Type" required><select value={siteType} onChange={(event) => setSiteType(event.target.value as SiteType)}><option>Residential</option><option>Commercial</option></select></Field>
+              <Field label={CLIENT_TYPE_LABEL} required><select value={siteType} onChange={(event) => setSiteType(event.target.value as SiteType | "")}><option value="">Select client type</option>{clientTypes.map(type => <option key={type}>{type}</option>)}</select></Field>
               {siteType === "Residential" ? (
                 <>
                   <Field label="Preferred Name" required><input value={clientName} onChange={(event) => setClientName(event.target.value)} /></Field>
@@ -1346,32 +1362,55 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
         <header className="cp-topbar"><div><span>SALES MATRIX</span><strong>Client Profile</strong></div></header>
         <div className="cp-content cp-register-content">
           <section className="cp-register-hero"><div><h1>Client Register</h1><p>Profiles are filed under Preferred Name.</p></div></section>
-          <section className="cp-register-panel">
-            <header><h2>MY CLIENTS</h2></header>
+          <div className="cp-client-directory">
+            <section className="cp-client-summary" aria-labelledby="cp-my-clients">
+            <header><h2 id="cp-my-clients">MY CLIENTS</h2></header>
             <nav className="cp-register-statuses" aria-label="Filter clients by status"><div>{([['All', 'All Status'], ['Leads', 'Active Leads'], ['Deal', 'Active Deals'], ['Sale', 'Won Deals'], ['Nurture', 'Nurture'], ['Lost', 'Lost']] as const).map(([stage, label]) => <button key={stage} type="button" aria-pressed={registerStage === stage} className={registerStage === stage ? "active" : ""} onClick={() => { setRegisterStage(stage); setRegisterPage(1); }}><span>{label}</span><strong>{stage === "All" ? matchingProfiles.length : matchingProfiles.filter(profile => profile.stage === stage).length}</strong></button>)}</div></nav>
-            <form className="cp-register-search" onSubmit={event => {
+            </section>
+            <form className="cp-register-search" aria-label="Search clients" onSubmit={event => {
               event.preventDefault();
               setRegisterQuery(draftQuery);
-              setRegisterMonth(draftMonth === currentMonth ? null : draftMonth);
+              setAppliedMonths(draftMonths);
+              setRegisterClientType(draftClientType);
               setRegisterYear(draftYear);
               setRegisterPage(1);
+              if (monthFilter.current) monthFilter.current.open = false;
             }}>
-              <label><span>Search clients</span><input type="search" value={draftQuery} onChange={event => setDraftQuery(event.target.value)} placeholder="Search by Client Name, Phone No, Address or Suburb" /></label>
-              <label><span>Month</span><select value={draftMonth ?? currentMonth} onChange={event => setDraftMonth(event.target.value === currentMonth ? null : event.target.value)}>
-                {registerMonths.map(month => <option key={month} value={month}>{registerMonthLabel.format(new Date(`${month}-01T12:00:00Z`))}</option>)}
+              <label className="cp-client-search-box"><span>Search Clients</span><input type="search" value={draftQuery} onChange={event => setDraftQuery(event.target.value)} placeholder="Search by Client Name, Phone No, Address or Suburb" /></label>
+              <details ref={monthFilter} className="cp-month-filter" data-close-on-outside="true" data-selection="multiple">
+                <summary><span>Month</span><strong>{selectedMonthLabels.length > 1 ? `${selectedMonthLabels.length} selected` : selectedMonthLabels[0] ?? "Select months"}</strong></summary>
+                <div className="cp-month-options" role="group" aria-label="Months">
+                  {registerMonths.map(({ key, label }) => <label key={key}>
+                    <input type="checkbox" checked={selectedDraftMonths.includes(key)} onChange={event => {
+                      const checked = event.target.checked;
+                      setDraftMonths(current => {
+                        const source = current ?? [currentMonth];
+                        const next = checked ? [...source, key] : source.filter(month => month !== key);
+                        return next.length === 1 && next[0] === currentMonth ? null : next;
+                      });
+                    }} />
+                    <span>{label}</span>
+                  </label>)}
+                </div>
+              </details>
+              <label><span>{CLIENT_TYPE_LABEL}</span><select value={draftClientType} onChange={event => setDraftClientType(event.target.value as SiteType | "")}>
+                <option value="">All client types</option>
+                {clientTypes.map(type => <option key={type}>{type}</option>)}
               </select></label>
-              <label className="cp-search-year"><span>YEAR WON</span><select value={draftYear} onChange={event => setDraftYear(event.target.value)}>
+              <label className="cp-search-year"><span>Year Won</span><select value={draftYear} onChange={event => setDraftYear(event.target.value)}>
                 <option value="All">All Years</option>
                 {Array.from(new Set(["2026", "2027", "2028", "2029", "2030", ...registerProfiles.flatMap(profile => profile.wonAt ? [profile.wonAt.slice(0, 4)] : [])])).sort().map(year => <option key={year}>{year}</option>)}
               </select></label>
-              <button className="primary" type="submit">Submit</button>
+              <button className="primary" type="submit" disabled={!selectedDraftMonths.length}>Submit</button>
               <button className="secondary" type="button" onClick={() => {
                 setDraftQuery(""); setRegisterQuery("");
-                setDraftMonth(null); setRegisterMonth(null);
+                setDraftMonths(null); setAppliedMonths(null);
+                setDraftClientType(""); setRegisterClientType("");
                 setDraftYear("All"); setRegisterYear("All");
                 setRegisterStage("All"); setRegisterPage(1);
               }}>Clear</button>
             </form>
+            <section className="cp-client-records" aria-label="Client register">
             <div className="cp-register-table" role="region" aria-label="Scrollable client register" tabIndex={0}>
               <table aria-label="Client profiles">
                 <colgroup><col className="cp-client-column" /><col span={7} /></colgroup>
@@ -1415,7 +1454,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
               </table>
             </div>
             <footer className="cp-register-pagination"><span>Showing {filteredRegisterProfiles.length ? (currentRegisterPage - 1) * 20 + 1 : 0}–{Math.min(currentRegisterPage * 20, filteredRegisterProfiles.length)} of {filteredRegisterProfiles.length} clients</span><div><button type="button" aria-label="Previous clients" disabled={currentRegisterPage <= 1} onClick={() => setRegisterPage(currentRegisterPage - 1)}>← Previous</button><strong>Page {currentRegisterPage} of {registerPageCount}</strong><button type="button" aria-label="Next clients" disabled={currentRegisterPage >= registerPageCount} onClick={() => setRegisterPage(currentRegisterPage + 1)}>Next →</button></div></footer>
-          </section>
+            </section>
+          </div>
         </div>
       </section>
       {selectedContact && <ClientContactDialog {...selectedContact} onClose={() => setSelectedContact(null)} />}

@@ -1,4 +1,6 @@
-export type LeadSiteType = "Residential" | "Commercial";
+export const CLIENT_TYPE_LABEL = "Client Type";
+export const clientTypes = ["Residential", "Commercial"] as const;
+export type LeadSiteType = typeof clientTypes[number];
 
 export function getLeadLatestUpdate(lastSavedAt: string, missedDetectedAt?: string) {
   return missedDetectedAt && Date.parse(missedDetectedAt) >= Date.parse(lastSavedAt)

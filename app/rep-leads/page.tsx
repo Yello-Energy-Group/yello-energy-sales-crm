@@ -1,5 +1,7 @@
 "use client";
 
+import { CLIENT_TYPE_LABEL } from "@/lib/leads/lead-management";
+
 import Image from "next/image";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import Link from "@/components/review-link";
@@ -633,7 +635,7 @@ function LeadWorkView({ lead, entries, missedReview, missReasonDraft, callDraft,
         {repStatus(lead.leadStatus) === "Qualified" && <div className={styles.qualifiedNotice}><strong>Qualified prospect</strong><span>This client is ready for Deal Management. Proposal, design and pricing work starts there.</span><Link href="/deals">Open Deals →</Link></div>}
         <section className={styles.leadHistory}><header><span>LEAD HISTORY</span><h3>Latest updates first</h3></header>{entries.length ? entries.map((entry) => <article key={entry.id} className={entry.kind === "Missed Deadline" ? styles.missedHistoryEntry : ""}><time>{fullDateTime.format(new Date(entry.createdAt))}</time><strong>{entry.kind === "Missed Deadline" ? "Missed contact time" : entry.kind}</strong><div><p>{entry.detail}</p>{entry.kind === "Missed Deadline" && missedReview?.status === "Reason needed" && entry.detail.includes(fullDateTime.format(new Date(missedReview.dueAt))) && <div className={styles.missedReasonInline}><textarea value={missReasonDraft} onChange={(event) => onMissReasonChange(event.target.value)} placeholder="Why was this contact time missed?" aria-label="Reason for missed contact" /><button type="button" onClick={onSaveMissReason}>Send Reason for Review</button></div>}</div></article>) : <p className={styles.emptyHistory}>No updates saved yet. The original lead summary is shown alongside.</p>}</section>
       </section>
-      <aside className={styles.leadWorkAside}><span>CLIENT SNAPSHOT</span><dl><div><dt>Phone</dt><dd>{lead.contact}</dd></div><div><dt>Email</dt><dd>{lead.email || "Not recorded"}</dd></div><div><dt>Location</dt><dd>{leadLocation(lead)}</dd></div><div><dt>Site Type</dt><dd>{lead.siteType}</dd></div><div><dt>Lead Source</dt><dd>{lead.leadSource}</dd></div><div><dt>Next Action</dt><dd>{lead.nextAction || "Not set"}</dd></div><div><dt>Meeting</dt><dd>{lead.bookDateTime ? fullDateTime.format(new Date(lead.bookDateTime)) : "Not booked"}</dd></div></dl><div><span>LATEST LEAD SUMMARY</span><p>{lead.leadNotes || "No summary recorded."}</p></div></aside>
+      <aside className={styles.leadWorkAside}><span>CLIENT SNAPSHOT</span><dl><div><dt>Phone</dt><dd>{lead.contact}</dd></div><div><dt>Email</dt><dd>{lead.email || "Not recorded"}</dd></div><div><dt>Location</dt><dd>{leadLocation(lead)}</dd></div><div><dt>{CLIENT_TYPE_LABEL}</dt><dd>{lead.siteType}</dd></div><div><dt>Lead Source</dt><dd>{lead.leadSource}</dd></div><div><dt>Next Action</dt><dd>{lead.nextAction || "Not set"}</dd></div><div><dt>Meeting</dt><dd>{lead.bookDateTime ? fullDateTime.format(new Date(lead.bookDateTime)) : "Not booked"}</dd></div></dl><div><span>LATEST LEAD SUMMARY</span><p>{lead.leadNotes || "No summary recorded."}</p></div></aside>
     </div>
   </div>;
 }

@@ -4,14 +4,13 @@ import Image from "next/image";
 import Link from "@/components/review-link";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import type { LeadSummary } from "@/lib/leads/lead-management";
+import { CLIENT_TYPE_LABEL, clientTypes, type LeadSummary } from "@/lib/leads/lead-management";
 import { formatLeadReference } from "@/lib/leads/lead-reference";
 import { appendCreatedRepLead, appendLeadWorkEntry } from "@/lib/leads/rep-workspace-storage";
 import { previewRepName } from "@/lib/reactivation";
 import styles from "./lead-creation.module.css";
 
 const leadTypes = ["New Site", "Existing PV", "ADD PV", "New Construction", "Not Given"];
-const siteTypes = ["Residential", "Commercial"];
 const systemTypes = [
   "PV System",
   "PV + Battery System",
@@ -94,7 +93,7 @@ function SelectField({
 }: {
   label: string;
   value: string;
-  options: string[];
+  options: readonly string[];
   onChange: (value: string) => void;
   required?: boolean;
 }) {
@@ -264,7 +263,7 @@ export default function LeadCreationPage() {
 
               <div className={styles.fieldGrid}>
                 <SelectField label="Lead Type" value={form.leadType} options={leadTypes} onChange={(value) => update("leadType", value)} />
-                <SelectField label="Site Type" value={form.siteType} options={siteTypes} onChange={(value) => update("siteType", value)} />
+                <SelectField label={CLIENT_TYPE_LABEL} value={form.siteType} options={clientTypes} onChange={(value) => update("siteType", value)} />
                 <SelectField label="System Type" value={form.systemType} options={systemTypes} onChange={(value) => update("systemType", value)} />
                 <SelectField label="Appointment Type" value={form.appointmentType} options={appointmentTypes} onChange={(value) => update("appointmentType", value)} />
 
@@ -282,7 +281,7 @@ export default function LeadCreationPage() {
                 <div><span>{form.siteType ? `${form.siteType} Client Details` : "Client Details"}</span><small>Keep the client easy to reach</small></div>
               </div>
 
-              {!form.siteType && <div className={styles.contactPrompt}><b>Choose Site Type above.</b><span>We&apos;ll open the correct Residential or Commercial client fields for you.</span></div>}
+              {!form.siteType && <div className={styles.contactPrompt}><b>Choose {CLIENT_TYPE_LABEL} above.</b><span>We&apos;ll open the correct Residential or Commercial client fields for you.</span></div>}
 
               {form.siteType === "Commercial" && <div className={styles.fieldGrid}>
                 <label className={styles.field}><span>Company Name <em>Optional</em></span><input value={form.companyName} onChange={(event) => update("companyName", event.target.value)} placeholder="Search the registered company name" /></label>

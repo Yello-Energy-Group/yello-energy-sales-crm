@@ -1842,7 +1842,7 @@ async function checkBrowser(ingress, provider, script, authNavigation) {
         }));
         throw new Error("Pricing form missing from the admitted synthetic browser page: " + JSON.stringify(page), { cause });
       }
-      for (const [label, option] of [["System Type", "PV"], ["Site Type", "Residential"], ["Building Type", "Torrens Title"],
+      for (const [label, option] of [["System Type", "PV"], ["Client Type", "Residential"], ["Building Type", "Torrens Title"],
         ["Phase Type", "Single Phase"], ["Roof Type", "Tile"], ["Height", "Single"]]) {
         await b.getByLabel(label, { exact: false }).first().selectOption(option);
       }

@@ -80,7 +80,7 @@ export function calculateDealQuote(request: DealQuoteRequest): DealQuoteResponse
   const base = snapshot.packages.find((item) => item.id === request.basePackageId);
   if (!base) throw new Error("Approved package not found");
   const requiredCategory = isResidentialSite(prerequisites.siteType) ? "Residential PV" : "Commercial PV";
-  if (base.category !== requiredCategory) throw new Error("This package does not match the selected Site Type");
+  if (base.category !== requiredCategory) throw new Error("This package does not match the selected Client Type");
 
   const selectedPanel = request.panelOptionId ? options.panelOptions.find((item) => item.id === request.panelOptionId) : undefined;
   if (request.panelOptionId && !selectedPanel) throw new Error("Approved panel option not found");

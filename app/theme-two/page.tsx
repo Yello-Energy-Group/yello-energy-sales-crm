@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { CLIENT_TYPE_LABEL } from "@/lib/leads/lead-management";
 import "./theme-two.css";
 
 export default function ThemeTwo() {
@@ -43,7 +44,7 @@ export default function ThemeTwo() {
           <div className="horizon-fields">
             <label><span>Client Name</span><input value="Daniel & Priya Singh" readOnly /></label>
             <label><span>System Type</span><select defaultValue="PV"><option>PV</option></select></label>
-            <label><span>Site Type</span><select defaultValue="Residential"><option>Residential</option></select></label>
+            <label><span>{CLIENT_TYPE_LABEL}</span><select defaultValue="Residential"><option>Residential</option></select></label>
           </div>
           <div className="horizon-decision"><div><span>Everything Looks Ready</span><strong>We&apos;ll use the approved residential pricing.</strong></div><button>Continue to Pricing <b>→</b></button></div>
         </div>

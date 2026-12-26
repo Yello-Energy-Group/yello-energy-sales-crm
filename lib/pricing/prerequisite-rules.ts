@@ -17,7 +17,7 @@ export function hasApprovedPricelist(prerequisites: PricingPrerequisites) { retu
 
 export function validatePrerequisites(value: PricingPrerequisites) {
   if (!value?.dealId?.trim()) throw new Error("Select the Client Name from the Deals board");
-  if (!siteTypes.includes(value.siteType)) throw new Error("Select a valid Site Type");
+  if (!siteTypes.includes(value.siteType)) throw new Error("Select a valid Client Type");
   if (!systemTypes.includes(value.systemType)) throw new Error("Select a valid System Type");
   if (!value.dwellingType?.trim()) throw new Error("Select the Building Type before pricing");
   if (isResidentialSite(value.siteType) && !dwellingTypes.includes(value.dwellingType as (typeof dwellingTypes)[number])) throw new Error("Select a valid residential Building Type");
