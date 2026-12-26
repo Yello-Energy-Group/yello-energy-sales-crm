@@ -1,5 +1,6 @@
 "use client";
 
+import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { registerMonths, registerYears, sydneyRecordDate } from "@/lib/register-period";
 import { clientProfileStorageKey, defaultClientId, defaultLeadId, readClientProfileHistory, readSavedProfiles, recordClientProfile, type ClientProfileChange } from "@/lib/client-foundation";
 import Image from "next/image";
@@ -1195,7 +1196,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
               }}>Clear</button>
             </form>
             <section className="cp-client-records" aria-label="Client register">
-            <div className="cp-register-table" role="region" aria-label="Scrollable client register" tabIndex={0}>
+            <CrmScrollArea className="cp-register-table" role="region" aria-label="Scrollable client register">
               <table className="crm-front-register" aria-label="Client profiles">
                 <colgroup><col className="cp-client-column" /><col span={7} /></colgroup>
                 <thead><tr>{["Client Name", "Client ID", "Status", "System Type", CLIENT_TYPE_LABEL, "Creation Log", "Last Update", "View Details"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
@@ -1244,7 +1245,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                   </tr>;
                 })}{!filteredRegisterProfiles.length && <tr><td className="cp-register-empty" colSpan={8}>{salesSubmissionMode ? "No won sales or submissions match this search." : "No client profile matches this search."}</td></tr>}</tbody>
               </table>
-            </div>
+            </CrmScrollArea>
             <footer className="cp-register-pagination"><span>Showing {filteredRegisterProfiles.length ? (currentRegisterPage - 1) * 20 + 1 : 0}–{Math.min(currentRegisterPage * 20, filteredRegisterProfiles.length)} of {filteredRegisterProfiles.length} clients</span><div><button type="button" aria-label="Previous clients" disabled={currentRegisterPage <= 1} onClick={() => setRegisterPage(currentRegisterPage - 1)}>← Previous</button><strong>Page {currentRegisterPage} of {registerPageCount}</strong><button type="button" aria-label="Next clients" disabled={currentRegisterPage >= registerPageCount} onClick={() => setRegisterPage(currentRegisterPage + 1)}>Next →</button></div></footer>
             </section>
           </div>

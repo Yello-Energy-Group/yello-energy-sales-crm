@@ -1,5 +1,6 @@
 "use client";
 
+import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { RegisterPeriodSelects } from "@/components/register-period-selects";
 import { fitsRegisterPeriod, sydneyRecordDate } from "@/lib/register-period";
 import Image from "next/image";
@@ -251,7 +252,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
 function DealsSummary({ deals: visibleDeals, management, onOpen }: { deals: Deal[]; management:boolean; onOpen:(deal:Deal, page?:DealPage)=>void }) {
   return <section className={styles.summaryPanel}>
     <header><div><span>{management ? "TEAM DEAL REGISTER" : "MY DEALS"}</span><h2>Deal register</h2></div><b>{visibleDeals.length} DEALS</b></header>
-    <div className={`crm-register-grid ${styles.dealTable}`}>
+    <CrmScrollArea className={`crm-register-grid ${styles.dealTable}`} aria-label="Deal register">
       <div className={`crm-register-heading ${styles.tableHead}`}>
         <span>Client Name</span><span>Location</span><span>Status</span><span>System Type</span><span>No. of Proposals</span><span>Average Price</span><span>Creation Log</span><span>Last Update</span>
       </div>
@@ -274,16 +275,16 @@ function DealsSummary({ deals: visibleDeals, management, onOpen }: { deals: Deal
         <p>{logDate(deal.createdAt)}</p>
         <p>{logDate(deal.updatedAt)}</p>
       </article>; })}
-    </div>
+    </CrmScrollArea>
   </section>;
 }
 
 function Pipeline({ deals: visibleDeals, management, onOpen, onStageChange }: { deals:Deal[]; management:boolean; onOpen:(deal:Deal)=>void; onStageChange:(dealId:string, stage:DealStage)=>void }) {
   const lane = (laneStages:DealStage[]) => <div className={styles.board}>{laneStages.map((stage) => <div className={styles.column} key={stage}><header><span>{stage}</span><b>{visibleDeals.filter((deal) => deal.stage === stage).length}</b></header><div className={styles.columnBody}>{visibleDeals.filter((deal) => deal.stage === stage).map((deal) => <DealCard key={deal.id} deal={deal} management={management} open={() => onOpen(deal)} onStageChange={(next) => onStageChange(deal.id, next)} />)}</div></div>)}</div>;
-  return <section className={styles.pipelineBoard} aria-label="Deal Kanban"><header><div><span>CONTROLLED DEAL STATUS</span><p>Cards move when a status is saved. Reps do not drag records between stages.</p></div></header><div className={styles.kanbanTrack} role="region" aria-label="Deal stages" tabIndex={0}>
+  return <section className={styles.pipelineBoard} aria-label="Deal Kanban"><header><div><span>CONTROLLED DEAL STATUS</span><p>Cards move when a status is saved. Reps do not drag records between stages.</p></div></header><CrmScrollArea className={styles.kanbanTrack} role="region" aria-label="Deal stages">
       <div className={styles.kanbanGroup}><div className={styles.laneGroupTitle}>Active</div>{lane(activeStages)}</div>
       <div className={styles.kanbanGroup}><div className={styles.laneGroupTitle}>Outside of Active</div>{lane(parkedStages)}</div>
-    </div></section>;
+    </CrmScrollArea></section>;
 }
 
 function DealWorkspace({ deal, management, onNavigate }: { deal:Deal; management:boolean; onNavigate:(page:DealPage)=>void }) {

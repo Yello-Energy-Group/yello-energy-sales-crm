@@ -98,3 +98,62 @@ body main :is(table.crm-front-register, .crm-front-register > table) th[scope="r
 @media (max-width: 720px) {
   .db-rep .db-sidebar { display: none; }
 }
+
+.crm-scroll-area { min-inline-size: 0; max-inline-size: 100%; }
+.crm-scroll-top {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  overflow-x: scroll;
+  overflow-y: hidden;
+  border-block: 1px solid var(--team-line, #dbe3ed);
+  background: var(--team-scroll-track, #edf2f6);
+}
+.crm-scroll-top > div { block-size: 2px; }
+.crm-scroll-top:focus-visible, .crm-scroll-viewport:focus-visible {
+  outline: 2px solid var(--team-primary, #15566a);
+  outline-offset: -2px;
+}
+
+@layer crm-standards {
+  .crm-scroll-viewport {
+    max-block-size: min(650px, 72vh);
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    overflow: auto !important;
+  }
+}
+
+.crm-scroll-top, .crm-scroll-viewport { scrollbar-color: var(--team-scroll-thumb, #607a90) var(--team-scroll-track, #edf2f6); }
+.crm-scroll-viewport { scrollbar-gutter: stable; }
+html { scrollbar-gutter: stable; }
+
+@supports selector(::-webkit-scrollbar) {
+  html,
+  body :is(main, aside, .crm-scroll-top, .crm-scroll-viewport),
+  body main * {
+    scrollbar-color: auto !important;
+    scrollbar-width: auto !important;
+  }
+  :is(html, body, main, aside, .crm-scroll-top, .crm-scroll-viewport)::-webkit-scrollbar,
+  body main *::-webkit-scrollbar {
+    width: 13px;
+    height: 13px;
+  }
+  :is(html, body, main, aside, .crm-scroll-top, .crm-scroll-viewport)::-webkit-scrollbar-track,
+  :is(html, body, main, aside, .crm-scroll-top, .crm-scroll-viewport)::-webkit-scrollbar-corner,
+  body main *::-webkit-scrollbar-track,
+  body main *::-webkit-scrollbar-corner { background: var(--team-scroll-track, #edf2f6); }
+  :is(html, body, main, aside, .crm-scroll-top, .crm-scroll-viewport)::-webkit-scrollbar-thumb,
+  body main *::-webkit-scrollbar-thumb {
+    border: 2px solid var(--team-scroll-track, #edf2f6);
+    border-radius: 7px;
+    background: var(--team-scroll-thumb, #607a90);
+  }
+}
+
+@media print {
+  .crm-scroll-top { display: none !important; }
+  @layer crm-standards {
+    .crm-scroll-viewport { max-block-size: none !important; overflow: visible !important; }
+  }
+}

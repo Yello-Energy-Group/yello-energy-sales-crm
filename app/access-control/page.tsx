@@ -1,5 +1,6 @@
 "use client";
 
+import { CrmScrollArea } from "@/components/crm-scroll-area";
 import Image from "next/image";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import { useMemo, useState } from "react";
@@ -116,7 +117,7 @@ export default function AccessControlPage() {
 
           {tab === "Board Permissions" && <section className="ac-permissions">
             <div className="ac-toolbar"><label><span>SECTION</span><select aria-label="SECTION" value={section} onChange={(event) => reviewSection(event.target.value)}>{sections.map((item) => <option key={item}>{item}</option>)}</select></label><label><span>ROLE TO REVIEW</span><select aria-label="ROLE TO REVIEW" value={role} onChange={(event) => reviewRole(event.target.value as AccessRole)}>{roles.map((item) => <option key={item}>{item}</option>)}</select></label><aside><b>{filteredBoards.length}</b><span>boards shown</span></aside></div>
-            <div className="ac-table-wrap"><table className="crm-front-register"><thead><tr><th>Seq</th><th>Section</th><th>Board / Page</th><th>View</th><th>Work Permission</th><th>Effective Access</th><th>Record Scope / Note</th></tr></thead><tbody>{filteredBoards.map((row) => { const result = effective(row.views[role], row.permissions[role], row.conflict); return <tr key={`${row.seq}-${row.board}`} className={row.conflict ? "conflict" : ""}><td>{row.seq}</td><td>{row.section}</td><td><strong>{row.board}</strong>{row.conflict && <small>{row.conflict}</small>}</td><td><span className={`access ${row.views[role].replaceAll(" ", "-").toLowerCase()}`}>{row.views[role]}</span></td><td><span className={`access ${row.permissions[role].replaceAll(" ", "-").replaceAll("/", "-").toLowerCase()}`}>{row.permissions[role]}</span></td><td><b className={result.startsWith("Blocked") ? "blocked" : result === "No Access" ? "denied" : "allowed"}>{result}</b></td><td>{row.scope}</td></tr>; })}</tbody></table></div>
+            <CrmScrollArea className="ac-table-wrap" aria-label="Access control register"><table className="crm-front-register"><thead><tr><th>Seq</th><th>Section</th><th>Board / Page</th><th>View</th><th>Work Permission</th><th>Effective Access</th><th>Record Scope / Note</th></tr></thead><tbody>{filteredBoards.map((row) => { const result = effective(row.views[role], row.permissions[role], row.conflict); return <tr key={`${row.seq}-${row.board}`} className={row.conflict ? "conflict" : ""}><td>{row.seq}</td><td>{row.section}</td><td><strong>{row.board}</strong>{row.conflict && <small>{row.conflict}</small>}</td><td><span className={`access ${row.views[role].replaceAll(" ", "-").toLowerCase()}`}>{row.views[role]}</span></td><td><span className={`access ${row.permissions[role].replaceAll(" ", "-").replaceAll("/", "-").toLowerCase()}`}>{row.permissions[role]}</span></td><td><b className={result.startsWith("Blocked") ? "blocked" : result === "No Access" ? "denied" : "allowed"}>{result}</b></td><td>{row.scope}</td></tr>; })}</tbody></table></CrmScrollArea>
           </section>}
 
           {tab === "Access Requests" && <section className="ac-requests">

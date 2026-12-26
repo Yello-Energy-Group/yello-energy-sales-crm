@@ -1,5 +1,6 @@
 "use client";
 
+import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { RegisterPeriodSelects } from "@/components/register-period-selects";
 import { fitsRegisterPeriod } from "@/lib/register-period";
 import Image from "next/image";
@@ -78,12 +79,12 @@ function CommsActivity() {
       <button type="submit">Submit</button><button type="button" onClick={() => { setPeriod(empty); setDraft(empty); }}>Clear</button>
     </form>
     {unavailable ? <p role="status">Comms history is unavailable in this browser.</p> : shown.length
-      ? <div className={commsStyles.activityTable}><table className="crm-front-register">
+      ? <CrmScrollArea className={commsStyles.activityTable} aria-label="Activity log"><table className="crm-front-register">
         <thead><tr><th>Date and time (Sydney)</th><th>Actor</th><th>Record</th><th>Field</th><th>Previous value</th><th>New value</th></tr></thead>
         <tbody>{[...shown].reverse().map(entry => <tr key={entry.id}>
           <td><time dateTime={entry.at}>{auditDate.format(new Date(entry.at))}</time></td><td>{entry.actor}</td><td>{entry.target}</td>
           <td>{entry.field}</td><td>{entry.previous}</td><td>{entry.next}</td>
         </tr>)}</tbody>
-      </table></div> : <p>No recorded Comms changes match these filters.</p>}
+      </table></CrmScrollArea> : <p>No recorded Comms changes match these filters.</p>}
   </section>;
 }

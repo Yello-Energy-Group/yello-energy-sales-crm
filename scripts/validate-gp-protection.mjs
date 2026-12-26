@@ -21,7 +21,7 @@ for (const label of ["Matt", "Scott", "James", "Select All", "Base Rate (Battery
 for (const label of ["Anil", "Vinus", "John", "New Guy", "Kush", "Stevan", "EDITABLE TEAM PRESETS", "ONE DAY COST", "SALARY DAILY COST SCHEDULE", "TEAM JOB COST SCHEDULE", "Edit Team Presets", "No. of Days", "Confirm Labour Update", "Confirm Team Presets"]) {
   assert.ok(component.includes(label), `Technician rate register is missing: ${label}`);
 }
-for (const label of ["MANAGEMENT ONLY · Inventory-linked Comms coverage", "Full Comms", "Rep Comms", "Minimum Comms", "Edit Comms", "Confirm Comms Update", "+ Add New Product", "Horizontal table scroll", "Cabinet Storage", "PV+Battery", "GP PRICES REQUIRED"]) {
+for (const label of ["MANAGEMENT ONLY · Inventory-linked Comms coverage", "Full Comms", "Rep Comms", "Minimum Comms", "Edit Comms", "Confirm Comms Update", "+ Add New Product", "Cabinet Storage", "PV+Battery", "GP PRICES REQUIRED"]) {
   assert.ok(component.includes(label), `Linked Comms/GP control is missing: ${label}`);
 }
 for (const label of ["Client Type", "Residential", "Commercial", "Business PRCs", "STC Retained", "PRC Retained", "Required deal inputs pending", "Generate PRC", "Edit STC", "Confirm STC / PRC Update"]) {
@@ -41,9 +41,9 @@ assert.match(page, /rows=\{\[\.\.\.batteryRows, \.\.\.pvRows, \.\.\.comboRows, \
 assert.ok(page.indexOf('"Total Cost", "Extra Cost (PV Inverter Allowance)"') >= 0, "Combo Total Cost must sit immediately beside PV Inverter Allowance");
 assert.match(page, /pvDirectExcludingInverter \+ batteryDirectCost \+ pvInverterAllowance/, "Combo Direct Cost must retain the separate PV inverter allowance");
 assert.match(component, /Combo Pricing · \{label\}/, "GP Price Build must group Combo pricing by battery brand");
-assert.match(component, /<SyncedTableScroll compactRows><table className=\{styles\.gpTable\}/, "Battery GP Price Build must keep both horizontal scrollbars accessible");
-assert.match(component, /<SyncedTableScroll compactRows><table className=\{styles\.pvExactTable\}/, "PV GP Price Build must keep both horizontal scrollbars accessible");
-assert.match(component, /<SyncedTableScroll compactRows><table className=\{styles\.comboExactTable\}/, "Combo GP Price Build must keep both horizontal scrollbars accessible");
+assert.match(component, /<CrmScrollArea[^>]*twentyRowTable[^>]*><table className=\{styles\.gpTable\}/, "Battery GP Price Build must keep both horizontal scrollbars accessible");
+assert.match(component, /<CrmScrollArea[^>]*twentyRowTable[^>]*><table className=\{styles\.pvExactTable\}/, "PV GP Price Build must keep both horizontal scrollbars accessible");
+assert.match(component, /<CrmScrollArea[^>]*twentyRowTable[^>]*><table className=\{styles\.comboExactTable\}/, "Combo GP Price Build must keep both horizontal scrollbars accessible");
 assert.match(component, /Cabinet Solution Pricing · \{label\}/, "GP Price Build must group Cabinet pricing by brand");
 assert.match(component, /source rows 3–26/, "Cabinet pricing must identify the current imported source rows");
 assert.match(component, /PENDING MANAGEMENT PRICING APPROVAL/, "Imported Cabinet prices must remain visibly pending management approval");
@@ -93,7 +93,8 @@ assert.match(component, /localStorage\.setItem\(TECHNICIAN_TEAM_KEY/, "Confirmed
 assert.match(component, /base\.commsCost \/ base\.fullPrice/, "Comms must use the approved source-row rate");
 assert.match(component, /if \(!override\) return \{ \.\.\.base/, "Unedited GP rows must preserve the uploaded source values exactly");
 assert.match(component, /price \* commsRate \/ 100/, "Each Comms amount must derive from its out-of-pocket GP price");
-assert.match(component, /function SyncedTableScroll/, "Wide GP tables must have a synchronized top horizontal scrollbar");
+const scrollArea = await readFile(new URL("../components/crm-scroll-area.tsx", import.meta.url), "utf8");
+assert.match(scrollArea, /top horizontal scrollbar/, "The shared scroll area must label the top horizontal scrollbar");
 assert.match(component, /compactRows/, "Comms must use the twenty-row vertical scrolling viewport");
 assert.doesNotMatch(component, /removeAttribute\("open"\)/, "Search dropdowns must remain open while management selects filters");
 assert.match(component, /rows\.filter\(\(row\) => allowedProducts\.includes\(row\.productType\)\)/, "Size choices must depend on the selected Product Type");
@@ -104,7 +105,7 @@ assert.match(component, /localStorage\.getItem\(CONTRACTOR_ACTIVITY_KEY\)/, "Cen
 assert.match(component, /localStorage\.getItem\(TECHNICIAN_ACTIVITY_KEY\)/, "Central Activity Logs must load technician history");
 assert.doesNotMatch(component, /<h3>Comms Activity Log<\/h3>|<h3>STC \/ PRC Activity Log<\/h3>|CONTRACTOR ACTIVITY LOG|TECHNICIAN ACTIVITY LOG/, "Individual pages must not repeat activity logs at the bottom");
 assert.match(component, /function StcTable/, "STC/PRC must use its own protected workbench");
-assert.match(component, /<SyncedTableScroll compactRows>/, "STC/PRC and Comms must use the twenty-row scrolling workbench");
+assert.match(component, /<CrmScrollArea[^>]*twentyRowTable[^>]*aria-label="STC and PRC register"/, "STC/PRC and Comms must use the twenty-row scrolling workbench");
 assert.match(component, /rebateValue, updatedOn: occurredAt/, "Confirmed STC/PRC changes must update the controlled retained value with a timestamp");
 assert.match(component, /clientType === "Business PRCs"/, "Only the Business PRCs client type may enable PRC actions");
 assert.match(component, /showAll=\{false\}/, "Client Type must offer only the three approved choices without an All option");

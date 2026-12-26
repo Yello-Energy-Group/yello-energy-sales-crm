@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 
 export const pilotTypecheckInputs = [
   "tsconfig.json",
+  "components/crm-scroll-area.tsx",
   "rep-app/next.config.ts",
   "rep-app/tsconfig.json",
   "rep-app/app/api/lead-management/assign/correction-form.ts",

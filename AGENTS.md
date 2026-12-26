@@ -150,6 +150,8 @@ Use the Work Management [shared visual rules](https://github.com/Yello-Energy-Gr
 16. Provide Month and Year filters on date-based register searches with All Months and All Years. Offer calendar years through five years ahead in Australia/Sydney and retain years already present in the data.
 17. Give register columns and dashboard columns consistent breathing room using the shared spacing.
 
+Give wide CRM registers and boards synchronised top and bottom horizontal scrollbars. Keep the right-hand scrollbar visible when a page or register overflows vertically.
+
 Use the same five sidebar sections in Rep View and Management View, in order from Central View to Sales, Price, Control and Knowledge Matrix. Show role-specific links within those sections and use the solid rectangle icon throughout the sidebar.
 
 Offer a single Colour Theme dropdown on the Rep Dashboard, including Work Management’s Yello palette. Selecting a palette saves it in this browser and applies it across Sales CRM.

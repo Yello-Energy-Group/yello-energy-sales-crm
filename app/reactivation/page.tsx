@@ -1,5 +1,6 @@
 "use client";
 
+import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { RegisterPeriodSelects } from "@/components/register-period-selects";
 import { fitsRegisterPeriod } from "@/lib/register-period";
 import Image from "next/image";
@@ -211,7 +212,7 @@ export default function ReactivationPage() {
               <RegisterPeriodSelects month={draft.month} year={draft.year} onMonth={month => setDraft({ ...draft, month })} onYear={year => setDraft({ ...draft, year })} dates={records.map(record => record.createdAt)} />
               <button type="submit">Submit</button><button type="button" onClick={() => { setDraft(emptyFilters); updateFilters(emptyFilters); }}>Clear</button>
             </form>
-            <div className={styles.scroll}>
+            <CrmScrollArea className={styles.scroll} aria-label="Reactivation register">
               <table className="crm-front-register">
                 <thead><tr><th scope="col">Client Name</th><th scope="col">Type</th><th scope="col">Stage</th><th scope="col">Rep Name</th><th scope="col">Action</th></tr></thead>
                 <tbody>{visible.map((record) => (
@@ -222,7 +223,7 @@ export default function ReactivationPage() {
                 ))}
                 {!visible.length && <tr><td colSpan={5}>No matching records.</td></tr>}</tbody>
               </table>
-            </div>
+            </CrmScrollArea>
             <p className={styles.count}>{visible.length} {visible.length === 1 ? "record" : "records"}</p>
           </section>
           <section className={styles.panel} aria-labelledby="assignment-heading">
@@ -247,7 +248,7 @@ export default function ReactivationPage() {
         <section className={styles.panel} aria-labelledby="history-heading">
           <h2 id="history-heading">Assignment history</h2>
           {!events.length ? <p>Assignments saved here will appear in this history.</p> : (
-            <div className={styles.scroll}>
+            <CrmScrollArea className={styles.scroll} aria-label="Reactivation register">
               <table className="crm-front-register">
                 <thead><tr><th scope="col">Date</th><th scope="col">Record</th><th scope="col">Previous stage</th><th scope="col">Assignment</th><th scope="col">Handover note</th></tr></thead>
                 <tbody>{events.map((event, index) => (
@@ -260,7 +261,7 @@ export default function ReactivationPage() {
                   </tr>
                 ))}</tbody>
               </table>
-            </div>
+            </CrmScrollArea>
           )}
         </section>
       </section>

@@ -1,5 +1,6 @@
 "use client";
 
+import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { RegisterPeriodSelects } from "@/components/register-period-selects";
 import { fitsRegisterPeriod, registerMonths } from "@/lib/register-period";
 import { useState } from "react";
@@ -105,18 +106,18 @@ export function RepCommissionsPanel({currentRep, deals = []}: {currentRep:string
               <button type="submit">Submit</button>
               <button type="button" onClick={() => { setDraft(defaultFilters); setFilters(defaultFilters); }}>Clear</button>
             </form>
-            <div className={styles.tableWrap}><table className="crm-front-register"><thead><tr><th>Sale ID</th><th>Client Name</th><th>System Type</th><th>Submitted</th><th>Original Estimate</th><th>Accurate Comms</th><th>Status</th></tr></thead><tbody>{matchingRows.map((row) => <tr key={row.saleId}><td><b>{row.saleId}</b></td><td>{row.client}</td><td>{row.systemType}</td><td>{dateLabel.format(new Date(`${row.submittedDate}T12:00:00+11:00`))}</td><td>{money.format(row.originalEstimate)}</td><td>{row.accurateComms === null ? "Pending" : money.format(row.accurateComms)}</td><td><span className={styles.status}>{row.status}</span></td></tr>)}{!matchingRows.length && <tr><td colSpan={7} className={styles.empty}>No Comms records match the selected filters.</td></tr>}</tbody></table></div>
+            <CrmScrollArea className={styles.tableWrap} aria-label="My Comms register"><table className="crm-front-register"><thead><tr><th>Sale ID</th><th>Client Name</th><th>System Type</th><th>Submitted</th><th>Original Estimate</th><th>Accurate Comms</th><th>Status</th></tr></thead><tbody>{matchingRows.map((row) => <tr key={row.saleId}><td><b>{row.saleId}</b></td><td>{row.client}</td><td>{row.systemType}</td><td>{dateLabel.format(new Date(`${row.submittedDate}T12:00:00+11:00`))}</td><td>{money.format(row.originalEstimate)}</td><td>{row.accurateComms === null ? "Pending" : money.format(row.accurateComms)}</td><td><span className={styles.status}>{row.status}</span></td></tr>)}{!matchingRows.length && <tr><td colSpan={7} className={styles.empty}>No Comms records match the selected filters.</td></tr>}</tbody></table></CrmScrollArea>
           </section>
           {dealEstimates.length > 0 && <section className={styles.register}>
             <header><div><h2>Won Deal Estimates</h2></div><p>Estimates from the deals included in your dashboard total.</p></header>
-            <div className={styles.tableWrap}>
+            <CrmScrollArea className={styles.tableWrap} aria-label="Won deal estimates">
               <table className="crm-front-register"><thead><tr><th scope="col">Deal</th><th scope="col">Client Name</th><th scope="col">System Type</th><th scope="col">Won</th><th scope="col">Estimated Comms</th></tr></thead>
                 <tbody>{matchingEstimates.map(deal => <tr key={deal.id}>
                   <td><Link href={"/deals?" + new URLSearchParams({ rep: currentRep, dealId: deal.id })}>{deal.id}</Link></td>
                   <td>{deal.client}</td><td>{deal.system}</td><td>{dateLabel.format(new Date(deal.wonAt!))}</td><td>{money.format(deal.comms)}</td>
                 </tr>)}{!matchingEstimates.length && <tr><td colSpan={5} className={styles.empty}>No won deals match the search.</td></tr>}</tbody>
               </table>
-            </div>
+            </CrmScrollArea>
           </section>}
         </>}
         {activeTab === "rules" && <>

@@ -1,3 +1,4 @@
+import { CrmScrollArea } from "../../../components/crm-scroll-area";
 import { notFound, redirect } from "next/navigation";
 import { salesSession } from "../../lib/session";
 import { accessExpiry, isLeadId, readAllocationWorkspace } from "../../lib/supabase";
@@ -49,7 +50,7 @@ export default async function LeadManagementPage({
       ) : (
         <>
           {workspace.leads.length ? (
-            <div className="register" tabIndex={0} role="region" aria-label="Unassigned leads register">
+            <CrmScrollArea className="register" role="region" aria-label="Unassigned leads register">
               <table className="crm-front-register">
                 <thead><tr><th scope="col">Client Name</th><th scope="col">Lead Status</th><th scope="col">Next Action</th><th scope="col"><span className="visually-hidden">Allocate lead</span></th></tr></thead>
                 <tbody>
@@ -64,7 +65,7 @@ export default async function LeadManagementPage({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </CrmScrollArea>
           ) : <p className="empty">There are no unassigned leads.</p>}
           {leadId && !selected && !message && <p className="notice" role="alert">This lead is no longer available to allocate.</p>}
           {selected && (

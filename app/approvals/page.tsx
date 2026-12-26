@@ -1,5 +1,6 @@
 "use client";
 
+import { CrmScrollArea } from "@/components/crm-scroll-area";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import Link from "@/components/review-link";
@@ -82,7 +83,7 @@ export default function ApprovalsPage() {
             <RegisterPeriodSelects month={draft.month} year={draft.year} onMonth={month => setDraft({ ...draft, month })} onYear={year => setDraft({ ...draft, year })} dates={submissions.map(({ request }) => request.at)} />
             <button type="submit">Submit</button><button type="button" onClick={() => { setDraft(emptyFilters); setFilters(emptyFilters); }}>Clear</button>
           </form>
-          <div className="ap-overview-table-wrap">
+          <CrmScrollArea className="ap-overview-table-wrap" aria-label="Approval requests">
             <table className="crm-front-register ap-overview-table">
               <thead><tr><th>Client Name</th><th>Client ID</th><th>Rep Name</th><th>Request Type</th><th>Date Raised</th><th>Status</th><th>View Details</th></tr></thead>
               <tbody>{rows.map(({ profile, request }) => {
@@ -99,7 +100,7 @@ export default function ApprovalsPage() {
               </tr>;
               })}{!rows.length && <tr><td colSpan={7}>No recorded requests match these filters.</td></tr>}</tbody>
             </table>
-          </div>
+          </CrmScrollArea>
         </section>
         {review && <section className="ap-overview" aria-labelledby="submission-decision">
           <header><div><h2 id="submission-decision">{review.step === 1 ? "Review Submission Decision" : "Confirm Submission Decision"}</h2><p>{review.profile.preferredName || review.profile.clientId}</p></div></header>

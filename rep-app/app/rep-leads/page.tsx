@@ -1,3 +1,4 @@
+import { CrmScrollArea } from "../../../components/crm-scroll-area";
 import { LeadStatus, SalesShell } from "../sales-shell";
 import { loadLeads } from "./load-leads";
 
@@ -18,7 +19,7 @@ export default async function RepLeadsPage() {
       {result.kind === "ok" && result.notices.kind === "unavailable" &&
         <p className="notice" role="alert">Assignment notices are temporarily unavailable.</p>}
       {leads?.length ? (
-        <div className="register" tabIndex={0} role="region" aria-label="Assigned leads register">
+        <CrmScrollArea className="register" role="region" aria-label="Assigned leads register">
           <table className="crm-front-register">
             <thead><tr><th scope="col">Client Name</th><th scope="col">Lead Status</th><th scope="col">Next Action</th><th scope="col"><span className="visually-hidden">Open lead</span></th></tr></thead>
             <tbody>
@@ -35,7 +36,7 @@ export default async function RepLeadsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </CrmScrollArea>
       ) : leads ? <p className="empty">You have no assigned leads.</p> : (
         <div className="empty"><p role="alert">Assigned leads are temporarily unavailable.</p><a href="/rep-leads">Try again</a></div>
       )}

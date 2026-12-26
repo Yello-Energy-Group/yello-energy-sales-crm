@@ -1,5 +1,6 @@
 "use client";
 
+import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { RegisterPeriodSelects } from "@/components/register-period-selects";
 import { fitsRegisterPeriod, sydneyRecordDate } from "@/lib/register-period";
 import { CLIENT_TYPE_LABEL } from "@/lib/leads/lead-management";
@@ -92,10 +93,6 @@ export default function RepLeadViewPage() {
   const [missedReviews, setMissedReviews] = useState<MissedContactReview[]>([]);
   const [kanbanClosedView, setKanbanClosedView] = useState<KanbanClosedView>("current");
   const [clockTick, setClockTick] = useState(0);
-  const registerTopScroll = useRef<HTMLDivElement>(null);
-  const registerBodyScroll = useRef<HTMLDivElement>(null);
-  const kanbanTopScroll = useRef<HTMLDivElement>(null);
-  const kanbanBodyScroll = useRef<HTMLDivElement>(null);
   const [appliedDateFrom, setAppliedDateFrom] = useState("");
   const [appliedDateTo, setAppliedDateTo] = useState("");
   const [leadRecords, setLeadRecords] = useState<LeadSummary[]>([]);
@@ -543,8 +540,7 @@ export default function RepLeadViewPage() {
                 const next = event.target.value as KanbanClosedView;
                 applyLeadFilters(() => { setKanbanClosedView(next); setAppliedStatus("All"); });
               }}><option value="current">Current month only</option><option value="Qualified">Qualified history</option><option value="Nurture">Nurture history</option><option value="Rejected">Rejected history</option><option value="all">All history</option></select></label></div>
-              <div ref={kanbanTopScroll} className={styles.topHorizontalScroll} aria-label="Scroll Kanban horizontally" onScroll={(event) => { if (kanbanBodyScroll.current) kanbanBodyScroll.current.scrollLeft = event.currentTarget.scrollLeft; }}><div style={{ width: 1340 }} /></div>
-              <div ref={kanbanBodyScroll} className={styles.kanbanWrap} aria-label="Lead approval Kanban" onScroll={(event) => { if (kanbanTopScroll.current) kanbanTopScroll.current.scrollLeft = event.currentTarget.scrollLeft; }}>
+              <CrmScrollArea className={styles.kanbanWrap} aria-label="Lead approval Kanban">
               {kanbanStages.map((stage) => {
                 const stageLeads = filteredLeads.filter((lead) => repStatus(lead.leadStatus) === stage && (stage === "New Lead" || stage === "Working On It" || isCurrentStageMonth(lead) || kanbanClosedView === "all" || kanbanClosedView === stage));
                 return <section key={stage} className={`${styles.kanbanColumn} ${stage === "Rejected" ? styles.rejectedColumn : ""} ${keyLeadStatuses.has(stage) ? styles.keyStageColumn : ""}`}>
@@ -566,9 +562,8 @@ export default function RepLeadViewPage() {
                   </div>
                 </section>;
               })}
-            </div></> : <>
-              <div ref={registerTopScroll} className={styles.topHorizontalScroll} aria-label="Scroll lead register horizontally" onScroll={(event) => { if (registerBodyScroll.current) registerBodyScroll.current.scrollLeft = event.currentTarget.scrollLeft; }}><div style={{ width: 1320 }} /></div>
-              <div ref={registerBodyScroll} className={`crm-register-grid ${styles.leadRegister}`} role="table" aria-label="My lead register" onScroll={(event) => { if (registerTopScroll.current) registerTopScroll.current.scrollLeft = event.currentTarget.scrollLeft; }}>
+            </CrmScrollArea></> : <>
+              <CrmScrollArea className={`crm-register-grid ${styles.leadRegister}`} role="table" aria-label="My lead register">
               <div className={`crm-register-heading ${styles.leadRegisterHead}`} role="row"><span>Client Name / Contact</span><span>Lead Status</span><span>Lead Source</span><span>Creation Log</span><span>Last Update</span><span>View Lead</span></div>
               {filteredLeads.map((lead) => {
                 const lastSavedAt = lead.lastUpdatedAt || lead.statusChangedAt || lead.leadCreationDate;
@@ -583,7 +578,7 @@ export default function RepLeadViewPage() {
                 <button type="button" className={styles.viewLeadButton} onClick={() => openLead(lead)}>View Lead →</button>
               </article>})}
               {!filteredLeads.length && <div className={base.emptyState}><strong>No leads match this search.</strong><span>Clear the filters and try again.</span></div>}
-            </div></>}
+            </CrmScrollArea></>}
             </>}
           </section>
 

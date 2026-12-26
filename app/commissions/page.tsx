@@ -1,5 +1,6 @@
 "use client";
 
+import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { RegisterPeriodSelects } from "@/components/register-period-selects";
 import { fitsRegisterPeriod } from "@/lib/register-period";
 import Image from "next/image";
@@ -420,7 +421,7 @@ export default function CompanyCommissionsPage() {
               <button type="submit" className={styles.submitFilters}>Submit</button>
               <button type="button" onClick={() => { setCriteriaDraft(""); setCriteriaSearch(""); }}>Clear</button>
             </form>
-            <div className={styles.tableWrap}><table className="crm-front-register">
+            <CrmScrollArea className={styles.tableWrap} aria-label="Comms sales"><table className="crm-front-register">
               <thead><tr><th>Rep Name</th><th>Comms Criteria</th><th>Standard Comms</th><th>Target Comms</th><th>Effective From</th><th>Status</th></tr></thead>
               <tbody>
                 {visibleAssignments.map(item => {
@@ -433,7 +434,7 @@ export default function CompanyCommissionsPage() {
                 })}
                 {!visibleAssignments.length && <tr><td colSpan={6}>No criteria assignments match the search.</td></tr>}
               </tbody>
-            </table></div>
+            </table></CrmScrollArea>
           </section>
         </>}
 
@@ -479,7 +480,7 @@ export default function CompanyCommissionsPage() {
           </section>
           <section className={styles.approvedRegister}>
             <header><span>APPROVED SALE RECORDS</span><h2>Approved Comms Details</h2></header>
-            <div className={styles.approvedTableWrap}><table className="crm-front-register"><thead><tr><th>Sale ID</th><th>Client Name</th><th>Rep Name</th><th>System Type</th><th>Submitted</th><th>Total OFP</th><th>Approved OFP</th><th>Original Estimate</th><th>Approved Comms</th><th>Comms Difference</th><th>Accurate</th><th>Status</th><th>Management Action</th><th>Notes</th></tr></thead><tbody>{visibleApprovedRecords.map(({ sale, pricing, originalEstimate, managementApprovedComms, commsDifference, accurate, status }) => <tr key={sale.saleId}><td><b>{sale.saleId}</b></td><td>{sale.clientName}</td><td>{sale.repName}</td><td>{sale.systemType}</td><td>{displayDate.format(new Date(`${sale.submittedDate}T12:00:00+11:00`))}</td><td>{money.format(sale.totalOfp)}</td><td>{money.format(pricing.commissionSalePrice)}</td><td>{money.format(originalEstimate)}</td><td>{money.format(managementApprovedComms)}</td><td className={commsDifference > 0 ? styles.negativeVariance : commsDifference < 0 ? styles.positiveVariance : ""}>{commsDifference > 0 ? "+" : ""}{money.format(commsDifference)}</td><td>{accurate === null ? "Pending" : money.format(accurate)}</td><td><span className={`${styles.commsStatus} ${styles[`status${status.replaceAll(" ", "")}`]}`}>{status}</span></td><td><select className={styles.statusAction} value="" aria-label={`Update ${sale.saleId} payment status`} onChange={(event) => updateApprovedStatus(sale.saleId, status, event.target.value as ApprovedCommsStatus)}><option value="">Action</option><option value="Non-Payable">Mark Non-Payable</option><option value="Ready for Payment" disabled={status !== "Accurate"}>Ready for Payment</option><option value="Paid" disabled={status !== "Ready for Payment"}>Mark Paid</option></select></td><td><details className={styles.approvedNote}><summary>View note</summary><p>{sale.notes}</p></details></td></tr>)}{!visibleApprovedRecords.length && <tr><td colSpan={14} className={styles.approvedEmpty}>No approved comms match the selected filters.</td></tr>}</tbody></table></div>
+            <CrmScrollArea className={styles.approvedTableWrap} aria-label="Approved Comms details"><table className="crm-front-register"><thead><tr><th>Sale ID</th><th>Client Name</th><th>Rep Name</th><th>System Type</th><th>Submitted</th><th>Total OFP</th><th>Approved OFP</th><th>Original Estimate</th><th>Approved Comms</th><th>Comms Difference</th><th>Accurate</th><th>Status</th><th>Management Action</th><th>Notes</th></tr></thead><tbody>{visibleApprovedRecords.map(({ sale, pricing, originalEstimate, managementApprovedComms, commsDifference, accurate, status }) => <tr key={sale.saleId}><td><b>{sale.saleId}</b></td><td>{sale.clientName}</td><td>{sale.repName}</td><td>{sale.systemType}</td><td>{displayDate.format(new Date(`${sale.submittedDate}T12:00:00+11:00`))}</td><td>{money.format(sale.totalOfp)}</td><td>{money.format(pricing.commissionSalePrice)}</td><td>{money.format(originalEstimate)}</td><td>{money.format(managementApprovedComms)}</td><td className={commsDifference > 0 ? styles.negativeVariance : commsDifference < 0 ? styles.positiveVariance : ""}>{commsDifference > 0 ? "+" : ""}{money.format(commsDifference)}</td><td>{accurate === null ? "Pending" : money.format(accurate)}</td><td><span className={`${styles.commsStatus} ${styles[`status${status.replaceAll(" ", "")}`]}`}>{status}</span></td><td><select className={styles.statusAction} value="" aria-label={`Update ${sale.saleId} payment status`} onChange={(event) => updateApprovedStatus(sale.saleId, status, event.target.value as ApprovedCommsStatus)}><option value="">Action</option><option value="Non-Payable">Mark Non-Payable</option><option value="Ready for Payment" disabled={status !== "Accurate"}>Ready for Payment</option><option value="Paid" disabled={status !== "Ready for Payment"}>Mark Paid</option></select></td><td><details className={styles.approvedNote}><summary>View note</summary><p>{sale.notes}</p></details></td></tr>)}{!visibleApprovedRecords.length && <tr><td colSpan={14} className={styles.approvedEmpty}>No approved comms match the selected filters.</td></tr>}</tbody></table></CrmScrollArea>
           </section>
           <aside className={styles.safety}><strong>Management-controlled gate</strong><span>The system never approves Comms. It calculates Estimated Comms only after manual approval and changes eligible records to Accurate only after the whole month passes the balance and unresolved-sales checks.</span></aside>
         </>}

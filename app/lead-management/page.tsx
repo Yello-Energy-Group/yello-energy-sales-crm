@@ -1,5 +1,6 @@
 "use client";
 
+import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { RegisterPeriodSelects } from "@/components/register-period-selects";
 import { fitsRegisterPeriod, sydneyRecordDate } from "@/lib/register-period";
 import Image from "next/image";
@@ -375,7 +376,7 @@ export default function LeadManagementPage() {
                   </div>
                 </div>
               </div>
-            ) : <div className={styles.tableWrap}>
+            ) : <CrmScrollArea className={styles.tableWrap} aria-label="Lead register">
               <table className="crm-front-register">
                 <thead>
                   <tr>
@@ -415,7 +416,7 @@ export default function LeadManagementPage() {
                   )}
                 </tbody>
               </table>
-            </div>}
+            </CrmScrollArea>}
           </section>
 
           <section id="missed-contact-reviews" className={styles.missedReviewPanel} aria-label="Missed contact reviews">
