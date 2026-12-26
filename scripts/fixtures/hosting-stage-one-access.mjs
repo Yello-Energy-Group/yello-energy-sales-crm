@@ -101,7 +101,7 @@ export async function checkProfileIdentityAndDocuments(page, origin) {
   const register = page.getByRole("table", { name: "Client profiles" });
   const openSaved = async (name, leadId) => {
     const row = register.getByRole("row").filter({ hasText: name }).filter({ hasText: leadId });
-    await row.getByRole("button", { name: /View Client Details/ }).click();
+    await row.getByRole("button", { name, exact: true }).click();
     await page.getByRole("heading", { name, exact: true }).waitFor();
   };
   const allClients = page.getByRole("button", { name: /All Clients/ });
@@ -121,7 +121,7 @@ export async function checkProfileIdentityAndDocuments(page, origin) {
       { ...aarav, leadId: "PL-001000", preferredName: "Aarav Edited" },
     ])), { key, aarav });
     await page.goto(origin + "/lead-management");
-    await page.getByRole("link", { name: /Ava Morgan Open record/ }).click();
+    await page.getByRole("link", { name: "Ava Morgan", exact: true }).click();
     await page.getByRole("heading", { name: "Ava Morgan", exact: true }).waitFor();
     await page.getByRole("textbox", { name: /Preferred Name/ }).first().fill("Ava Edited");
     await openDocuments();
@@ -551,7 +551,7 @@ async function checkBrowser(ingress, provider, script, authNavigation) {
     await page.getByRole("heading", { name: "Every Client. One Clear Record." }).waitFor();
     return page;
   };
-  const rowButton = (page, name) => page.getByRole("row").filter({ hasText: name }).getByRole("button", { name: "View Client Details", exact: false });
+  const rowButton = (page, name) => page.getByRole("row").filter({ hasText: name }).getByRole("button", { name, exact: true });
   const reportSignIn = async (page) => {
     await page.waitForURL(origin + signIn, { waitUntil: "commit" });
     await page.getByRole("heading", { name: "Sales CRM sign-in" }).waitFor();
@@ -1657,7 +1657,7 @@ async function checkBrowser(ingress, provider, script, authNavigation) {
     try {
       for (const [leadId, name] of [["PL-009001", "Demo Residential 01"], ["PL-009002", "Demo Residential 02"]]) {
         await registerProfile.goto(origin + "/lead-management");
-        await registerProfile.getByRole("link", { name: name + " Open record →" }).click();
+        await registerProfile.getByRole("link", { name, exact: true }).click();
         await registerProfile.getByRole("heading", { name, exact: true }).waitFor();
         assert.equal(new URL(registerProfile.url()).searchParams.get("leadId"), leadId);
         await registerProfile.reload();
@@ -1731,7 +1731,7 @@ async function checkBrowser(ingress, provider, script, authNavigation) {
 
     const listAfterLogout = await profileA.newPage();
     await listAfterLogout.goto(origin + "/rep-leads");
-    await listAfterLogout.getByRole("button", { name: /^View Lead/ }).first().waitFor();
+    await listAfterLogout.getByRole("table", { name: "My lead register" }).locator(".crm-record-name").first().waitFor();
     const sampleAfterLogout = await profilePage(profileA);
     const savedAfterLogout = await profilePage(profileA);
     const history = await profileA.newPage();
@@ -1742,7 +1742,7 @@ async function checkBrowser(ingress, provider, script, authNavigation) {
     await checkNativeSignOut(a, profileA, sessionA);
     await history.goBack();
     await reportSignIn(history);
-    await listAfterLogout.getByRole("button", { name: /^View Lead/ }).first().click();
+    await listAfterLogout.getByRole("table", { name: "My lead register" }).locator(".crm-record-name").first().click();
     await reportSignIn(listAfterLogout);
     for (const [page, name] of [[sampleAfterLogout, "Ava Morgan"], [savedAfterLogout, initialProfile.preferredName]]) {
       await denyStaleSelection(page, () => rowButton(page, name).click(), async () => {

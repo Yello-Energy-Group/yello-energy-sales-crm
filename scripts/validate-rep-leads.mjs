@@ -11,9 +11,11 @@ const deals = readFileSync(new URL("../app/deals/deals-workspace.tsx", import.me
 for (const status of ["New Lead", "Working On It", "Qualified", "Nurture", "Rejected"]) {
   assert.ok(page.includes(`"${status}"`), `Missing lead status: ${status}`);
 }
-for (const label of ["Client Name / Contact", "Lead Status", "Lead Source", "Creation Log", "Last Update", "View Lead", "RegisterPeriodSelects", "Created From", "Created To", "Back to Lead Management", "Book in Calendar", "Client Profile", "Conversation Notes / Summary", "Next Action", "Follow-up Date &amp; Time", "Send Reason for Review", "Bring back stage"]) {
+for (const label of ["Client Name / Contact", "Lead Status", "Lead Source", "Creation Log", "Last Update", "RegisterPeriodSelects", "Created From", "Created To", "Back to Lead Management", "Book in Calendar", "Client Profile", "Conversation Notes / Summary", "Next Action", "Follow-up Date &amp; Time", "Send Reason for Review", "Bring back stage"]) {
   assert.ok(page.includes(label), `Missing lead workspace label: ${label}`);
 }
+assert.ok(page.includes('className="crm-record-name" onClick={() => openLead(lead)}'));
+assert.ok(!page.includes("<span>View Lead</span>") && !page.includes("styles.viewLeadButton"));
 assert.ok(page.includes("visibleLeadsForViewer") && policy.includes("lead.leadOwner === viewer.repName"), "Rep scope must remain limited to assigned leads");
 assert.ok(page.includes("appendLeadWorkEntry") && storage.includes("[entry, ...existing]"), "Saved lead work must append to its dated history");
 assert.ok(page.includes("saveQualifiedLead(updated)") && storage.includes('lead?.leadStatus === "Qualified"') && deals.includes("loadQualifiedLeads()"), "Only qualified leads may feed Deals");

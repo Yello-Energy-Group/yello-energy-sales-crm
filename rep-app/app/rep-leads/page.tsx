@@ -21,17 +21,16 @@ export default async function RepLeadsPage() {
       {leads?.length ? (
         <CrmScrollArea className="register" role="region" aria-label="Assigned leads register">
           <table className="crm-front-register">
-            <thead><tr><th scope="col">Client Name</th><th scope="col">Lead Status</th><th scope="col">Next Action</th><th scope="col"><span className="visually-hidden">Open lead</span></th></tr></thead>
+            <thead><tr><th scope="col">Client Name</th><th scope="col">Lead Status</th><th scope="col">Next Action</th></tr></thead>
             <tbody>
               {leads.map((lead) => (
                 <tr key={lead.lead_id}>
                   <th scope="row" className="client">
-                    <strong>{lead.client_display_name}</strong><span>{lead.lead_id}</span>
+                    <a className="crm-record-name" href={`/rep-leads/${lead.lead_id}`}>{lead.client_display_name}</a><span>{lead.lead_id}</span>
                     {notices?.has(lead.lead_id) && <span className="assignment-marker">Assigned to you</span>}
                   </th>
                   <td><LeadStatus status={lead.lead_status} /></td>
                   <td>{lead.next_action}</td>
-                  <td><a className="button view-lead" href={`/rep-leads/${lead.lead_id}`} aria-label={`View lead for ${lead.client_display_name}`}>View Lead</a></td>
                 </tr>
               ))}
             </tbody>

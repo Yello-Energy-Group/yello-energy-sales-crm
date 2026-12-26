@@ -261,7 +261,7 @@ function DealsSummary({ deals: visibleDeals, management, onOpen }: { deals: Deal
         const average = prices.length ? prices.reduce((sum, price) => sum + price, 0) / prices.length : null;
         return <article key={deal.id}>
         <div className={styles.clientIdentity}>
-          <button className={styles.clientCell} onClick={() => onOpen(deal)}>
+          <button type="button" className={`${styles.clientCell} crm-record-name`} onClick={() => onOpen(deal)}>
             <strong>{deal.client}</strong>
           </button>
           <ContactDetails deal={deal} />
@@ -621,5 +621,5 @@ function ContactDetails({ deal }: { deal: Deal }) {
 }
 
 function DealCard({ deal, management, open, onStageChange }: { deal:Deal; management:boolean; open:()=>void; onStageChange:(stage:DealStage)=>void }) {
-  return <article className={`${styles.card} ${styles[deal.priority]}`}><button className={styles.cardOpen} onClick={open}><div><span>{deal.id}</span><b>{deal.priority.toUpperCase()}</b></div><h3>{deal.client}</h3><p>{deal.location}</p><small>{deal.next}</small><strong>{deal.due}</strong></button><label className={styles.statusSelect}><span>SET STATUS</span><select value={deal.stage} onChange={(event) => onStageChange(event.target.value as DealStage)}>{[...activeStages, ...parkedStages].map((stage) => <option key={stage}>{stage}</option>)}</select></label>{deal.managerApproval && <em className={styles.approvalFlag}>MANAGER APPROVAL SENT</em>}<footer><span>{deal.proposal}</span><span>{management ? deal.rep : `Est. ${money.format(deal.comms)}`}</span></footer></article>;
+  return <article className={`${styles.card} ${styles[deal.priority]}`}><div className={styles.cardSummary}><div><span>{deal.id}</span><b>{deal.priority.toUpperCase()}</b></div><h3><button className="crm-record-name" type="button" onClick={open}>{deal.client}</button></h3><p>{deal.location}</p><small>{deal.next}</small><strong>{deal.due}</strong></div><label className={styles.statusSelect}><span>SET STATUS</span><select value={deal.stage} onChange={(event) => onStageChange(event.target.value as DealStage)}>{[...activeStages, ...parkedStages].map((stage) => <option key={stage}>{stage}</option>)}</select></label>{deal.managerApproval && <em className={styles.approvalFlag}>MANAGER APPROVAL SENT</em>}<footer><span>{deal.proposal}</span><span>{management ? deal.rep : `Est. ${money.format(deal.comms)}`}</span></footer></article>;
 }

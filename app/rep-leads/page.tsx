@@ -462,7 +462,7 @@ export default function RepLeadViewPage() {
               </div>
             </div>
 
-            {missedNotifications.length > 0 && <div className={styles.missedNotifications} role="status"><strong>{missedNotifications.length} missed contact {missedNotifications.length === 1 ? "notification" : "notifications"}</strong><span>A contact time passed. Open the lead to record the reason for review.</span><button type="button" onClick={() => { const lead = myLeads.find((item) => item.id === missedNotifications[0].leadId); if (lead) openLead(lead); }}>Open latest →</button></div>}
+            {missedNotifications.length > 0 && <div className={styles.missedNotifications} role="status"><strong>{missedNotifications.length} missed contact {missedNotifications.length === 1 ? "notification" : "notifications"}</strong><span>A contact time passed. Select the client name in the register to record the reason for review.</span></div>}
 
             <div className={styles.statusOverview} aria-label="Lead status totals">{kanbanStages.map((stage) => <button key={stage} type="button" aria-pressed={appliedStatus === stage} className={appliedStatus === stage ? styles.activeStatusCard : ""} onClick={() => applyLeadFilters(() => setAppliedStatus((current) => current === stage ? "All" : stage as LeadFilterStatus))}><span>{stage}</span><strong>{statusCounts[stage]}</strong></button>)}</div>
             <div className={base.viewTabs} role="tablist" aria-label="My lead view">
@@ -548,14 +548,14 @@ export default function RepLeadViewPage() {
                   <div>
                     {stageLeads.map((lead) => <article key={lead.id} className={lead.bookDateTime ? styles.bookedCard : ""}>
                       {lead.bookDateTime && <span className={styles.bookedBadge}>▦ Booked</span>}
-                      <button type="button" onClick={() => openLead(lead)}>{lead.clientName}</button>
+                      <button type="button" className="crm-record-name" onClick={() => openLead(lead)}>{lead.clientName}</button>
                       <small>{lead.id} · {lead.siteType}</small>
                       <a href={`tel:${lead.contact}`}>{lead.contact}</a>
                       <p>{lead.leadNotes}</p>
                       <dl><div><dt>Source</dt><dd>{lead.leadSource}</dd></div><div><dt>Bill Amount</dt><dd>{lead.billAmount !== undefined ? `$${lead.billAmount.toLocaleString("en-AU")}` : "Not Given"}</dd></div><div><dt>Documents Given</dt><dd>{lead.documentsGiven ?? 0}</dd></div></dl>
                       <strong>{lead.nextAction}</strong>
                       {stage === "Working On It" && Boolean(lead.callAttempt) && <small>Call {lead.callAttempt} of 10</small>}
-                      <Link className={styles.openActivityButton} href={`/client-profile?leadId=${lead.id}&activity=open`}>Open Activity Log →</Link>
+
                       <label><span>Move Stage</span><select value={repStatus(lead.leadStatus)} onChange={(event) => moveLead(lead.id, event.target.value as LeadStatus)}>{kanbanStages.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
                     </article>)}
                     {!stageLeads.length && <p className={styles.emptyColumn}>No leads</p>}
@@ -564,18 +564,17 @@ export default function RepLeadViewPage() {
               })}
             </CrmScrollArea></> : <>
               <CrmScrollArea className={`crm-register-grid ${styles.leadRegister}`} role="table" aria-label="My lead register">
-              <div className={`crm-register-heading ${styles.leadRegisterHead}`} role="row"><span>Client Name / Contact</span><span>Lead Status</span><span>Lead Source</span><span>Creation Log</span><span>Last Update</span><span>View Lead</span></div>
+              <div className={`crm-register-heading ${styles.leadRegisterHead}`} role="row"><span>Client Name / Contact</span><span>Lead Status</span><span>Lead Source</span><span>Creation Log</span><span>Last Update</span></div>
               {filteredLeads.map((lead) => {
                 const lastSavedAt = lead.lastUpdatedAt || lead.statusChangedAt || lead.leadCreationDate;
                 const latestMiss = missedReviews.filter((item) => item.leadId === lead.id).sort((a, b) => Date.parse(b.detectedAt) - Date.parse(a.detectedAt))[0];
                 const latestUpdate = getLeadLatestUpdate(lastSavedAt, latestMiss?.detectedAt);
                 return <article key={lead.id} role="row" className={lead.bookDateTime ? styles.bookedLeadRow : ""}>
-                <div className={styles.leadClientCell}><div className={styles.leadIdentity}><strong>{lead.clientName}</strong><small>{lead.id} · {leadLocation(lead)}</small></div><div className={styles.leadContactIcons}><a href={`tel:${lead.contact}`} aria-label={`Call ${lead.clientName}`} title="Call">☎</a><a href={contactHref(lead.contact, "sms")} aria-label={`SMS ${lead.clientName}`} title="SMS">▣</a>{lead.email ? <a href={`mailto:${lead.email}`} aria-label={`Email ${lead.clientName}`} title="Email">✉</a> : <span title="Email not recorded">✉</span>}<a href={contactHref(lead.contact, "whatsapp")} aria-label={`WhatsApp ${lead.clientName}`} title="WhatsApp">◉</a><button type="button" onClick={() => openLead(lead)} aria-label={`Open ${lead.clientName} location`} title={leadLocation(lead)}>⌖</button></div></div>
+                <div className={styles.leadClientCell}><div className={styles.leadIdentity}><button type="button" className="crm-record-name" onClick={() => openLead(lead)} title={lead.clientName}>{lead.clientName}</button><small>{lead.id} · {leadLocation(lead)}</small></div><div className={styles.leadContactIcons}><a href={`tel:${lead.contact}`} aria-label={`Call ${lead.clientName}`} title="Call">☎</a><a href={contactHref(lead.contact, "sms")} aria-label={`SMS ${lead.clientName}`} title="SMS">▣</a>{lead.email ? <a href={`mailto:${lead.email}`} aria-label={`Email ${lead.clientName}`} title="Email">✉</a> : <span title="Email not recorded">✉</span>}<a href={contactHref(lead.contact, "whatsapp")} aria-label={`WhatsApp ${lead.clientName}`} title="WhatsApp">◉</a></div></div>
                 <span className={styles.leadStatusBadge}>{repStatus(lead.leadStatus)}{Boolean(lead.callAttempt) && repStatus(lead.leadStatus) === "Working On It" ? ` · Call ${lead.callAttempt}` : ""}</span>
                 <span className={styles.leadSourceBadge} title={lead.leadSource}>{lead.leadSource}</span>
                 <time className={styles.leadDate}>{fullDateTime.format(new Date(lead.leadCreationDate))}</time>
                 <div className={styles.latestUpdate}>{latestUpdate.missed ? <span className={`${styles.leadDate} ${styles.latestMissed}`}>Missed contact time</span> : <time className={styles.leadDate}>{fullDateTime.format(new Date(latestUpdate.at))}</time>}</div>
-                <button type="button" className={styles.viewLeadButton} onClick={() => openLead(lead)}>View Lead →</button>
               </article>})}
               {!filteredLeads.length && <div className={base.emptyState}><strong>No leads match this search.</strong><span>Clear the filters and try again.</span></div>}
             </CrmScrollArea></>}

@@ -36,7 +36,7 @@
 .scroll td { overflow-wrap: anywhere; }
 .scroll small, .client small { display: block; margin-top: 3px; color: #4c6171; }
 .selected td { background: #fff8d7; }
-.review, .primary { font: inherit; font-weight: 700; padding: 7px 10px; border: 1px solid #a7becc; border-radius: 3px; color: #16394a; background: #f4f8fb; cursor: pointer; }
+.primary { font: inherit; font-weight: 700; padding: 7px 10px; border: 1px solid #a7becc; border-radius: 3px; color: #16394a; background: #f4f8fb; cursor: pointer; }
 .primary { justify-self: start; border-color: #b78d03; background: #ffd53f; }
 .primary:disabled { cursor: default; opacity: .55; }
 .count { margin: 8px 0 0; font-size: var(--crm-type-body); color: #4c6171; }

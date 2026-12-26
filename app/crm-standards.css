@@ -157,3 +157,21 @@ html { scrollbar-gutter: stable; }
     .crm-scroll-viewport { max-block-size: none !important; overflow: visible !important; }
   }
 }
+
+.crm-record-name {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--team-deep, #19364e);
+  font: inherit;
+  font-weight: 750;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+.crm-record-name:hover { color: var(--team-primary, #15566a); }
+.crm-record-name:focus-visible {
+  outline: 2px solid var(--team-primary, #15566a);
+  outline-offset: 2px;
+}

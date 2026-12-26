@@ -398,7 +398,7 @@ export default function LeadManagementPage() {
                   {filteredLeads.map((lead) => (
                     <tr key={lead.id}>
                       <td><strong className={styles.leadId}>{lead.id}</strong></td>
-                      <td><Link className={styles.clientLink} href={`/client-profile?leadId=${lead.id}`}>{lead.clientName}<span>Open record →</span></Link></td>
+                      <td><Link className={`${styles.clientLink} crm-record-name`} href={`/client-profile?leadId=${lead.id}`}>{lead.clientName}</Link></td>
                       <td><span className={`${styles.status} ${styles[lead.leadStatus.toLowerCase().replace(/[^a-z0-9]/g, "")]}`}>{lead.leadStatus}</span>{actionFlags.get(lead.id)?.needsAction && <span className={styles.actionFlag} title={actionFlags.get(lead.id)?.reason}>Need Attention</span>}</td>
                       <td><span className={styles.owner}>{lead.leadOwner}</span>{lead.leadOwner === "Unassigned" && <Link href={`/reactivation?leadId=${encodeURIComponent(lead.id)}`}>Allocate lead →</Link>}</td>
                       <td>{lead.leadSource}</td>

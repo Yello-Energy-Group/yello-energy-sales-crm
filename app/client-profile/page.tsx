@@ -1198,8 +1198,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
             <section className="cp-client-records" aria-label="Client register">
             <CrmScrollArea className="cp-register-table" role="region" aria-label="Scrollable client register">
               <table className="crm-front-register" aria-label="Client profiles">
-                <colgroup><col className="cp-client-column" /><col span={7} /></colgroup>
-                <thead><tr>{["Client Name", "Client ID", "Status", "System Type", CLIENT_TYPE_LABEL, "Creation Log", "Last Update", "View Details"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                <colgroup><col className="cp-client-column" /><col span={6} /></colgroup>
+                <thead><tr>{["Client Name", "Client ID", "Status", "System Type", CLIENT_TYPE_LABEL, "Creation Log", "Last Update"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
                 <tbody>{visibleRegisterProfiles.map((profile) => {
                   const name = profile.preferredName || "New Client";
                   const phoneValue = profile.phone?.trim() ?? "";
@@ -1226,7 +1226,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                   ];
                   return <tr key={profile.clientId}>
                     <th scope="row"><div className="cp-client-identity">
-                      <button type="button" className="cp-client-name" onClick={openClient} title={name}>{name}</button>
+                      <button type="button" className="cp-client-name crm-record-name" onClick={openClient} title={name}>{name}</button>
                       <div className="cp-client-icons" role="group" aria-label={`Contact ${name}`}>
                         {contacts.map(contact => contact.href
                           ? <button key={contact.label} type="button" aria-label={`Show ${contact.label.toLowerCase()} details for ${name}`} aria-haspopup="dialog" title={contact.label} onClick={() => setSelectedContact({ contact, client: name })}>{contact.icon}</button>
@@ -1241,9 +1241,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                     </span></td>
                     <td><time dateTime={profile.creationDate}>{formatAustralianDateTime(profile.creationDate)}</time></td>
                     <td>{lastUpdate ? <time dateTime={lastUpdate}>{formatAustralianDateTime(lastUpdate)}</time> : <span aria-label="No update recorded">—</span>}</td>
-                    <td><button className="cp-open-client" type="button" onClick={openClient} aria-label={`${salesSubmissionMode ? "Open Sale Submission" : "View Client Details"} · ${name}`}>{salesSubmissionMode ? "Open sale →" : "View details →"}</button></td>
                   </tr>;
-                })}{!filteredRegisterProfiles.length && <tr><td className="cp-register-empty" colSpan={8}>{salesSubmissionMode ? "No won sales or submissions match this search." : "No client profile matches this search."}</td></tr>}</tbody>
+                })}{!filteredRegisterProfiles.length && <tr><td className="cp-register-empty" colSpan={7}>{salesSubmissionMode ? "No won sales or submissions match this search." : "No client profile matches this search."}</td></tr>}</tbody>
               </table>
             </CrmScrollArea>
             <footer className="cp-register-pagination"><span>Showing {filteredRegisterProfiles.length ? (currentRegisterPage - 1) * 20 + 1 : 0}–{Math.min(currentRegisterPage * 20, filteredRegisterProfiles.length)} of {filteredRegisterProfiles.length} clients</span><div><button type="button" aria-label="Previous clients" disabled={currentRegisterPage <= 1} onClick={() => setRegisterPage(currentRegisterPage - 1)}>← Previous</button><strong>Page {currentRegisterPage} of {registerPageCount}</strong><button type="button" aria-label="Next clients" disabled={currentRegisterPage >= registerPageCount} onClick={() => setRegisterPage(currentRegisterPage + 1)}>Next →</button></div></footer>

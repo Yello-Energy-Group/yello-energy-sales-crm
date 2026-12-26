@@ -85,13 +85,13 @@ export default function ApprovalsPage() {
           </form>
           <CrmScrollArea className="ap-overview-table-wrap" aria-label="Approval requests">
             <table className="crm-front-register ap-overview-table">
-              <thead><tr><th>Client Name</th><th>Client ID</th><th>Rep Name</th><th>Request Type</th><th>Date Raised</th><th>Status</th><th>View Details</th></tr></thead>
+              <thead><tr><th>Client Name</th><th>Client ID</th><th>Rep Name</th><th>Request Type</th><th>Date Raised</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>{rows.map(({ profile, request }) => {
                 const decision = profile.submissionDecision?.requestAt === request.at ? profile.submissionDecision : undefined;
                 return <tr key={profile.clientId}>
-                <td>{profile.preferredName || profile.clientId}</td><td>{profile.clientId}</td><td>{request.repName || "—"}</td>
+                <td>{profile.leadId ? <Link className="crm-record-name" href={"/client-profile?" + new URLSearchParams({ leadId: profile.leadId })}>{profile.preferredName || profile.clientId}</Link> : (profile.preferredName || profile.clientId)}</td><td>{profile.clientId}</td><td>{request.repName || "—"}</td>
                 <td>Sale Submission</td><td>{dateLabel.format(new Date(request.at))}</td><td>{decision?.status ?? "Pending Management Review"}</td>
-                <td>{profile.leadId && <Link href={"/client-profile?" + new URLSearchParams({ leadId: profile.leadId })}>View details</Link>}
+                <td>
                   {!decision && <button type="button" onClick={() => void admitSelection(() => {
                     setError("");
                     setReview({ profile, at: request.at, status: "Returned to Rep", note: "", step: 1 });

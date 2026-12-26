@@ -214,14 +214,13 @@ export default function ReactivationPage() {
             </form>
             <CrmScrollArea className={styles.scroll} aria-label="Reactivation register">
               <table className="crm-front-register">
-                <thead><tr><th scope="col">Client Name</th><th scope="col">Type</th><th scope="col">Stage</th><th scope="col">Rep Name</th><th scope="col">Action</th></tr></thead>
+                <thead><tr><th scope="col">Client Name</th><th scope="col">Type</th><th scope="col">Stage</th><th scope="col">Rep Name</th></tr></thead>
                 <tbody>{visible.map((record) => (
                   <tr key={recordKey(record)} className={selection === recordKey(record) ? styles.selected : undefined}>
-                    <td><strong>{record.client}</strong><small>{record.id}</small></td><td>{record.kind}</td><td>{record.stage}</td><td>{record.owner || "Unassigned"}</td>
-                    <td><button type="button" className={styles.review} aria-label={`Review ${record.client} ${record.id}`} onClick={() => selectRecord(record)}>Review</button></td>
+                    <td><button type="button" className="crm-record-name" onClick={() => selectRecord(record)}>{record.client}</button><small>{record.id}</small></td><td>{record.kind}</td><td>{record.stage}</td><td>{record.owner || "Unassigned"}</td>
                   </tr>
                 ))}
-                {!visible.length && <tr><td colSpan={5}>No matching records.</td></tr>}</tbody>
+                {!visible.length && <tr><td colSpan={4}>No matching records.</td></tr>}</tbody>
               </table>
             </CrmScrollArea>
             <p className={styles.count}>{visible.length} {visible.length === 1 ? "record" : "records"}</p>

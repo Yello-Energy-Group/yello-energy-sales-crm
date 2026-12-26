@@ -195,7 +195,7 @@ await withNext("sb_publishable_http_test", async ({ origin, request }) => {
   const cookie = sessionCookie(login);
   assert.equal((await record("/", cookie)).headers.get("location"), "/rep-leads");
   const list = await (await record("/rep-leads?rep=b&role=manager", cookie)).text();
-  for (const text of ["Test Sales Rep A", "Test Client A", "PL-TEST-001", "Review the enquiry", "View Lead"]) assert.ok(list.includes(text));
+  for (const text of ["Test Sales Rep A", "Test Client A", "PL-TEST-001", "Review the enquiry", "/rep-leads/PL-TEST-001"]) assert.ok(list.includes(text));
   assert.doesNotMatch(list, new RegExp(`${forbiddenText.source}|Test Client B|PL-TEST-002`));
   const detail = await (await record("/rep-leads/PL-TEST-001", cookie)).text();
   assert.match(detail, /Test Client A/);
@@ -230,7 +230,7 @@ await withNext("sb_publishable_http_test", async ({ origin, request }) => {
   assert.equal((await record(selected, sessionCookie(dual))).status, 404);
 
   const queue = await (await record("/lead-management", manager)).text();
-  for (const label of [managerName, "Unassigned leads", allocationClient, allocationId, "Awaiting assignment", "Allocate lead"]) {
+  for (const label of [managerName, "Unassigned leads", allocationClient, allocationId, "Awaiting assignment", "#assignment"]) {
     assert.ok(queue.includes(label));
   }
   assert.doesNotMatch(queue, new RegExp(`${forbiddenText.source}|Test Client A|Test Client B|Assign to a rep|${repAId}|${managerEmail}`));
@@ -582,7 +582,7 @@ async function checkBrowser(origin, allocationOrigin, nativeOrigin, request) {
     await page.goto(origin);
     const listHeading = page.getByRole("heading", { name: "My Lead Management" });
     await checkRestoredSalesPage(page, listHeading, listHeading);
-    await page.getByRole("link", { name: "View lead for Test Client A" }).click();
+    await page.getByRole("link", { name: "Test Client A", exact: true }).click();
     const detailHeading = page.getByRole("heading", { name: "Test Client A" });
     await detailHeading.waitFor();
     const retainedDetail = await context.newPage();
@@ -602,7 +602,7 @@ async function checkBrowser(origin, allocationOrigin, nativeOrigin, request) {
     await page.getByRole("heading", { name: "Sign in to Yello Sales" }).waitFor();
 
     await signIn("a@example.invalid");
-    await page.getByRole("link", { name: "View lead for Test Client A" }).click();
+    await page.getByRole("link", { name: "Test Client A", exact: true }).click();
     await checkBackAfterRetirement(page, origin, request);
 
     await signIn("expiry@example.invalid");
@@ -645,7 +645,7 @@ async function checkAllocationBrowser(page, origin, checkRestoration = false) {
     const allocatorHeading = page.getByRole("heading", { name: "Lead Management", exact: true });
     await checkRestoredSalesPage(page, allocatorHeading, allocatorHeading);
   }
-  await page.getByRole("link", { name: `Allocate lead for ${allocationClient}` }).click();
+  await page.getByRole("link", { name: allocationClient, exact: true }).click();
   await page.getByRole("heading", { name: "Assign to a rep" }).waitFor();
   const rep = page.locator('select[name="rep_id"]');
   const note = page.getByLabel("Handover note");
@@ -670,7 +670,7 @@ async function checkAllocationBrowser(page, origin, checkRestoration = false) {
   await signOut();
 
   await signIn("a@example.invalid", "My Lead Management");
-  await page.getByRole("link", { name: `View lead for ${allocationClient}` }).click();
+  await page.getByRole("link", { name: allocationClient, exact: true }).click();
   await page.getByText("Call the synthetic prospect.").waitFor();
   await page.getByText("Assigned to you on", { exact: false }).waitFor();
   assert.match(await page.locator('time[datetime="2027-06-10T03:00:00+00:00"]').textContent(), /AEST/);

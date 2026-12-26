@@ -42,7 +42,7 @@ for (const metric of ["Total Leads", "New Leads", "Approved Leads", "Rejected Le
 assert.ok(page.includes("Generate Report"), "The register must generate a report from the filtered lead set");
 assert.ok(page.includes("adjustView();") && page.includes("RegisterPeriodSelects"), "The reporting period must apply through Submit");
 assert.ok(page.includes('type="date"'), "The register must provide a reporting period");
-assert.ok(page.includes("Open record"), "Client Name must open the linked client record");
+assert.match(page, /crm-record-name.*leadId=.*lead.clientName/, "Client Name must open the linked client record");
 assert.ok(page.includes("Roof Type, Phase Type, Height"), "The view must explain that site detail stays in the linked client record");
 assert.ok(page.includes("Lead ID, client, company, phone or email"), "Search must explain the supported lead identifiers");
 assert.ok(page.includes("Rep Name"), "Management must be able to filter by rep");
