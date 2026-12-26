@@ -245,7 +245,7 @@ export default function LeadCreationPage() {
 
         <div className={styles.content}>
           <div className={styles.breadcrumb}>Leads <b>›</b> Create Lead</div>
-          <section className={styles.hero}>
+          <section data-crm-hero className={`crm-workspace-hero ${styles.hero}`}>
             <div>
               <span className={styles.kicker}>Create a New Lead</span>
               <h1>Start Strong. Keep the Next Move Clear.</h1>

@@ -1,7 +1,7 @@
 import { users } from "./access-control-data";
 import { dealOutcomeStorageKey, type StoredDealOutcome } from "./deal-outcome";
 import type { LeadSummary } from "./leads/lead-management";
-import { initialDeals, type Deal, type DealStage } from "./preview-deals";
+import { type Deal, type DealStage } from "./preview-deals";
 
 const storageKey = "yeg-reactivation-v1";
 export const reactivationReps = users
@@ -18,6 +18,7 @@ export type ReactivationRecord = {
   client: string;
   owner: string;
   stage: string;
+  createdAt?: string;
 };
 
 export type ReactivationEvent = {
@@ -130,7 +131,7 @@ export function loadPreviewDeals(qualifiedLeads: LeadSummary[], events = loadRea
     lastConversation: lead.leadNotes || "Qualification recorded",
     assessmentType: lead.siteType === "Commercial" ? "SME - Commercial" : "Residential",
   }));
-  const deals = new Map([...initialDeals, ...qualifiedDeals].map((deal) => [deal.id, applyStoredDealStage(deal)]));
+  const deals = new Map(qualifiedDeals.map((deal) => [deal.id, applyStoredDealStage(deal)]));
   for (const event of [...events].reverse()) {
     if (event.record.kind !== "Deal") continue;
     const source = deals.get(event.record.id);

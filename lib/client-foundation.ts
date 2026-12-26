@@ -45,14 +45,10 @@ function currentProfiles<T extends FoundationProfile>(register: ReturnType<typeo
   for (const profile of register.profiles) {
     if (typeof profile?.clientId === "string" && !latest.has(profile.clientId)) latest.set(profile.clientId, profile);
   }
-  return [...latest.values()].filter((profile) =>
-      typeof profile?.clientId === "string" && !profile.clientId.startsWith("SAMPLE-")
-    ).map((profile) =>
-      // Earlier previews saved the default client with Ava Morgan's lead ID.
-      profile.clientId === defaultClientId && profile.leadId === "PL-001000"
-        ? { ...profile, leadId: defaultLeadId }
-        : profile
-    );
+  return [...latest.values()].filter(profile =>
+    typeof profile?.clientId === "string" && !profile.clientId.startsWith("SAMPLE-") &&
+    !(profile.clientId === defaultClientId && profile.email?.toLowerCase() === "aarav@example.com")
+  );
 }
 
 export function readSavedProfiles<T extends FoundationProfile>(): T[] {

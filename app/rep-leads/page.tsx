@@ -1,5 +1,7 @@
 "use client";
 
+import { RegisterPeriodSelects } from "@/components/register-period-selects";
+import { fitsRegisterPeriod, sydneyRecordDate } from "@/lib/register-period";
 import { CLIENT_TYPE_LABEL } from "@/lib/leads/lead-management";
 
 import Image from "next/image";
@@ -9,7 +11,6 @@ import { hostedReview } from "@/lib/hosting/profile";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { applyLeadReactivation, loadReactivationEvents, previewRepName } from "@/lib/reactivation";
-import { previewLeads } from "@/app/lead-management/page";
 import {
   getLeadActionFlag,
   getLeadLatestUpdate,
@@ -26,19 +27,6 @@ import styles from "./rep-leads.module.css";
 const defaultPreviewRep = "Jack";
 const kanbanStages: LeadStatus[] = ["New Lead", "Working On It", "Qualified", "Nurture", "Rejected"];
 const keyLeadStatuses = new Set<LeadStatus>(kanbanStages);
-const extraPreviewStages: LeadStatus[] = ["Attempt 2", "Attempt 3", "Attempt 4", "Attempted 5+", "Contacted", "Call Back 1", "Nurture"];
-const repPreviewLeads = [
-  ...visibleLeadsForViewer(previewLeads, { role: "rep" as const, repName: defaultPreviewRep }).map((lead, index) => ({
-    ...lead,
-    leadStatus: (["New Lead", "Working On It", "Working On It"] as LeadStatus[])[index] ?? "New Lead",
-    documentsGiven: lead.lastActivity.toLowerCase().includes("uploaded") ? 1 : 0,
-  })),
-  ...previewLeads
-    .filter((lead) => lead.clientName.startsWith("Demo Residential"))
-    .slice(0, 7)
-    .map((lead, index) => ({ ...lead, leadOwner: defaultPreviewRep, leadStatus: extraPreviewStages[index], documentsGiven: index % 4 })),
-];
-
 const dateFormatter = new Intl.DateTimeFormat("en-AU", {
   day: "2-digit",
   month: "short",
@@ -88,8 +76,10 @@ export default function RepLeadViewPage() {
   const [dateTo, setDateTo] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
   const [appliedStatus, setAppliedStatus] = useState<LeadFilterStatus>("All");
-  const [month, setMonth] = useState("All");
-  const [year, setYear] = useState("All");
+  const [month, setMonth] = useState("");
+  const [draftMonth, setDraftMonth] = useState("");
+  const [year, setYear] = useState("");
+  const [draftYear, setDraftYear] = useState("");
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [workEntries, setWorkEntries] = useState<LeadWorkEntry[]>([]);
   const [noteDraft, setNoteDraft] = useState("");
@@ -108,9 +98,9 @@ export default function RepLeadViewPage() {
   const kanbanBodyScroll = useRef<HTMLDivElement>(null);
   const [appliedDateFrom, setAppliedDateFrom] = useState("");
   const [appliedDateTo, setAppliedDateTo] = useState("");
-  const [leadRecords, setLeadRecords] = useState<LeadSummary[]>(repPreviewLeads);
+  const [leadRecords, setLeadRecords] = useState<LeadSummary[]>([]);
   const [meetingRange, setMeetingRange] = useState<MeetingRange>("next-day");
-  const [bookingLeadId, setBookingLeadId] = useState(repPreviewLeads[0]?.id ?? "");
+  const [bookingLeadId, setBookingLeadId] = useState("");
   const [bookingClientPending, setBookingClientPending] = useState(false);
   const [bookingDate, setBookingDate] = useState(() => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()));
   const [bookingTime, setBookingTime] = useState("");
@@ -126,7 +116,7 @@ export default function RepLeadViewPage() {
     const rep = previewRepName(new URLSearchParams(window.location.search).get("rep"));
     const stored = loadRepWorkspace();
     const events = loadReactivationEvents();
-    const unique = new Map([...previewLeads, ...repPreviewLeads, ...loadCreatedRepLeads()].map((lead) => [lead.id, lead]));
+    const unique = new Map(loadCreatedRepLeads().map((lead) => [lead.id, lead]));
     const records = [...unique.values()].map((lead) => {
       const saved = stored[lead.id];
       return applyLeadReactivation(saved ? { ...lead, ...saved, leadStatus: repStatus(saved.leadStatus) } : lead, events);
@@ -182,7 +172,6 @@ export default function RepLeadViewPage() {
   const selectedEntries = uniqueLeadWorkEntries(workEntries.filter((entry) => entry.leadId === selectedLeadId).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)));
   const selectedMissedReview = missedReviews.find((item) => item.leadId === selectedLeadId && item.status !== "Reviewed") ?? null;
   const missedNotifications = missedReviews.filter((item) => item.leadOwner === signedInRep && item.status === "Reason needed");
-  const availableYears = Array.from(new Set(myLeads.map((lead) => String(new Date(lead.leadCreationDate).getFullYear())))).sort((a, b) => b.localeCompare(a));
   const statusCounts = Object.fromEntries(kanbanStages.map((stage) => [stage, myLeads.filter((lead) => repStatus(lead.leadStatus) === stage).length]));
 
   const actionFlags = useMemo(
@@ -199,10 +188,10 @@ export default function RepLeadViewPage() {
       if (view === "Need Attention" && !actionFlags.get(lead.id)?.needsAction) return false;
       if (appliedStatus !== "All" && repStatus(lead.leadStatus) !== appliedStatus) return false;
       const created = new Date(lead.leadCreationDate);
-      if (month !== "All" && String(created.getMonth() + 1) !== month) return false;
-      if (year !== "All" && String(created.getFullYear()) !== year) return false;
-      if (appliedDateFrom && created < new Date(`${appliedDateFrom}T00:00:00`)) return false;
-      if (appliedDateTo && created > new Date(`${appliedDateTo}T23:59:59`)) return false;
+      const createdDay = sydneyRecordDate(lead.leadCreationDate);
+      if (!fitsRegisterPeriod(lead.leadCreationDate, month, year)) return false;
+      if (appliedDateFrom && createdDay < appliedDateFrom) return false;
+      if (appliedDateTo && createdDay > appliedDateTo) return false;
       if (!search) return true;
       return [
         lead.id,
@@ -236,6 +225,8 @@ export default function RepLeadViewPage() {
   const applySearch = () => {
     applyLeadFilters(() => {
       setAppliedQuery(query);
+      setMonth(draftMonth);
+      setYear(draftYear);
       setAppliedDateFrom(dateFrom);
       setAppliedDateTo(dateTo);
     });
@@ -245,12 +236,14 @@ export default function RepLeadViewPage() {
     setQuery("");
     setDateFrom("");
     setDateTo("");
+    setDraftMonth("");
+    setDraftYear("");
     applyLeadFilters(() => {
       setView("All My Leads");
       setAppliedQuery("");
       setAppliedStatus("All");
-      setMonth("All");
-      setYear("All");
+      setMonth("");
+      setYear("");
       setAppliedDateFrom("");
       setAppliedDateTo("");
     });
@@ -447,7 +440,7 @@ export default function RepLeadViewPage() {
         <div className={base.content}>
           <div className={base.breadcrumb}>Leads <b>›</b> {selectedLead ? selectedLead.clientName : "My Leads"}</div>
 
-          <section className={`${base.hero} ${styles.repHero}`}>
+          <section data-crm-hero className={`crm-workspace-hero ${base.hero} ${styles.repHero}`}>
             <div>
               <span className={base.kicker}>Your Allocated Leads</span>
               <h1>{selectedLead ? selectedLead.clientName : "Start the Conversation."}</h1>
@@ -488,8 +481,7 @@ export default function RepLeadViewPage() {
                 <span>Search My Leads</span>
                 <div><b>⌕</b><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, date, phone or location" /></div>
               </label>
-              <label className={styles.dateField}><span>Month</span><select value={month} onChange={(event) => { const next = event.target.value; applyLeadFilters(() => setMonth(next)); }}><option value="All">All Months</option>{Array.from({ length: 12 }, (_, index) => <option key={index} value={String(index + 1)}>{new Intl.DateTimeFormat("en-AU", { month: "long" }).format(new Date(2026, index, 1))}</option>)}</select></label>
-              <label className={styles.dateField}><span>Year</span><select value={year} onChange={(event) => { const next = event.target.value; applyLeadFilters(() => setYear(next)); }}><option value="All">All Years</option>{availableYears.map((option) => <option key={option}>{option}</option>)}</select></label>
+              <RegisterPeriodSelects className={styles.dateField} month={draftMonth} year={draftYear} onMonth={setDraftMonth} onYear={setDraftYear} dates={myLeads.map(lead => lead.leadCreationDate)} />
               <label className={styles.dateField}><span>Created From</span><input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} /></label>
               <label className={styles.dateField}><span>Created To</span><input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} /></label>
               <button type="button" className={styles.searchButton} onClick={applySearch}>⌕ Search Leads</button>
@@ -576,8 +568,8 @@ export default function RepLeadViewPage() {
               })}
             </div></> : <>
               <div ref={registerTopScroll} className={styles.topHorizontalScroll} aria-label="Scroll lead register horizontally" onScroll={(event) => { if (registerBodyScroll.current) registerBodyScroll.current.scrollLeft = event.currentTarget.scrollLeft; }}><div style={{ width: 1320 }} /></div>
-              <div ref={registerBodyScroll} className={styles.leadRegister} role="table" aria-label="My lead register" onScroll={(event) => { if (registerTopScroll.current) registerTopScroll.current.scrollLeft = event.currentTarget.scrollLeft; }}>
-              <div className={styles.leadRegisterHead} role="row"><span>Client / Contact</span><span>Lead Status</span><span>Source</span><span>Created</span><span>Latest Update</span><span>View Lead</span></div>
+              <div ref={registerBodyScroll} className={`crm-register-grid ${styles.leadRegister}`} role="table" aria-label="My lead register" onScroll={(event) => { if (registerTopScroll.current) registerTopScroll.current.scrollLeft = event.currentTarget.scrollLeft; }}>
+              <div className={`crm-register-heading ${styles.leadRegisterHead}`} role="row"><span>Client Name / Contact</span><span>Lead Status</span><span>Lead Source</span><span>Creation Log</span><span>Last Update</span><span>View Lead</span></div>
               {filteredLeads.map((lead) => {
                 const lastSavedAt = lead.lastUpdatedAt || lead.statusChangedAt || lead.leadCreationDate;
                 const latestMiss = missedReviews.filter((item) => item.leadId === lead.id).sort((a, b) => Date.parse(b.detectedAt) - Date.parse(a.detectedAt))[0];

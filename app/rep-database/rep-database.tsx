@@ -36,7 +36,7 @@ export default function RepDatabase() {
     <section className={styles.workspace}>
       <header className={styles.topbar}><div><span>REP DATABASE</span><strong>One approved source for every product document.</strong></div><a href="https://drive.google.com/drive/folders/1ccZKRGb11hylCwTGOCQ4cR3SGm0lnEfN" target="_blank" rel="noreferrer">Open source folder ↗</a></header>
       <div className={styles.content}>
-        <section className={styles.hero}><span>PRODUCT KNOWLEDGE</span><h1>Find the right file before the client asks.</h1><p>Canonical documents are linked once and reused in proposals. Expiry data remains blocked until verified CEC records are supplied.</p></section>
+        <section data-crm-hero className={`crm-workspace-hero ${styles.hero}`}><span>PRODUCT KNOWLEDGE</span><h1>Find the right file before the client asks.</h1><p>Canonical documents are linked once and reused in proposals. Expiry data remains blocked until verified CEC records are supplied.</p></section>
         <nav className={styles.tabs}><button className={tab === "library" ? styles.active : ""} onClick={()=>setTab("library")}>Product Library</button><button className={tab === "alerts" ? styles.active : ""} onClick={()=>setTab("alerts")}>Product Alerts <b>Pending CEC data</b></button></nav>
         {tab === "library" ? <>
           <section className={styles.filters}><label>Search<input value={query} onChange={(e)=>setQuery(e.target.value)} placeholder="Brand, model or product" /></label><label>Category<select value={category} onChange={(e)=>setCategory(e.target.value)}>{categories.map((item)=><option key={item}>{item}</option>)}</select></label><button onClick={()=>{setQuery("");setCategory("All")}}>Clear</button></section>

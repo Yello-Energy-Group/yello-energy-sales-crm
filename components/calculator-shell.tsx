@@ -9,7 +9,7 @@ export function CalculatorShell({ active, title, eyebrow, description, view = "m
     <section className={styles.workspace}>
       <header className={styles.topbar}><div><span>PRICING CONTROL</span><strong>{title}</strong></div><div><span>ACCESS</span><strong>{accessLabel ?? (view === "management" ? "Management" : "Sales Rep")}</strong></div></header>
       <div className={styles.content}>
-        <section className={styles.hero}><span className={styles.eyebrow}>{eyebrow}</span><h1>{title}</h1><p>{description}</p></section>
+        <section data-crm-hero className={`crm-workspace-hero ${styles.hero}`}><span className={styles.eyebrow}>{eyebrow}</span><h1>{title}</h1><p>{description}</p></section>
         {showCalculatorTabs && <nav className={styles.tabs} aria-label="Rep calculators"><Link href="/stc-calculator" className={active === "stc-calculator" ? styles.active : ""}>STC Calculator</Link><Link href="/prc-calculator" className={active === "prc-calculator" ? styles.active : ""}>PRC Calculator</Link><a href="/finance-calculator?section=vendors&provider=plenti" className={active === "finance-calculator" && financeSection === "vendors" ? styles.active : ""}>Vendor Calculators</a><a href="/finance-calculator?section=criteria" className={active === "finance-calculator" && financeSection === "criteria" ? styles.active : ""}>Finance Approval Criteria</a></nav>}
         {children}
       </div>

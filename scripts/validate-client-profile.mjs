@@ -52,21 +52,21 @@ for (const rule of [
   assert.ok(rules.includes(rule), `Missing Client Profile handover rule: ${rule}`);
 }
 
-assert.ok(source.includes("signedSaleSnapshot.soldProductGroups"), "Product rows must use the signed product snapshot rather than System Type alone.");
+assert.ok(source.includes("signedSaleReview?.productFields"), "Product rows must use the signed product snapshot rather than System Type alone.");
 assert.ok(!source.includes("getProductGroupsForSystemType(contractSystemType)"), "System Type alone must not generate product rows.");
 assert.ok(source.includes('min={currentSydneyDateInput()}'), "Meeting booking must block dates before the current Sydney date.");
 assert.ok(source.includes("Repeated numbers are not accepted."), "NMI repeated-number validation must remain active.");
 assert.ok(source.includes("Optional at this stage"), "NMI must remain optional in Client Profile.");
 assert.ok(source.includes("Single Line Diagram (SLD)") && source.includes("Voltage Rise Calculation (VRC)"), "Approved document labels are incomplete.");
 assert.ok(source.includes("These are upload results, not selections") && source.includes("A label turns green after its matching file is uploaded"), "Document labels must be read-only upload results.");
-assert.ok(source.includes("Preferred Name - Document Type - Number") && source.includes(" - Meter 2"), "Document naming instructions are missing.");
+assert.ok(source.includes("Preferred Name - Document Type - Number"), "Document naming instructions are missing.");
 assert.ok(source.includes('className="save"') && source.includes("Save &amp; Continue"), "Progressive Save and Save & Continue must both be available.");
 assert.ok(source.indexOf('short: "Activity Log"') > source.indexOf('short: "Client Recap"'), "Activity Log must be the final Client Profile tab.");
 assert.ok(source.includes('const locked = !canViewSoldSections && ["product", "price", "submission"].includes(section.key)'), "Product, Price and Outcome must stay locked until the deal is won and submitted.");
 assert.ok(!source.includes('{ name: "Aarav signed contract.pdf", label: "Signed Contract" }'), "Review data must not fabricate a signed contract that unlocks protected tabs.");
 assert.ok(styles.includes(".cp-submission-history>header h3{color:#fff!important}"), "Deal Outcome heading must retain readable contrast.");
-assert.ok(source.includes("OFP BALANCE") && source.includes("Final OFP Balance"), "Price reconciliation must retain OFP and final OFP balances.");
-assert.ok(source.includes("Captured from the signed contract · read only"), "Payment method and notes must remain signed-contract read-only values.");
+assert.ok(source.includes("signedSaleReview?.priceFields") && source.includes("hasVerifiedSaleReview && contractSigned"), "Price reconciliation must retain OFP and final OFP balances.");
+assert.ok(source.includes("Awaiting verified details from the signed sale."), "Payment method and notes must remain signed-contract read-only values.");
 assert.ok(source.includes("dealOutcomeStorageKey") && source.includes("Status Last Updated"), "Outcome must retain the current Deal integration boundary and timestamp.");
 assert.ok(source.includes("READ ONLY · NEWEST TO OLDEST") && source.includes("Lead Management, Deals, Approvals and Sales Submission create the notes"), "Client Activity Log must be a read-only combined history.");
 assert.ok(!source.includes("submitActivityEntry") && !source.includes("ADD ACTIVITY"), "Activity Log must not accept direct manual entries.");

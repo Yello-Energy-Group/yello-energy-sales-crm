@@ -38,7 +38,7 @@ export default async function LeadManagementPage({
 
   return (
     <SalesShell role="allocator" name={session.kind === "ok" ? session.name : undefined} canSignOut={canSignOut}>
-      <header className="workspace-heading">
+      <header data-crm-hero className="crm-workspace-hero workspace-heading">
         <div><h1>Lead Management</h1><p>Unassigned leads</p></div>
         {workspace && <div className="lead-count"><strong>{workspace.leads.length}</strong><span>Unassigned leads</span></div>}
       </header>
@@ -50,8 +50,8 @@ export default async function LeadManagementPage({
         <>
           {workspace.leads.length ? (
             <div className="register" tabIndex={0} role="region" aria-label="Unassigned leads register">
-              <table>
-                <thead><tr><th scope="col">Client</th><th scope="col">Lead Status</th><th scope="col">Next Action</th><th scope="col"><span className="visually-hidden">Allocate lead</span></th></tr></thead>
+              <table className="crm-front-register">
+                <thead><tr><th scope="col">Client Name</th><th scope="col">Lead Status</th><th scope="col">Next Action</th><th scope="col"><span className="visually-hidden">Allocate lead</span></th></tr></thead>
                 <tbody>
                   {workspace.leads.map((lead) => (
                     <tr key={lead.lead_id}>

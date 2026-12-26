@@ -3,7 +3,6 @@
 import Image from "next/image";
 import Link from "@/components/review-link";
 import { useEffect, useState } from "react";
-import { previewLeads } from "@/app/lead-management/page";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import { loadCreatedRepLeads, loadMissedContactReviews, loadRepWorkspace } from "@/lib/leads/rep-workspace-storage";
@@ -60,7 +59,7 @@ export default function NotificationsPage() {
       const created = loadCreatedRepLeads();
       const stored = loadRepWorkspace();
       const assignments = loadReactivationEvents();
-      const leads = [...previewLeads, ...created]
+      const leads = created
         .map((lead) => applyLeadReactivation({ ...lead, ...stored[lead.id] }, assignments))
         .filter((lead) => lead.id.startsWith("LOCAL-") || lead.contactScheduleSetAt);
       const now = Date.now();
@@ -93,7 +92,7 @@ export default function NotificationsPage() {
       <CrmSidebarNav active="rep-notifications" activeClass={base.active} view={management ? "management" : "rep"} previewRep={viewer.role === "Sales Rep" ? viewer.rep : undefined} />
     </aside>
     <section className={base.workspace}><div className={base.content}>
-      <section className={`${base.hero} ${styles.hero}`}>
+      <section data-crm-hero className={`crm-workspace-hero ${base.hero} ${styles.hero}`}>
         <div><h1>{management ? "System Notifications" : "My Notifications"}</h1><p>{viewer.role === "Sales Rep" ? viewer.rep : viewer.role} · Prototype inbox</p></div>
         <strong className={styles.count}>{unreadCount} unread</strong>
       </section>

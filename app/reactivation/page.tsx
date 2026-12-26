@@ -1,9 +1,10 @@
 "use client";
 
+import { RegisterPeriodSelects } from "@/components/register-period-selects";
+import { fitsRegisterPeriod } from "@/lib/register-period";
 import Image from "next/image";
 import Link from "@/components/review-link";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { previewLeads } from "@/app/lead-management/page";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import { hostedReview } from "@/lib/hosting/profile";
@@ -21,12 +22,12 @@ const dateTime = new Intl.DateTimeFormat("en-AU", {
 
 function readRecords(events: ReactivationEvent[]): ReactivationRecord[] {
   const workspace = loadRepWorkspace();
-  const leads = [...previewLeads, ...loadCreatedRepLeads()].map((lead): ReactivationRecord => {
+  const leads = loadCreatedRepLeads().map((lead): ReactivationRecord => {
     const current = applyLeadReactivation({ ...lead, ...workspace[lead.id] }, events);
-    return { kind: "Lead", id: current.id, client: current.clientName, owner: current.leadOwner, stage: current.leadStatus };
+    return { kind: "Lead", id: current.id, client: current.clientName, owner: current.leadOwner, stage: current.leadStatus, createdAt: current.leadCreationDate };
   });
   const deals = loadPreviewDeals(loadQualifiedLeads(), events).map((deal): ReactivationRecord => ({
-    kind: "Deal", id: deal.id, client: deal.client, owner: deal.rep, stage: deal.stage,
+    kind: "Deal", id: deal.id, client: deal.client, owner: deal.rep, stage: deal.stage, createdAt: deal.createdAt,
   }));
   return [...leads, ...deals];
 }
@@ -38,11 +39,12 @@ function repHref(event: ReactivationEvent) {
   return `/${event.record.kind === "Lead" ? "rep-leads" : "deals"}?${query}`;
 }
 
-type ReactivationFilters = { kind: string; status: string; owner: string; query: string };
+type ReactivationFilters = { kind: string; status: string; owner: string; query: string; month: string; year: string };
+const emptyFilters: ReactivationFilters = { kind: "All", status: "All", owner: "All", query: "", month: "", year: "" };
 type AssignmentReview = { record: ReactivationRecord; filters: ReactivationFilters; followUpId?: string };
 
-function matchesFilters(record: ReactivationRecord, { kind, status, owner, query }: ReactivationFilters) {
-  return (kind === "All" || record.kind === kind) &&
+function matchesFilters(record: ReactivationRecord, { kind, status, owner, query, month, year }: ReactivationFilters) {
+  return fitsRegisterPeriod(record.createdAt, month, year) && (kind === "All" || record.kind === kind) &&
     (status === "All" || record.stage === status) &&
     (owner === "All" || record.owner === owner) &&
     (record.client + " " + record.id).toLowerCase().includes(query.trim().toLowerCase());
@@ -69,6 +71,8 @@ export default function ReactivationPage() {
   const [status, setStatus] = useState("All");
   const [owner, setOwner] = useState("All");
   const [query, setQuery] = useState("");
+  const [period, setPeriod] = useState({ month: "", year: "" });
+  const [draft, setDraft] = useState(emptyFilters);
   const [selection, setSelection] = useState("");
   const [detailAdmitted, setDetailAdmitted] = useState(true);
   const pendingReview = useRef<AssignmentReview | undefined>(undefined);
@@ -92,15 +96,15 @@ export default function ReactivationPage() {
     };
     refresh();
     const leadId = new URLSearchParams(window.location.search).get("leadId");
-    if (leadId) { setQuery(leadId); setSelection(`Lead:${leadId}`); }
+    if (leadId) { setQuery(leadId); setDraft({ ...emptyFilters, query: leadId }); setSelection(`Lead:${leadId}`); }
     window.addEventListener("storage", refresh);
     return () => window.removeEventListener("storage", refresh);
   }, []);
 
-  const typeRecords = records.filter((record) => kind === "All" || record.kind === kind);
+  const typeRecords = records.filter((record) => draft.kind === "All" || record.kind === draft.kind);
   const stages = [...new Set(typeRecords.map((record) => record.stage))].sort();
   const owners = [...new Set(records.map((record) => record.owner).filter(Boolean))].sort();
-  const filters = { kind, status, owner, query };
+  const filters = { kind, status, owner, query, ...period };
   const visible = records.filter((record) => matchesFilters(record, filters));
   const visibleSelection = visible.find((record) => recordKey(record) === selection);
   const selected = hostedReview && !detailAdmitted ? undefined : visibleSelection;
@@ -136,6 +140,7 @@ export default function ReactivationPage() {
     setStatus(next.status);
     setOwner(next.owner);
     setQuery(next.query);
+    setPeriod({ month: next.month, year: next.year });
     if (!hostedReview) return;
 
     const nextSelection = records.find(
@@ -192,21 +197,23 @@ export default function ReactivationPage() {
       <section className={styles.workspace}>
         <header className={styles.header}>
           <div><h1>Reactivation</h1><p>Find an old lead or deal and give it to a rep to follow up.</p></div>
-          <span>Prototype · this browser</span>
+
         </header>
         {lastSaved && <p className={styles.saved} role="status">Assigned {lastSaved.resultId} to {lastSaved.assignedTo}. <Link href={repHref(lastSaved)}>Open in {lastSaved.assignedTo}’s rep view →</Link></p>}
         <div className={styles.grid}>
           <section className={styles.panel} aria-labelledby="records-heading">
             <h2 id="records-heading">Leads and deals</h2>
-            <div className={styles.filters}>
-              <label>Search<input placeholder="Client name or reference" value={query} onChange={(event) => updateFilters({ query: event.target.value })} /></label>
-              <label>Type<select value={kind} onChange={(event) => updateFilters({ kind: event.target.value, status: "All" })}><option value="All">All records</option><option value="Lead">Leads</option><option value="Deal">Deals</option></select></label>
-              <label>Stage<select value={status} onChange={(event) => updateFilters({ status: event.target.value })}><option value="All">All stages</option>{stages.map((stage) => <option key={stage}>{stage}</option>)}</select></label>
-              <label>Current rep<select aria-label="Current rep" value={owner} onChange={(event) => updateFilters({ owner: event.target.value })}><option value="All">All reps</option>{owners.map((name) => <option key={name}>{name}</option>)}</select></label>
-            </div>
+            <form className="crm-period-search" aria-label="Search reactivation records" onSubmit={event => { event.preventDefault(); updateFilters(draft); }}>
+              <label><span>Search</span><input type="search" placeholder="Client Name or reference" value={draft.query} onChange={event => setDraft({ ...draft, query: event.target.value })} /></label>
+              <label><span>Record Type</span><select value={draft.kind} onChange={event => setDraft({ ...draft, kind: event.target.value, status: "All" })}><option value="All">All records</option><option value="Lead">Leads</option><option value="Deal">Deals</option></select></label>
+              <label><span>Stage</span><select value={draft.status} onChange={event => setDraft({ ...draft, status: event.target.value })}><option value="All">All stages</option>{stages.map(stage => <option key={stage}>{stage}</option>)}</select></label>
+              <label><span>Rep Name</span><select value={draft.owner} onChange={event => setDraft({ ...draft, owner: event.target.value })}><option value="All">All reps</option>{owners.map(name => <option key={name}>{name}</option>)}</select></label>
+              <RegisterPeriodSelects month={draft.month} year={draft.year} onMonth={month => setDraft({ ...draft, month })} onYear={year => setDraft({ ...draft, year })} dates={records.map(record => record.createdAt)} />
+              <button type="submit">Submit</button><button type="button" onClick={() => { setDraft(emptyFilters); updateFilters(emptyFilters); }}>Clear</button>
+            </form>
             <div className={styles.scroll}>
-              <table>
-                <thead><tr><th scope="col">Client</th><th scope="col">Type</th><th scope="col">Stage</th><th scope="col">Current rep</th><th scope="col">Action</th></tr></thead>
+              <table className="crm-front-register">
+                <thead><tr><th scope="col">Client Name</th><th scope="col">Type</th><th scope="col">Stage</th><th scope="col">Rep Name</th><th scope="col">Action</th></tr></thead>
                 <tbody>{visible.map((record) => (
                   <tr key={recordKey(record)} className={selection === recordKey(record) ? styles.selected : undefined}>
                     <td><strong>{record.client}</strong><small>{record.id}</small></td><td>{record.kind}</td><td>{record.stage}</td><td>{record.owner || "Unassigned"}</td>
@@ -241,7 +248,7 @@ export default function ReactivationPage() {
           <h2 id="history-heading">Assignment history</h2>
           {!events.length ? <p>Assignments saved here will appear in this history.</p> : (
             <div className={styles.scroll}>
-              <table>
+              <table className="crm-front-register">
                 <thead><tr><th scope="col">Date</th><th scope="col">Record</th><th scope="col">Previous stage</th><th scope="col">Assignment</th><th scope="col">Handover note</th></tr></thead>
                 <tbody>{events.map((event, index) => (
                   <tr key={`${event.at}:${event.resultId}:${index}`}>

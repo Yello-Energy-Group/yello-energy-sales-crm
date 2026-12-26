@@ -6,7 +6,6 @@ import { getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
 import type { DealStage } from "@/lib/preview-deals";
 import { getRepClosedComms } from "../rep-commissions/rep-commissions-panel";
 import { RepPerformance } from "./rep-performance";
-import { sampleComms, sampleDashboard, sampleStrikeRates } from "./rep-dashboard-demo";
 import type { RepDashboardData } from "./rep-dashboard-data";
 import styles from "./rep-overview.module.css";
 
@@ -73,7 +72,7 @@ function StrikeRate({ title, overall, thisMonth, detail, empty }: {
   </article>;
 }
 
-export function RepOverview({ rep, demo, snapshot }: { rep: string; demo: boolean; snapshot?: RepDashboardData }) {
+export function RepOverview({ rep, snapshot }: { rep: string; snapshot?: RepDashboardData }) {
   const ready = snapshot !== undefined;
   useEffect(() => {
     if (ready && window.location.hash === "#pipeline-strike-rates") {
@@ -86,7 +85,7 @@ export function RepOverview({ rep, demo, snapshot }: { rep: string; demo: boolea
   const { deals, prospects, notifications, now, tasks, notes, meetings, approvals } = snapshot;
   const repQuery = `rep=${encodeURIComponent(rep)}`;
   const workspace = (tab: string, extra: Record<string, string> = {}) =>
-    "/rep-dashboard?" + new URLSearchParams({ workspace: tab, rep, ...(demo ? { demo: "1" } : {}), ...extra });
+    "/rep-dashboard?" + new URLSearchParams({ workspace: tab, rep, ...extra });
   const dealLink = (id: string) => `/deals?${new URLSearchParams({ rep, dealId: id })}`;
   const leadLink = (id: string) => `/rep-leads?${new URLSearchParams({ rep, leadId: id })}`;
   const proposals = deals.filter(deal => proposalStages.has(deal.stage));
@@ -96,36 +95,28 @@ export function RepOverview({ rep, demo, snapshot }: { rep: string; demo: boolea
     const date = Date.parse(deal.closedAt ?? deal.wonAt ?? "");
     return Number.isFinite(date) && date <= now && getSydneyMonthCycle(new Date(date)).month === month;
   });
-  const comms = demo ? sampleComms : getRepClosedComms(rep, deals, now);
+  const comms = getRepClosedComms(rep, deals, now);
   const commsMetrics = [
     { label: "Current Month Comms Earned", amount: comms.earnedThisMonth, source: "Confirmed on deals won this month", empty: "Awaiting confirmed Comms" },
     { label: "Current Month Estimated Comms", amount: comms.estimatedThisMonth, source: "Recorded estimates on deals won this month", empty: "No estimates recorded on deals won this month" },
     { label: "Overall Comms Earned", amount: comms.earnedOverall, source: "Confirmed on all won deals", empty: "Awaiting confirmed Comms" },
   ];
-  const sampleRates = demo ? sampleStrikeRates(month) : undefined;
-  const displayRows = (key: keyof typeof sampleDashboard, rows: PreviewRow[]) => demo
-    ? sampleDashboard[key].map(([title, subtitle, detail], index) => ({ id: key + index, title, subtitle, detail }))
-    : rows;
   const upcoming = meetings.filter(item => !item.done && Date.parse(item.at) >= now)
     .map(item => ({ ...item, detail: meetingDate.format(new Date(item.at)) }));
-  const calendarParams = !demo && upcoming.length ? { date: calendarDay.format(new Date(upcoming[0].at)) } : undefined;
+  const calendarParams = upcoming.length ? { date: calendarDay.format(new Date(upcoming[0].at)) } : undefined;
 
   return <div className={styles.overview}>
-    <div className={styles.dataMode} data-demo={demo}>
-      <div><strong>{demo ? "Demo data" : "CRM overview"}</strong>{demo && <span>Fictional figures and records for layout review.</span>}</div>
-      <Link href={`/rep-dashboard?${repQuery}${demo ? "" : "&demo=1"}`}>{demo ? "Show CRM data" : "Show demo data"}</Link>
-    </div>
     <Section title="Your Work">
-      <PreviewPanel title="Quick Tasks" href={workspace("tasks")} action="Open My Tasks" rows={displayRows("tasks", tasks.filter(item => !item.done))} empty="No open tasks or lead follow-ups." />
-      <PreviewPanel title="Quick Notes" href={workspace("notes")} action="Open Notes" rows={displayRows("notes", notes)} empty="No notes recorded yet." />
-      <PreviewPanel title="Upcoming Meetings" href={workspace("calendar", calendarParams)} action="Open calendar" rows={displayRows("meetings", upcoming)} empty="No future meetings are scheduled." />
+      <PreviewPanel title="Quick Tasks" href={workspace("tasks")} action="Open My Tasks" rows={tasks.filter(item => !item.done)} empty="No open tasks or lead follow-ups." />
+      <PreviewPanel title="Quick Notes" href={workspace("notes")} action="Open Notes" rows={notes} empty="No notes recorded yet." />
+      <PreviewPanel title="Upcoming Meetings" href={workspace("calendar", calendarParams)} action="Open calendar" rows={upcoming} empty="No future meetings are scheduled." />
     </Section>
     <Section title="Notifications & Approvals">
-      <PreviewPanel title="System Notifications" href={workspace("notifications")} action="Open notifications" rows={displayRows("notifications", notifications.map(item => ({ ...item, subtitle: item.message })))} empty="No system notifications." />
+      <PreviewPanel title="System Notifications" href={workspace("notifications")} action="Open notifications" rows={notifications.map(item => ({ ...item, subtitle: item.message }))} empty="No system notifications." />
       <PreviewPanel title="Approval Notifications" href={workspace("notifications", { section: "approvals" })} action="Open deal reviews"
-        rows={displayRows("approvals", approvals)} empty="No deals are awaiting a No Response review." />
+        rows={approvals} empty="No deals are awaiting a No Response review." />
     </Section>
-    <RepPerformance deals={demo ? [] : deals} now={now} demo={demo} />
+    <RepPerformance deals={deals} now={now} />
     <section className={styles.section} aria-labelledby="dashboard-comms">
       <header className={styles.sectionHeader}>
         <h2 id="dashboard-comms">My Comms</h2>
@@ -140,22 +131,18 @@ export function RepOverview({ rep, demo, snapshot }: { rep: string; demo: boolea
       </div>
     </section>
     <Section id="pipeline-strike-rates" title="Pipeline & Strike Rates">
-      <PreviewPanel title="Proposals in Pipeline" href={`/deals?${repQuery}`} action="Open deals" count rows={displayRows("proposals", proposals.map(deal => ({
+      <PreviewPanel title="Proposals in Pipeline" href={`/deals?${repQuery}`} action="Open deals" count rows={proposals.map(deal => ({
         id: deal.id, title: deal.client, subtitle: deal.stage, href: dealLink(deal.id), detail: deal.value > 0 ? money.format(deal.value) : undefined,
-      })))} empty="No deals are in a proposal stage." />
-      <PreviewPanel title="Prospects in Pipeline" href={`/rep-leads?${repQuery}`} action="Open prospects" count rows={displayRows("prospects", prospects.map(lead => ({
+      }))} empty="No deals are in a proposal stage." />
+      <PreviewPanel title="Prospects in Pipeline" href={`/rep-leads?${repQuery}`} action="Open prospects" count rows={prospects.map(lead => ({
         id: lead.id, title: lead.clientName, subtitle: lead.leadStatus, href: leadLink(lead.id),
-      })))} empty="No prospects are waiting to become deals." />
+      }))} empty="No prospects are waiting to become deals." />
       <StrikeRate title="Proposal → Deal"
-        overall={sampleRates && { successes: sampleRates.overall.converted, total: sampleRates.overall.proposals }}
-        thisMonth={sampleRates && { successes: sampleRates.thisMonth.converted, total: sampleRates.thisMonth.proposals }}
         detail={({ successes, total }) => `${successes} of ${total} proposals converted`}
         empty="Awaiting proposal-to-deal conversion records." />
       <StrikeRate title="Deal → Close"
-        overall={sampleRates ? { successes: sampleRates.overall.won, total: sampleRates.overall.closed }
-          : { successes: closedDeals.filter(deal => deal.stage === "Sale Won").length, total: closedDeals.length }}
-        thisMonth={sampleRates ? { successes: sampleRates.thisMonth.won, total: sampleRates.thisMonth.closed }
-          : { successes: monthClosures.filter(deal => deal.stage === "Sale Won").length, total: monthClosures.length }}
+        overall={{ successes: closedDeals.filter(deal => deal.stage === "Sale Won").length, total: closedDeals.length }}
+        thisMonth={{ successes: monthClosures.filter(deal => deal.stage === "Sale Won").length, total: monthClosures.length }}
         detail={({ successes, total }) => `${successes} of ${total} closed deals won`}
         empty="No deals closed" />
     </Section>

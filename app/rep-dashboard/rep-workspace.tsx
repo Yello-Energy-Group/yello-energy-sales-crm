@@ -150,7 +150,7 @@ export function RepWorkspace({rep, query}: {rep: string; query: string}) {
   return <div id="rep-workspace">
     <nav className={styles.tabs} aria-label="Workspace views">{tabs.map(t => <button key={t.key} type="button" aria-pressed={t.view===tab} onClick={() => select(t)}>{t.label}</button>)}</nav>
     {origin && <div id="deal-action" className={styles.workspace} hidden={!openedFromDeal}><DealAction key={origin.token} {...origin} /></div>}
-    {tab === "Dashboard" ? <RepOverview rep={rep} demo={params.get("demo") === "1"} snapshot={snapshot} /> : tab === "Commissions" ? <RepCommissionsPanel currentRep={rep} deals={snapshot?.deals} /> : <section className={styles.workspace} aria-label="My workspace">
+    {tab === "Dashboard" ? <RepOverview rep={rep} snapshot={snapshot} /> : tab === "Commissions" ? <RepCommissionsPanel currentRep={rep} deals={snapshot?.deals} /> : <section className={styles.workspace} aria-label="My workspace">
     <h2>{tabs.find(item => item.view === tab)?.label ?? "Reminders"}</h2>
     {tab === "Overview" || tab === "Calendar" ? <div className={styles.calendarWorkspace}>
       <div id="rep-calendar"><RepCalendar key={calendarDate ?? "today"} now={now} rows={snapshot?.meetings ?? []} initialDay={calendarDate} /></div>

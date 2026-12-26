@@ -84,7 +84,7 @@
 .commsFilters { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; padding: 10px 16px; border-bottom: 1px solid #d7dfe7; }
 .commsFilters label { display: grid; flex: 1 1 138px; gap: 4px; min-width: 0; }
 .commsFilters label:first-child { flex-basis: 220px; }
-.commsFilters :is(input, button) {
+.commsFilters :is(input, select, button) {
   min-height: 42px;
   min-width: 0;
   padding: 6px 10px;

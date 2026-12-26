@@ -1,5 +1,7 @@
 "use client";
 
+import { RegisterPeriodSelects } from "@/components/register-period-selects";
+import { fitsRegisterPeriod, registerMonths } from "@/lib/register-period";
 import { useState } from "react";
 import Link from "@/components/review-link";
 import { getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
@@ -25,46 +27,39 @@ const money = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD
 const monthLabel = new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric", timeZone: "Australia/Sydney" });
 const dateLabel = new Intl.DateTimeFormat("en-AU", { day: "2-digit", month: "short", year: "numeric", timeZone: "Australia/Sydney" });
 
-const previewRows: RepCommsRow[] = [
-  { saleId: "YEG-001214", dealId: "DEAL-001214", client: "Aarav Sharma", systemType: "PV + Battery", submittedDate: currentCycle.start, month: currentCycle.month, originalEstimate: 752, accurateComms: null, status: "Awaiting Approval" },
-  { saleId: "YEG-001265", client: "Sofia Taylor", systemType: "PV Only", submittedDate: `${currentCycle.month}-12`, month: currentCycle.month, originalEstimate: 488, accurateComms: null, status: "Estimated" },
-];
+const recordedCommsRows: (RepCommsRow & { rep: string })[] = [];
 
-function repCommsRows(rep: string) {
-  return rep === "Jack" ? previewRows : [];
+function wonInMonth(deal: Deal, month: string, year: string) {
+  return Boolean(deal.wonAt && Number.isFinite(Date.parse(deal.wonAt)) && fitsRegisterPeriod(deal.wonAt, month, year));
 }
 
-function wonInMonth(deal: Deal, month: string) {
-  return Boolean(deal.wonAt && Number.isFinite(Date.parse(deal.wonAt)) && getSydneyMonthCycle(new Date(deal.wonAt)).month === month);
-}
-
-function wonDealEstimates(rep: string, deals: readonly Deal[], month: string) {
+function wonDealEstimates(rep: string, deals: readonly Deal[], month: string, year: string) {
   return deals.filter(deal => deal.rep === rep && deal.stage === "Sale Won" &&
-    wonInMonth(deal, month) && Number.isFinite(deal.comms) && deal.comms > 0);
+    wonInMonth(deal, month, year) && Number.isFinite(deal.comms) && deal.comms > 0);
 }
 
 export function getRepClosedComms(rep: string, deals: readonly Deal[], now: number) {
-  const month = getSydneyMonthCycle(new Date(now)).month;
-  const confirmed = new Map(repCommsRows(rep).flatMap(row =>
+  const [year, month] = getSydneyMonthCycle(new Date(now)).month.split('-');
+  const confirmed = new Map(recordedCommsRows.filter(row => row.rep === rep).flatMap(row =>
     row.dealId && (row.status === "Accurate" || row.status === "Paid") &&
       typeof row.accurateComms === "number" && Number.isFinite(row.accurateComms)
       ? [[row.dealId, row.accurateComms] as const] : []));
   let earnedThisMonth: number | undefined;
-  const estimates = wonDealEstimates(rep, deals, month);
+  const estimates = wonDealEstimates(rep, deals, month, year);
   const estimatedThisMonth = estimates.length ? estimates.reduce((sum, deal) => sum + deal.comms, 0) : undefined;
   let earnedOverall: number | undefined;
   for (const deal of deals) {
     if (deal.rep !== rep || deal.stage !== "Sale Won") continue;
     const earned = confirmed.get(deal.id);
     if (earned !== undefined) earnedOverall = (earnedOverall ?? 0) + earned;
-    if (!wonInMonth(deal, month)) continue;
+    if (!wonInMonth(deal, month, year)) continue;
     if (earned !== undefined) earnedThisMonth = (earnedThisMonth ?? 0) + earned;
   }
   return { earnedThisMonth, estimatedThisMonth, earnedOverall };
 }
 
-function getRepComms(currentRep: string, month = currentCycle.month) {
-  const visibleRows = repCommsRows(currentRep).filter(row => row.month === month);
+function getRepComms(currentRep: string, month: string, year: string) {
+  const visibleRows = recordedCommsRows.filter(row => row.rep === currentRep && fitsRegisterPeriod(row.submittedDate, month, year));
   const estimated = visibleRows.reduce((sum, row) => sum + row.originalEstimate, 0);
   const accurate = visibleRows.reduce((sum, row) => sum + (row.accurateComms ?? 0), 0);
   const pending = visibleRows.reduce((sum, row) => row.status === "Paid" || row.status === "Non-Payable" ? sum : sum + (row.accurateComms ?? row.originalEstimate), 0);
@@ -74,26 +69,26 @@ function getRepComms(currentRep: string, month = currentCycle.month) {
 
 export function RepCommissionsPanel({currentRep, deals = []}: {currentRep:string; deals?: readonly Deal[]}) {
   const [activeTab, setActiveTab] = useState<RepTab>("comms");
-  const defaultFilters = { month: currentCycle.month, search: "" };
+  const defaultFilters = { month: currentCycle.month.slice(5), year: currentCycle.month.slice(0, 4), search: "" };
   const [draft, setDraft] = useState(defaultFilters);
   const [filters, setFilters] = useState(defaultFilters);
-  const selectedMonth = filters.month;
-  const { visibleRows, estimated, accurate, pending, paid } = getRepComms(currentRep, selectedMonth);
+  const { month, year } = filters;
+  const { visibleRows, estimated, accurate, pending, paid } = getRepComms(currentRep, month, year);
   const term = filters.search.trim().toLowerCase();
   const matchingRows = visibleRows.filter(row => !term || [row.saleId, row.client, row.systemType, row.status].some(value => value.toLowerCase().includes(term)));
-  const dealEstimates = wonDealEstimates(currentRep, deals, selectedMonth);
+  const dealEstimates = wonDealEstimates(currentRep, deals, month, year);
   const matchingEstimates = dealEstimates.filter(deal => !term || [deal.id, deal.client, deal.system, deal.stage].some(value => value.toLowerCase().includes(term)));
-  const selectedMonthDate = new Date(`${selectedMonth}-01T12:00:00+11:00`);
+  const periodLabel = month && year ? monthLabel.format(new Date(year + "-" + month + "-15T12:00:00Z")) : month ? (registerMonths.find(option => option.value === month)?.label ?? month) + " · All years" : year || "All periods";
 
   return <div className={`${base.app} ${styles.commsWorkspace}`} data-comms-rep="" style={{display:"block",minHeight:0}}>
-      <header className={base.topbar}><div><span>REP VIEW</span><strong>My Comms</strong></div><div className={base.period}><span>CURRENT COMMS CYCLE</span><strong>{monthLabel.format(selectedMonthDate)}</strong></div></header>
+      <header className={base.topbar}><div><span>REP VIEW</span><strong>My Comms</strong></div><div className={base.period}><span>CURRENT COMMS CYCLE</span><strong>{periodLabel}</strong></div></header>
       <nav className={base.tabs} aria-label="Rep Comms workspace">
         <button type="button" aria-pressed={activeTab === "comms"} className={activeTab === "comms" ? base.activeTab : ""} onClick={() => setActiveTab("comms")}>My Comms</button>
         <button type="button" aria-pressed={activeTab === "rules"} className={activeTab === "rules" ? base.activeTab : ""} onClick={() => setActiveTab("rules")}>My Rules</button>
       </nav>
       <div className={base.content}>
         {activeTab === "comms" && <>
-          <section className={styles.commsHero}>
+          <section data-crm-hero className={`crm-workspace-hero ${styles.commsHero}`}>
             <div><span>MY COMMS · {currentRep.toUpperCase()}</span><h1>Know What You Have Earned.</h1><p>Your original estimate stays visible. Accurate Comms appears after management completes the month and every sale is resolved.</p></div>
           </section>
           <section className={styles.commsNumbers} aria-label="My Comms totals">
@@ -103,19 +98,19 @@ export function RepCommissionsPanel({currentRep, deals = []}: {currentRep:string
             <article><span>Paid Comms</span><strong>{money.format(paid)}</strong><small>Confirmed payment records only</small></article>
           </section>
           <section className={styles.register}>
-            <header><div><span>{monthLabel.format(selectedMonthDate).toUpperCase()}</span><h2>My Comms Sales</h2></div><p>Only your records are shown. Management pricing, GP and team Comms remain private.</p></header>
+            <header><div><span>{periodLabel.toUpperCase()}</span><h2>My Comms Sales</h2></div><p>Only your records are shown. Management pricing, GP and team Comms remain private.</p></header>
             <form className={styles.commsFilters} onSubmit={event => { event.preventDefault(); setFilters(draft); }}>
               <label><span>Search</span><input type="search" value={draft.search} placeholder="Sale ID, client, system or status" onChange={event => setDraft({ ...draft, search: event.target.value })} /></label>
-              <label><span>Comms Month</span><input type="month" required value={draft.month} onChange={event => setDraft({ ...draft, month: event.target.value })} /></label>
+              <RegisterPeriodSelects month={draft.month} year={draft.year} onMonth={month => setDraft({ ...draft, month })} onYear={year => setDraft({ ...draft, year })} dates={[...recordedCommsRows.filter(row => row.rep === currentRep).map(row => row.submittedDate), ...deals.filter(deal => deal.rep === currentRep).map(deal => deal.wonAt)]} />
               <button type="submit">Submit</button>
               <button type="button" onClick={() => { setDraft(defaultFilters); setFilters(defaultFilters); }}>Clear</button>
             </form>
-            <div className={styles.tableWrap}><table><thead><tr><th>Sale ID</th><th>Client</th><th>System Type</th><th>Submitted</th><th>Original Estimate</th><th>Accurate Comms</th><th>Status</th></tr></thead><tbody>{matchingRows.map((row) => <tr key={row.saleId}><td><b>{row.saleId}</b></td><td>{row.client}</td><td>{row.systemType}</td><td>{dateLabel.format(new Date(`${row.submittedDate}T12:00:00+11:00`))}</td><td>{money.format(row.originalEstimate)}</td><td>{row.accurateComms === null ? "Pending" : money.format(row.accurateComms)}</td><td><span className={styles.status}>{row.status}</span></td></tr>)}{!matchingRows.length && <tr><td colSpan={7} className={styles.empty}>No Comms records match the selected filters.</td></tr>}</tbody></table></div>
+            <div className={styles.tableWrap}><table className="crm-front-register"><thead><tr><th>Sale ID</th><th>Client Name</th><th>System Type</th><th>Submitted</th><th>Original Estimate</th><th>Accurate Comms</th><th>Status</th></tr></thead><tbody>{matchingRows.map((row) => <tr key={row.saleId}><td><b>{row.saleId}</b></td><td>{row.client}</td><td>{row.systemType}</td><td>{dateLabel.format(new Date(`${row.submittedDate}T12:00:00+11:00`))}</td><td>{money.format(row.originalEstimate)}</td><td>{row.accurateComms === null ? "Pending" : money.format(row.accurateComms)}</td><td><span className={styles.status}>{row.status}</span></td></tr>)}{!matchingRows.length && <tr><td colSpan={7} className={styles.empty}>No Comms records match the selected filters.</td></tr>}</tbody></table></div>
           </section>
           {dealEstimates.length > 0 && <section className={styles.register}>
             <header><div><h2>Won Deal Estimates</h2></div><p>Estimates from the deals included in your dashboard total.</p></header>
             <div className={styles.tableWrap}>
-              <table><thead><tr><th scope="col">Deal</th><th scope="col">Client</th><th scope="col">System</th><th scope="col">Won</th><th scope="col">Estimated Comms</th></tr></thead>
+              <table className="crm-front-register"><thead><tr><th scope="col">Deal</th><th scope="col">Client Name</th><th scope="col">System Type</th><th scope="col">Won</th><th scope="col">Estimated Comms</th></tr></thead>
                 <tbody>{matchingEstimates.map(deal => <tr key={deal.id}>
                   <td><Link href={"/deals?" + new URLSearchParams({ rep: currentRep, dealId: deal.id })}>{deal.id}</Link></td>
                   <td>{deal.client}</td><td>{deal.system}</td><td>{dateLabel.format(new Date(deal.wonAt!))}</td><td>{money.format(deal.comms)}</td>
@@ -125,7 +120,7 @@ export function RepCommissionsPanel({currentRep, deals = []}: {currentRep:string
           </section>}
         </>}
         {activeTab === "rules" && <>
-          <section className={styles.rulesHero}><h1>My Comms Rules</h1></section>
+          <section data-crm-hero className={`crm-workspace-hero ${styles.rulesHero}`}><h1>My Comms Rules</h1></section>
           <section className={styles.rulePanel} aria-labelledby="general-comms-rules">
             <h2 id="general-comms-rules">General Comms Rules</h2>
             <div className={styles.ruleGrid}>

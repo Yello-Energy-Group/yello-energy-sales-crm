@@ -13,7 +13,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
   return (
     <SalesShell name={result.name} canSignOut={result.canSignOut}>
       <a className="back-link" href="/rep-leads"><span aria-hidden="true">←</span> Back to Lead Management</a>
-      <header className="workspace-heading">
+      <header data-crm-hero className="crm-workspace-hero workspace-heading">
         <div><h1>{lead ? lead.client_display_name : "Lead details"}</h1>{lead && <p>{lead.lead_id}</p>}</div>
       </header>
       {notice && <p className="notice success">Assigned to you on{" "}

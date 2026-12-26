@@ -1,5 +1,5 @@
-import DefaultProposal from "./default-proposal";
+import { redirect } from "next/navigation";
 
-export default function DefaultProposalPage() {
-  return <DefaultProposal />;
+export default function Page() {
+  redirect("/proposal-templates");
 }

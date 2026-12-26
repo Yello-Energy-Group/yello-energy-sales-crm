@@ -1,5 +1,7 @@
 "use client";
 
+import { RegisterPeriodSelects } from "@/components/register-period-selects";
+import { fitsRegisterPeriod, sydneyRecordDate } from "@/lib/register-period";
 import Image from "next/image";
 import Link from "@/components/review-link";
 import { applyLeadReactivation, loadReactivationEvents, type ReactivationEvent } from "@/lib/reactivation";
@@ -14,381 +16,6 @@ import {
 } from "@/lib/leads/lead-management";
 import styles from "./lead-management.module.css";
 
-export const previewLeads: LeadSummary[] = [
-  {
-    id: "PL-001000",
-    leadCost: 50,
-    leadOwner: "Jack",
-    leadStatus: "Assigned",
-    leadType: "New Site",
-    leadSource: "Internet - Solar Choice",
-    clientName: "Ava Morgan",
-    siteType: "Residential",
-    leadCreationDate: "2026-10-17T09:15:00+11:00",
-    bookDateTime: "2026-10-18T10:30:00+11:00",
-    leadNotes: "Review the latest electricity bill before the call.",
-    month: "October",
-    year: 2026,
-    lastActivity: "Bill uploaded · 9:22 am",
-    nextAction: "Call booked · Tomorrow 10:30 am",
-    statusChangedAt: "2026-10-17T09:15:00+11:00",
-    contactDueAt: "2026-10-17T11:00:00+11:00",
-    contact: "0400 000 101",
-    email: "ava@example.com",
-  },
-  {
-    id: "AL-001014",
-    leadCost: 50,
-    leadOwner: "Jack",
-    leadStatus: "Approved",
-    leadType: "Existing PV",
-    leadSource: "Yello - Referral",
-    clientName: "Noah Bennett",
-    siteType: "Residential",
-    leadCreationDate: "2026-10-11T13:40:00+11:00",
-    bookDateTime: "2026-10-17T14:00:00+11:00",
-    leadNotes: "Interested in adding battery storage to existing PV.",
-    month: "October",
-    year: 2026,
-    lastActivity: "Outbound call · Yesterday",
-    nextAction: "Prepare battery options · Today",
-    statusChangedAt: "2026-10-15T09:10:00+11:00",
-    lastContactAt: "2026-10-16T15:20:00+11:00",
-    contact: "0400 000 114",
-    email: "noah@example.com",
-  },
-  {
-    id: "NL-001021",
-    leadCost: 50,
-    leadOwner: "Jaya",
-    leadStatus: "Nurture",
-    leadType: "New Construction",
-    leadSource: "Internet - Energy Smart",
-    clientName: "Mia Carter",
-    siteType: "Residential",
-    leadCreationDate: "2026-09-28T11:05:00+10:00",
-    leadNotes: "Construction timing is still being confirmed.",
-    month: "September",
-    year: 2026,
-    lastActivity: "Email sent · 2 days ago",
-    nextAction: "Follow up · 24 Oct",
-    statusChangedAt: "2026-10-10T09:00:00+11:00",
-    lastContactAt: "2026-10-15T11:45:00+11:00",
-    contact: "0400 000 121",
-    email: "mia@example.com",
-  },
-  {
-    id: "PL-001032",
-    leadCost: 375,
-    leadOwner: "Phillip",
-    leadStatus: "Working On It",
-    leadType: "New Site",
-    leadSource: "Advert - Meta Ad",
-    clientName: "Ethan Brooks",
-    companyName: "Brooks Cold Storage",
-    siteType: "Commercial",
-    leadCreationDate: "2026-10-16T15:18:00+11:00",
-    bookDateTime: "2026-10-21T09:00:00+11:00",
-    leadNotes: "Needs a usage review before system sizing.",
-    month: "October",
-    year: 2026,
-    lastActivity: "Inbound call · 4:12 pm",
-    nextAction: "Site consultation · 21 Oct",
-    statusChangedAt: "2026-10-16T16:20:00+11:00",
-    lastContactAt: "2026-10-16T16:12:00+11:00",
-    contactDueAt: "2026-10-17T10:00:00+11:00",
-    contact: "02 9000 1032",
-    email: "ethan@example.com",
-  },
-  {
-    id: "DEAL-001041",
-    leadCost: 50,
-    leadOwner: "Charisma",
-    leadStatus: "Approved",
-    leadType: "ADD PV",
-    leadSource: "Yello - Self Generated",
-    clientName: "Olivia Singh",
-    companyName: "Singh Family Grocer",
-    siteType: "Commercial",
-    leadCreationDate: "2026-10-05T08:30:00+11:00",
-    bookDateTime: "2026-10-09T12:30:00+11:00",
-    leadNotes: "Approved lead progressing to proposal preparation.",
-    month: "October",
-    year: 2026,
-    lastActivity: "Lead approved · 9 Oct",
-    nextAction: "Open Client Profile",
-    statusChangedAt: "2026-10-09T13:00:00+11:00",
-    lastContactAt: "2026-10-09T12:45:00+11:00",
-    contact: "02 9000 1041",
-    email: "olivia@example.com",
-  },
-  {
-    id: "PL-001055",
-    leadCost: 50,
-    leadOwner: "Alex",
-    leadStatus: "No Contact",
-    leadType: "Not Given",
-    leadSource: "Call Centre - 1",
-    clientName: "Liam Wilson",
-    companyName: "Wilson Office Suites",
-    siteType: "Commercial",
-    leadCreationDate: "2026-09-19T16:45:00+10:00",
-    leadNotes: "Contact attempt required before qualification.",
-    month: "September",
-    year: 2026,
-    lastActivity: "Missed call · 19 Sep",
-    nextAction: "Retry contact",
-    statusChangedAt: "2026-09-19T16:45:00+10:00",
-    contactDueAt: "2026-09-20T10:00:00+10:00",
-    contact: "02 9000 1055",
-  },
-  {
-    id: "PL-001063",
-    leadCost: 50,
-    leadOwner: "Sam",
-    leadStatus: "New Lead",
-    leadType: "New Site",
-    leadSource: "Yello - Internal",
-    clientName: "Grace Taylor",
-    siteType: "Residential",
-    leadCreationDate: "2026-10-17T10:55:00+11:00",
-    leadNotes: "New enquiry waiting for first contact.",
-    month: "October",
-    year: 2026,
-    lastActivity: "Lead created · 10:55 am",
-    nextAction: "Make first contact",
-    statusChangedAt: "2026-10-17T10:55:00+11:00",
-    contactDueAt: "2026-10-17T13:00:00+11:00",
-    contact: "0400 000 163",
-    email: "grace@example.com",
-  },
-  {
-    id: "DC-001071",
-    leadCost: 50,
-    leadOwner: "Nathan",
-    leadStatus: "Rejected",
-    leadType: "Not Given",
-    leadSource: "Call Centre - 2",
-    clientName: "Lucas Martin",
-    companyName: "Martin Service Centre",
-    siteType: "Commercial",
-    leadCreationDate: "2026-09-12T14:25:00+10:00",
-    leadNotes: "Lead did not meet the current qualification requirements.",
-    month: "September",
-    year: 2026,
-    lastActivity: "Lead closed · 14 Sep",
-    nextAction: "No action required",
-    statusChangedAt: "2026-09-14T10:10:00+10:00",
-    contact: "02 9000 1071",
-  },
-  {
-    id: "PL-009001",
-    leadCost: 0,
-    leadOwner: "Vick",
-    leadStatus: "New Lead",
-    leadType: "New Site",
-    leadSource: "Yello - Internal",
-    clientName: "Demo Residential 01",
-    siteType: "Residential",
-    leadCreationDate: "2026-10-17T11:10:00+11:00",
-    leadNotes: "Generic demonstration record for the lead register.",
-    month: "October",
-    year: 2026,
-    lastActivity: "Demo lead created",
-    nextAction: "Make first contact",
-    statusChangedAt: "2026-10-17T11:10:00+11:00",
-    contactDueAt: "2026-10-17T15:00:00+11:00",
-    contact: "0400 900 001",
-    email: "demo.residential01@example.com",
-  },
-  {
-    id: "PL-009002",
-    leadCost: 0,
-    leadOwner: "Jaya",
-    leadStatus: "Assigned",
-    leadType: "Existing PV",
-    leadSource: "Yello - Referral",
-    clientName: "Demo Residential 02",
-    siteType: "Residential",
-    leadCreationDate: "2026-10-16T10:20:00+11:00",
-    bookDateTime: "2026-10-20T11:00:00+11:00",
-    leadNotes: "Generic demonstration record for the lead register.",
-    month: "October",
-    year: 2026,
-    lastActivity: "Demo appointment booked",
-    nextAction: "Review electricity bill",
-    statusChangedAt: "2026-10-16T10:40:00+11:00",
-    lastContactAt: "2026-10-16T10:35:00+11:00",
-    contact: "0400 900 002",
-    email: "demo.residential02@example.com",
-  },
-  {
-    id: "AL-009003",
-    leadCost: 0,
-    leadOwner: "Charisma",
-    leadStatus: "Approved",
-    leadType: "New Construction",
-    leadSource: "Yello - Self Generated",
-    clientName: "Demo Residential 03",
-    siteType: "Residential",
-    leadCreationDate: "2026-10-15T09:05:00+11:00",
-    leadNotes: "Generic demonstration record for the lead register.",
-    month: "October",
-    year: 2026,
-    lastActivity: "Demo lead approved",
-    nextAction: "Prepare proposal",
-    statusChangedAt: "2026-10-16T13:00:00+11:00",
-    lastContactAt: "2026-10-16T12:45:00+11:00",
-    contact: "0400 900 003",
-    email: "demo.residential03@example.com",
-  },
-  {
-    id: "NL-009004",
-    leadCost: 0,
-    leadOwner: "Sam",
-    leadStatus: "Nurture",
-    leadType: "New Site",
-    leadSource: "Advert - Meta Ad",
-    clientName: "Demo Residential 04",
-    siteType: "Residential",
-    leadCreationDate: "2026-10-14T14:15:00+11:00",
-    leadNotes: "Generic demonstration record for the lead register.",
-    month: "October",
-    year: 2026,
-    lastActivity: "Demo follow-up completed",
-    nextAction: "Follow up next month",
-    statusChangedAt: "2026-10-15T11:00:00+11:00",
-    lastContactAt: "2026-10-15T10:50:00+11:00",
-    contact: "0400 900 004",
-    email: "demo.residential04@example.com",
-  },
-  {
-    id: "PL-009005",
-    leadCost: 0,
-    leadOwner: "Alex",
-    leadStatus: "Working On It",
-    leadType: "ADD PV",
-    leadSource: "Call Centre - 1",
-    clientName: "Demo Residential 05",
-    siteType: "Residential",
-    leadCreationDate: "2026-10-13T12:30:00+11:00",
-    bookDateTime: "2026-10-19T15:30:00+11:00",
-    leadNotes: "Generic demonstration record for the lead register.",
-    month: "October",
-    year: 2026,
-    lastActivity: "Demo call completed",
-    nextAction: "Confirm system size",
-    statusChangedAt: "2026-10-14T09:00:00+11:00",
-    lastContactAt: "2026-10-14T08:55:00+11:00",
-    contact: "0400 900 005",
-    email: "demo.residential05@example.com",
-  },
-  {
-    id: "PL-009006",
-    leadCost: 0,
-    leadOwner: "Nathan",
-    leadStatus: "No Contact",
-    leadType: "Not Given",
-    leadSource: "Internet - Energy Smart",
-    clientName: "Demo Residential 06",
-    siteType: "Residential",
-    leadCreationDate: "2026-10-12T16:00:00+11:00",
-    leadNotes: "Generic demonstration record for the lead register.",
-    month: "October",
-    year: 2026,
-    lastActivity: "Demo contact attempt",
-    nextAction: "Retry contact",
-    statusChangedAt: "2026-10-12T16:00:00+11:00",
-    contactDueAt: "2026-10-13T10:00:00+11:00",
-    contact: "0400 900 006",
-    email: "demo.residential06@example.com",
-  },
-  {
-    id: "DC-009007",
-    leadCost: 0,
-    leadOwner: "Phillip",
-    leadStatus: "Rejected",
-    leadType: "New Site",
-    leadSource: "Call Centre - 2",
-    clientName: "Demo Residential 07",
-    siteType: "Residential",
-    leadCreationDate: "2026-10-10T10:45:00+11:00",
-    leadNotes: "Generic demonstration record for the lead register.",
-    month: "October",
-    year: 2026,
-    lastActivity: "Demo lead closed",
-    nextAction: "No action required",
-    statusChangedAt: "2026-10-11T09:30:00+11:00",
-    lastContactAt: "2026-10-11T09:20:00+11:00",
-    contact: "0400 900 007",
-    email: "demo.residential07@example.com",
-  },
-  {
-    id: "PL-009008",
-    leadCost: 0,
-    leadOwner: "Jack",
-    leadStatus: "Assigned",
-    leadType: "New Site",
-    leadSource: "Internet - Solar Choice",
-    clientName: "Demo Commercial 01",
-    companyName: "Demo Commercial Company 01",
-    siteType: "Commercial",
-    leadCreationDate: "2026-10-17T08:40:00+11:00",
-    bookDateTime: "2026-10-22T10:00:00+11:00",
-    leadNotes: "Generic demonstration record for the lead register.",
-    month: "October",
-    year: 2026,
-    lastActivity: "Demo consultation booked",
-    nextAction: "Review interval data",
-    statusChangedAt: "2026-10-17T09:00:00+11:00",
-    lastContactAt: "2026-10-17T08:55:00+11:00",
-    contact: "02 9009 0008",
-    email: "demo.commercial01@example.com",
-  },
-  {
-    id: "AL-009009",
-    leadCost: 0,
-    leadOwner: "Vick",
-    leadStatus: "Approved",
-    leadType: "Existing PV",
-    leadSource: "Yello - Referral",
-    clientName: "Demo Commercial 02",
-    companyName: "Demo Commercial Company 02",
-    siteType: "Commercial",
-    leadCreationDate: "2026-10-09T13:25:00+11:00",
-    leadNotes: "Generic demonstration record for the lead register.",
-    month: "October",
-    year: 2026,
-    lastActivity: "Demo lead approved",
-    nextAction: "Prepare commercial options",
-    statusChangedAt: "2026-10-12T14:00:00+11:00",
-    lastContactAt: "2026-10-12T13:45:00+11:00",
-    contact: "02 9009 0009",
-    email: "demo.commercial02@example.com",
-  },
-  {
-    id: "PL-009010",
-    leadCost: 0,
-    leadOwner: "Jaya",
-    leadStatus: "New Lead",
-    leadType: "New Construction",
-    leadSource: "Advert - SEO",
-    clientName: "Demo Commercial 03",
-    companyName: "Demo Commercial Company 03",
-    siteType: "Commercial",
-    leadCreationDate: "2026-10-17T11:35:00+11:00",
-    leadNotes: "Generic demonstration record for the lead register.",
-    month: "October",
-    year: 2026,
-    lastActivity: "Demo lead created",
-    nextAction: "Make first contact",
-    statusChangedAt: "2026-10-17T11:35:00+11:00",
-    contactDueAt: "2026-10-17T15:30:00+11:00",
-    contact: "02 9009 0010",
-    email: "demo.commercial03@example.com",
-  },
-];
-
 const dateFormatter = new Intl.DateTimeFormat("en-AU", {
   day: "2-digit",
   month: "short",
@@ -402,7 +29,7 @@ const dateTimeFormatter = new Intl.DateTimeFormat("en-AU", {
   minute: "2-digit",
 });
 
-const previewNow = new Date("2026-10-17T12:00:00+11:00");
+
 const teamRepSlots = ["Jack", "Jaya", "Alex", "Nathan", "Sam", "Vick", "Phillip", "Charisma", "New User", "New User"] as const;
 
 function csvCell(value: string | number | undefined) {
@@ -428,6 +55,12 @@ export default function LeadManagementPage() {
     appendLeadWorkEntry({ id: crypto.randomUUID(), leadId: target.leadId, createdAt: reviewedAt, kind: "Missed Deadline", detail: "Management reviewed the missed contact reason." });
   };
   const [query, setQuery] = useState("");
+  const [draftQuery, setDraftQuery] = useState("");
+  const [month, setMonth] = useState("");
+  const [year, setYear] = useState("");
+  const [draftMonth, setDraftMonth] = useState("");
+  const [draftYear, setDraftYear] = useState("");
+  const [draftRep, setDraftRep] = useState("All");
   const [repName, setRepName] = useState("All");
   const [draftDateFrom, setDraftDateFrom] = useState("");
   const [draftDateTo, setDraftDateTo] = useState("");
@@ -439,18 +72,14 @@ export default function LeadManagementPage() {
   const repNames = useMemo(() => [...teamRepSlots.filter((name) => name !== "New User"), "Unassigned"], []);
 
   const periodLeads = useMemo(() => {
-    const from = dateFrom ? new Date(`${dateFrom}T00:00:00`) : null;
-    const to = dateTo ? new Date(`${dateTo}T23:59:59`) : null;
-    return [...previewLeads, ...createdRepLeads]
+    return createdRepLeads
       .map((lead) => applyLeadReactivation({ ...lead, ...repLeadWorkspace[lead.id] }, reactivationEvents))
       .filter((lead) => {
         if (repName !== "All" && lead.leadOwner !== repName) return false;
-        const created = new Date(lead.leadCreationDate);
-        if (from && created < from) return false;
-        if (to && created > to) return false;
-        return true;
+        const created = sydneyRecordDate(lead.leadCreationDate);
+        return fitsRegisterPeriod(lead.leadCreationDate, month, year) && (!dateFrom || created >= dateFrom) && (!dateTo || created <= dateTo);
       });
-  }, [createdRepLeads, dateFrom, dateTo, reactivationEvents, repLeadWorkspace, repName]);
+  }, [createdRepLeads, dateFrom, dateTo, reactivationEvents, repLeadWorkspace, repName, month, year]);
 
   const filteredLeads = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -475,7 +104,7 @@ export default function LeadManagementPage() {
   const summary = useMemo(() => leadStatusSummary(periodLeads), [periodLeads]);
 
   const actionFlags = useMemo(
-    () => new Map(periodLeads.map((lead) => [lead.id, getLeadActionFlag(lead, previewNow)])),
+    () => new Map(periodLeads.map((lead) => [lead.id, getLeadActionFlag(lead, new Date())])),
     [periodLeads],
   );
   const needsActionCount = useMemo(
@@ -511,6 +140,12 @@ export default function LeadManagementPage() {
 
   const resetFilters = () => {
     setQuery("");
+    setDraftQuery("");
+    setMonth("");
+    setYear("");
+    setDraftMonth("");
+    setDraftYear("");
+    setDraftRep("All");
     setRepName("All");
     setDraftDateFrom("");
     setDraftDateTo("");
@@ -519,6 +154,10 @@ export default function LeadManagementPage() {
   };
 
   const adjustView = () => {
+    setQuery(draftQuery);
+    setMonth(draftMonth);
+    setYear(draftYear);
+    setRepName(draftRep);
     const nextFrom = fromInputRef.current?.value ?? draftDateFrom;
     const nextTo = toInputRef.current?.value ?? draftDateTo;
     setDraftDateFrom(nextFrom);
@@ -605,7 +244,7 @@ export default function LeadManagementPage() {
         <div className={styles.content}>
           <div className={styles.breadcrumb}>Leads <b>›</b> Lead Management</div>
 
-          <section className={styles.hero}>
+          <section data-crm-hero className={`crm-workspace-hero ${styles.hero}`}>
             <div>
               <span className={styles.kicker}>Company Lead View</span>
               <h1>Make the Next Move Count.</h1>
@@ -635,7 +274,7 @@ export default function LeadManagementPage() {
               <div className={`${styles.allocationGrid} ${styles.repQuickGrid}`}>
                 {teamAllocationSummary.map((rep) => (
                   <article key={rep.slotId} className={rep.needsAction ? styles.repNeedsAction : ""}>
-                    <div><i>{rep.name.split(" ").map((part) => part[0]).join("")}</i><span><strong>{rep.name}</strong></span></div>
+                    <div><span><strong>{rep.name}</strong></span></div>
                     <b>{rep.count}</b>
                     <div className={styles.allocationBar} aria-label={`${rep.name} lead status mix`}>
                       <span className={styles.barNew} style={{ width: `${rep.count ? (rep.status.newLeads / rep.count) * 100 : 0}%` }} />
@@ -677,22 +316,23 @@ export default function LeadManagementPage() {
               ))}
             </div>
 
-            <div className={styles.filters}>
+            <form className={styles.filters} aria-label="Search leads" onSubmit={event => { event.preventDefault(); adjustView(); }}>
               <div className={styles.filterPanel}>
-                <label className={styles.searchField}><span>Search Leads</span><div><b>⌕</b><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Lead ID, client, company, phone or email" /></div></label>
+                <label className={styles.searchField}><span>Search Leads</span><div><b>⌕</b><input value={draftQuery} onChange={(event) => setDraftQuery(event.target.value)} placeholder="Lead ID, client, company, phone or email" /></div></label>
                 <div className={styles.filterRow}>
+                  <RegisterPeriodSelects month={draftMonth} year={draftYear} onMonth={setDraftMonth} onYear={setDraftYear} dates={createdRepLeads.map(lead => lead.leadCreationDate)} />
                   <label><span>From</span><input ref={fromInputRef} type="date" value={draftDateFrom} onChange={(event) => setDraftDateFrom(event.target.value)} /></label>
                   <label><span>To</span><input ref={toInputRef} type="date" value={draftDateTo} onChange={(event) => setDraftDateTo(event.target.value)} /></label>
-                  <label><span>Rep Name</span><select value={repName} onChange={(event) => setRepName(event.target.value)}><option>All</option>{repNames.map((name) => <option key={name}>{name}</option>)}</select></label>
+                  <label><span>Rep Name</span><select value={draftRep} onChange={(event) => setDraftRep(event.target.value)}><option>All</option>{repNames.map((name) => <option key={name}>{name}</option>)}</select></label>
                 </div>
               </div>
               <div className={styles.actionRow} aria-label="Lead register actions">
-                <button type="button" className={styles.adjustButton} onClick={adjustView}><span>◫</span>Adjust View</button>
+                <button type="submit" className={styles.adjustButton}><span>◫</span>Submit</button>
                 <button type="button" className={styles.clearButton} onClick={resetFilters}><span>×</span>Clear</button>
                 <button type="button" className={styles.reportButton} onClick={generateReport} disabled={!filteredLeads.length}><span>⇩</span>Generate Report</button>
                 <Link href="/lead-creation" className={styles.createButton}><span>＋</span>Create Lead</Link>
               </div>
-            </div>
+            </form>
 
             <div className={styles.resultBar}>
               <span><b>{filteredLeads.length}</b> {registerView === "Total Leads" ? "leads included in allocation totals" : `${registerView} leads shown`}</span>
@@ -736,7 +376,7 @@ export default function LeadManagementPage() {
                 </div>
               </div>
             ) : <div className={styles.tableWrap}>
-              <table>
+              <table className="crm-front-register">
                 <thead>
                   <tr>
                     <th>Lead ID</th>
@@ -747,7 +387,7 @@ export default function LeadManagementPage() {
                     <th>Bill Amount</th>
                     <th>Book Date - Time</th>
                     <th>Lead Notes</th>
-                    <th>Lead Creation Date</th>
+                    <th>Creation Log</th>
                     <th>Last Activity</th>
                     <th>Month</th>
                     <th>Year</th>
@@ -759,7 +399,7 @@ export default function LeadManagementPage() {
                       <td><strong className={styles.leadId}>{lead.id}</strong></td>
                       <td><Link className={styles.clientLink} href={`/client-profile?leadId=${lead.id}`}>{lead.clientName}<span>Open record →</span></Link></td>
                       <td><span className={`${styles.status} ${styles[lead.leadStatus.toLowerCase().replace(/[^a-z0-9]/g, "")]}`}>{lead.leadStatus}</span>{actionFlags.get(lead.id)?.needsAction && <span className={styles.actionFlag} title={actionFlags.get(lead.id)?.reason}>Need Attention</span>}</td>
-                      <td><span className={styles.owner}><i>{lead.leadOwner.split(" ").map((part) => part[0]).join("")}</i>{lead.leadOwner}</span>{lead.leadOwner === "Unassigned" && <Link href={`/reactivation?leadId=${encodeURIComponent(lead.id)}`}>Allocate lead →</Link>}</td>
+                      <td><span className={styles.owner}>{lead.leadOwner}</span>{lead.leadOwner === "Unassigned" && <Link href={`/reactivation?leadId=${encodeURIComponent(lead.id)}`}>Allocate lead →</Link>}</td>
                       <td>{lead.leadSource}</td>
                       <td>{lead.billAmount !== undefined ? `$${lead.billAmount.toLocaleString("en-AU")}` : "Not Given"}</td>
                       <td>{lead.bookDateTime ? dateTimeFormatter.format(new Date(lead.bookDateTime)) : lead.contactDueAt ? <span className={styles.contactDue}>Contact by {dateTimeFormatter.format(new Date(lead.contactDueAt))}</span> : <span className={styles.actionFlag}>Contact time required</span>}</td>
@@ -781,7 +421,7 @@ export default function LeadManagementPage() {
           <section id="missed-contact-reviews" className={styles.missedReviewPanel} aria-label="Missed contact reviews">
             <header><div><span>MANAGEMENT REVIEW</span><h2>Missed Contact Times</h2><p>Missed deadlines remain recorded even after a lead moves stage. Review the rep&apos;s reason before closing an item.</p></div><strong>{missedReviews.filter((item) => item.status !== "Reviewed").length} pending</strong></header>
             {missedReviews.length ? <div className={styles.missedReviewList}>{[...missedReviews].sort((a, b) => Date.parse(b.detectedAt) - Date.parse(a.detectedAt)).map((item) => {
-              const lead = [...previewLeads, ...createdRepLeads].find((row) => row.id === item.leadId);
+              const lead = createdRepLeads.find((row) => row.id === item.leadId);
               return <article key={item.id}><div><b>{item.clientName || repLeadWorkspace[item.leadId]?.clientName || lead?.clientName || item.leadId}</b><small>{item.leadOwner || repLeadWorkspace[item.leadId]?.leadOwner || lead?.leadOwner || "Rep"} · Due {dateTimeFormatter.format(new Date(item.dueAt))}</small></div><p>{item.reason || "Rep reason still required"}</p><span>{item.status}</span><button type="button" disabled={!item.reason.trim() || item.status === "Reviewed"} onClick={() => markReviewComplete(item.id)}>{item.status === "Reviewed" ? "Reviewed" : "Mark Reviewed"}</button></article>;
             })}</div> : <p className={styles.noMissedReviews}>No missed contact times recorded in this review workspace.</p>}
           </section>

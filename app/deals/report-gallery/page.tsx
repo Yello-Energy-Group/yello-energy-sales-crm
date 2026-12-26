@@ -1,5 +1,5 @@
-import ReportGallery from "./report-gallery";
+import { redirect } from "next/navigation";
 
-export default function ReportGalleryPage() {
-  return <ReportGallery />;
+export default function Page() {
+  redirect("/deals?workspace=assessment");
 }

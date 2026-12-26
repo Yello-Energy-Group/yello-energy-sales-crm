@@ -1,5 +1,7 @@
 "use client";
 
+import { RegisterPeriodSelects } from "@/components/register-period-selects";
+import { fitsRegisterPeriod, sydneyRecordDate } from "@/lib/register-period";
 import Image from "next/image";
 import Link from "@/components/review-link";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
@@ -10,7 +12,7 @@ import { dealOutcomeFromStage, dealOutcomeStorageKey } from "@/lib/deal-outcome"
 import { assessmentProposalPages, getProposalTemplate, proposalTemplates } from "@/lib/proposal-templates";
 import { loadQualifiedLeads } from "@/lib/leads/rep-workspace-storage";
 import { resolveFoundation, readSavedProfiles, clientProfileStorageKey, type FoundationProfile } from "@/lib/client-foundation";
-import { initialDeals, type AssessmentType, type Deal, type DealStage } from "@/lib/preview-deals";
+import { type AssessmentType, type Deal, type DealStage } from "@/lib/preview-deals";
 import { loadPreviewDeals, loadReactivationEvents, previewRepName } from "@/lib/reactivation";
 import { dealWork, readDealDraft, writeDealWork, type DealWorkItem } from "@/lib/deal-reminders";
 import styles from "./deals.module.css";
@@ -60,10 +62,9 @@ function logDate(value?: string) {
 
 const emptySearch = { query: "", stage: "", month: "", year: "" };
 const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
-const dateFormatter = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", month: "2-digit", year: "numeric" });
-function period(date?: string): Record<string,string> {
-  if (!date || !Number.isFinite(Date.parse(date))) return {};
-  return Object.fromEntries(dateFormatter.formatToParts(new Date(date)).map(part => [part.type, part.value]));
+function period(date?: string) {
+  const [year = "", month = ""] = sydneyRecordDate(date).split("-");
+  return { year, month };
 }
 
 export default function DealsWorkspace({ initialView, requestedRep, requestedDealId, requestedWorkspace }: { initialView:"rep"|"management"; requestedRep?: string; requestedDealId?: string; requestedWorkspace?: "assessment" | "performance" }) {
@@ -80,7 +81,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
   }, []);
   const [draft, setDraft] = useState(emptySearch);
   const [applied, setApplied] = useState(emptySearch);
-  const [dealRows, setDealRows] = useState<Deal[]>(initialDeals);
+  const [dealRows, setDealRows] = useState<Deal[]>([]);
   const [selectedDeal, setSelected] = useState<Deal>();
   useEffect(() => {
     const profiles = readSavedProfiles<FoundationProfile>();
@@ -99,19 +100,13 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
   }, [initialView, repName, requestedDealId, requestedWorkspace]);
   const [proposalReview, setProposalReview] = useState<ProposalReviewData | null>(null);
   const visibleDeals = useMemo(() => dealRows.filter((deal) => view === "management" || deal.rep === repName), [dealRows, view, repName]);
-  const nowYear = Number(period(new Date().toISOString()).year);
-  const years = new Set(visibleDeals.map(d => Number(period(d.createdAt).year)).filter(Boolean));
-  for (let y = nowYear; y <= 2030; y++) years.add(y);
-  const yearOptions = [nowYear, ...[...years].filter(y => y < nowYear).sort((a,b) => b-a), ...[...years].filter(y => y > nowYear).sort((a,b) => a-b)];
   const shown = visibleDeals.filter(deal => {
     const term = applied.query.trim().toLowerCase();
     const digits = term.replace(/[^0-9]/g, "");
     const phoneMatch = digits.length > 0 && /^[+0-9 ().-]+$/.test(term) && deal.phone.replace(/[^0-9]/g, "").includes(digits);
-    const date = period(deal.createdAt);
     return (phoneMatch || [deal.client, deal.address, deal.location].some(value => value.toLowerCase().includes(term)))
       && (!applied.stage || applied.stage === deal.stage)
-      && (!applied.month || applied.month === date.month)
-      && (!applied.year || applied.year === date.year);
+      && fitsRegisterPeriod(deal.createdAt, applied.month, applied.year);
   });
   const today = period(new Date().toISOString());
   const month = applied.month || today.month;
@@ -194,7 +189,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
       <nav className={styles.dealTabs} aria-label="Deal workspace pages">{tabs.map((tab) => <button key={tab.key} disabled={!selected && tab.key !== "summary" && tab.key !== "pipeline"} className={page === tab.key ? styles.activeTab : ""} onClick={() => changePage(tab.key)}><i>{tab.number}</i><span>{tab.label}</span></button>)}</nav>
       <div className={styles.content}>
         {selected && (page === "space" || page === "workspace" || page === "conversation") ? (
-          <header className={`${styles.hero} ${styles.clientHero}`}>
+          <header data-crm-hero className={`crm-workspace-hero ${styles.hero} ${styles.clientHero}`}>
             <div>
               <span>{selected.id} · {selected.system} · {selected.stage}{selected.relatedDealId && ` · Previous deal ${selected.relatedDealId}`}</span>
               <h1>{selected.client}</h1>
@@ -204,7 +199,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
             <aside><b>Next action</b><strong>{selected.next}</strong><small>{selected.due}</small></aside>
           </header>
         ) : page === "assessment" && selected ? null : (
-          <section className={styles.hero}><div><span>SELL WITH CLARITY</span><h1>{page === "summary" ? "Know who needs you next." : page === "pipeline" ? "Deal Kanban" : selected?.client ?? "No assigned deals"}</h1><p>{page === "summary" ? "One warm, practical view of every deal, conversation and next action." : page === "pipeline" ? "" : selected && `${selected.id} · ${selected.system} · ${selected.stage}${selected.relatedDealId ? ` · Previous deal ${selected.relatedDealId}` : ""}`}</p></div></section>
+          <section data-crm-hero className={`crm-workspace-hero ${styles.hero}`}><div><span>SELL WITH CLARITY</span><h1>{page === "summary" ? "Know who needs you next." : page === "pipeline" ? "Deal Kanban" : selected?.client ?? "No assigned deals"}</h1><p>{page === "summary" ? "One warm, practical view of every deal, conversation and next action." : page === "pipeline" ? "" : selected && `${selected.id} · ${selected.system} · ${selected.stage}${selected.relatedDealId ? ` · Previous deal ${selected.relatedDealId}` : ""}`}</p></div></section>
         )}
         {page === "summary" && <section id="sales-performance" className={styles.salesMetrics} aria-label="Sales performance">
           <header><h2>{view === "management" ? "Team sales" : repName + "’s sales"}</h2><span>Target month · {monthLabel}</span></header>
@@ -229,8 +224,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
         }}>
           <label>Client Name, Address or Phone<input type="search" value={draft.query} onChange={e => setDraft({ ...draft, query: e.target.value })} /></label>
           <label>Stage<select value={draft.stage} onChange={e => setDraft({ ...draft, stage: e.target.value })}><option value="">All</option>{[...activeStages, ...parkedStages].map(stage => <option key={stage}>{stage}</option>)}</select></label>
-          <label>Month<select value={draft.month} onChange={e => setDraft({ ...draft, month: e.target.value })}><option value="">All</option>{months.map((m,i) => <option key={m} value={String(i+1).padStart(2,"0")}>{m}</option>)}</select></label>
-          <label>Year<select value={draft.year} onChange={e => setDraft({ ...draft, year: e.target.value })}><option value="">All</option>{yearOptions.map(y => <option key={y}>{y}</option>)}</select></label>
+          <RegisterPeriodSelects month={draft.month} year={draft.year} onMonth={month => setDraft({ ...draft, month })} onYear={year => setDraft({ ...draft, year })} dates={visibleDeals.map(deal => deal.createdAt)} />
           <button type="submit">Submit</button><button type="button" onClick={() => { cancelSelection(); setDraft(emptySearch); setApplied(emptySearch); setMetric(""); }}>Clear</button>
         </form>}
         {page === "summary" && <DealsSummary deals={registerDeals} management={view === "management"} onOpen={openDeal} />}
@@ -256,9 +250,9 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
 function DealsSummary({ deals: visibleDeals, management, onOpen }: { deals: Deal[]; management:boolean; onOpen:(deal:Deal, page?:DealPage)=>void }) {
   return <section className={styles.summaryPanel}>
     <header><div><span>{management ? "TEAM DEAL REGISTER" : "MY DEALS"}</span><h2>Deal register</h2></div><b>{visibleDeals.length} DEALS</b></header>
-    <div className={styles.dealTable}>
-      <div className={styles.tableHead}>
-        <span>Client Name</span><span>Location</span><span>Status</span><span>Deal Type</span><span>No. of Proposals</span><span>Average Price</span><span>Creation Log</span><span>Last Update Log</span>
+    <div className={`crm-register-grid ${styles.dealTable}`}>
+      <div className={`crm-register-heading ${styles.tableHead}`}>
+        <span>Client Name</span><span>Location</span><span>Status</span><span>System Type</span><span>No. of Proposals</span><span>Average Price</span><span>Creation Log</span><span>Last Update</span>
       </div>
       {visibleDeals.map((deal) => {
         const prices = deal.proposalPrices?.flat() ?? [];
@@ -330,11 +324,6 @@ function DealSpace({ deal, management }: { deal:Deal; management:boolean }) {
   const [nextAction, setNextAction] = useState("");
   const [timeframeReason, setTimeframeReason] = useState("");
   const [decisionDate, setDecisionDate] = useState("");
-  const [sampleEntries] = useState<DealNote[]>(deal.relatedDealId ? [] : [
-    { id:3, when:"Today · 10:16 AM", type:"Email, SMS or WhatsApp", text:"Client opened the proposal and returned to the options page.", next:"Call after proposal review", private:false },
-    { id:2, when:"Yesterday · 3:42 PM", type:"Call / Conversation", text:"Client asked about battery warranty and finance repayments.", next:"Send finance comparison", private:false },
-    { id:1, when:"29 Oct · 11:08 AM", type:"Private Rep Note", text:"Client responds best after 4 PM and prefers short explanations first.", next:"Use concise call opening", private:true },
-  ]);
   const [feedback, setFeedback] = useState("");
   useEffect(() => {
     const draft = readDealDraft(new URLSearchParams(location.search).get("draft"));
@@ -370,7 +359,7 @@ function DealSpace({ deal, management }: { deal:Deal; management:boolean }) {
   const entries = [...saved.filter(item => !management || item.type !== "Private Rep Note").map(item => ({
     id: item.id, at: item.created, when: new Date(item.created).toLocaleString("en-AU"), type: item.reminder ? "Reminder set" : item.calendar ? "Calendar event booked" : item.note ? "Note · " + item.type : item.type,
     text: [item.note || item.activity || item.action, (item.calendar || item.reminder) && item.note && item.action !== item.note && item.action, (item.calendar || item.reminder) && new Date((item.calendar || item.reminder)!).toLocaleString("en-AU")].filter(Boolean).join(" · "), next: item.action, private: item.type === "Private Rep Note",
-  })), ...sampleEntries.filter(item => !management || !item.private)];
+  }))];
   const timeframe = noteType === "Timeframe";
   const ready = Boolean(note.trim());
   function record() {
@@ -487,7 +476,7 @@ function Assessment({ deal, deals, onSelect, management, onNavigate, admitSelect
   };
 
   return <>
-    <header className={styles.hero}>
+    <header data-crm-hero className={`crm-workspace-hero ${styles.hero}`}>
       <div><span>SITE ASSESSMENT</span><h1>{deal.client}</h1>
         <p>{supplyAddress || "Site address missing from Client Profile"}</p>
         <p>{deal.id} · {systemType} · {deal.stage}{deal.relatedDealId && ` · Previous deal ${deal.relatedDealId}`}</p>
@@ -506,7 +495,7 @@ function Assessment({ deal, deals, onSelect, management, onNavigate, admitSelect
     </div>
 
     <div className={styles.assessmentFoundation}>
-      <section className={`${styles.assessmentEvidence} ${styles.uploadPanel}`}><header className={styles.dataUploadHeader}><span>1 · DATA UPLOAD</span><h3>Assessment evidence</h3></header><div className={styles.uploadPair}><label className={styles.uploadBox}><strong>Electricity Bill</strong><span>Billing, usage, NMI and tariff evidence.</span><input type="file" accept=".pdf,image/*" /></label><label className={styles.uploadBox}><strong>Interval Data</strong><span>CSV, spreadsheet or PDF usage profile.</span><input type="file" accept=".csv,.xlsx,.xls,.pdf" /></label><label className={styles.uploadBox}><strong>Meter Board</strong><span>Upload clear meter and switchboard images.</span><input type="file" accept="image/*,.pdf" multiple /></label><label className={styles.uploadBox}><strong>Site Plans</strong><span>Upload plans relevant to layout and assessment.</span><input type="file" accept="image/*,.pdf" multiple /></label></div>{attentionRequired && <div className={styles.repAlert}><strong>ATTENTION REQUIRED · CANNOT GENERATE</strong>{evidenceIssues.map((item) => <span key={item}>{item}</span>)}<button onClick={() => setDifferencesResolved(true)}>Update Deal & Client Profile</button>{management && <div className={styles.overrideControl}><input value={overrideReason} onChange={(event) => setOverrideReason(event.target.value)} placeholder="Management override reason" /><button disabled={!overrideReason.trim()} onClick={() => setDifferencesResolved(true)}>Management Override</button></div>}</div>}</section>
+      <section className={`${styles.assessmentEvidence} ${styles.uploadPanel}`}><header className={styles.dataUploadHeader}><span>1 · DATA UPLOAD</span><h3>Assessment evidence</h3></header><div className={styles.uploadPair}><label className={styles.uploadBox}><strong>Electricity Bill</strong><span>Billing, usage, NMI and tariff evidence.</span><input type="file" accept=".pdf,image/*" /></label><label className={styles.uploadBox}><strong>Interval Data</strong><span>Upload the interval usage file.</span><input type="file" accept=".csv,.xlsx,.xls,.pdf" /></label><label className={styles.uploadBox}><strong>Meter Board</strong><span>Upload clear meter and switchboard images.</span><input type="file" accept="image/*,.pdf" multiple /></label><label className={styles.uploadBox}><strong>Site Plans</strong><span>Upload plans relevant to layout and assessment.</span><input type="file" accept="image/*,.pdf" multiple /></label></div>{attentionRequired && <div className={styles.repAlert}><strong>ATTENTION REQUIRED · CANNOT GENERATE</strong>{evidenceIssues.map((item) => <span key={item}>{item}</span>)}<button onClick={() => setDifferencesResolved(true)}>Update Deal & Client Profile</button>{management && <div className={styles.overrideControl}><input value={overrideReason} onChange={(event) => setOverrideReason(event.target.value)} placeholder="Management override reason" /><button disabled={!overrideReason.trim()} onClick={() => setDifferencesResolved(true)}>Management Override</button></div>}</div>}</section>
 
       <section className={styles.assessmentInputs}><header><span>2 · SITE SPECIFICS</span><h3>Site Specifics - Crunch Time</h3></header>
         <details className={styles.savedSite}><summary>Saved site details{!nmi.trim() && " · NMI missing"}</summary>
@@ -519,7 +508,7 @@ function Assessment({ deal, deals, onSelect, management, onNavigate, admitSelect
 
     <section className={styles.assumptionSection}><header><div><span>{existingSolar === "Yes" ? "4" : "3"} · ASSESSMENT SETTINGS</span><h3>Azimuth for Assessment & Standard Rate</h3></div><b>10 & 20 YEAR MODEL</b></header><div className={styles.assessmentSettingGrid}><label><span>Azimuth for Assessment (°)</span><input type="number" min="0" max="359" value={azimuth} onChange={(event) => setAzimuth(event.target.value)} placeholder="Enter verified azimuth" /></label><label><span>Standard Rate ($/kWh)</span><input type="number" min="0" step="0.0001" value={standardRate} onChange={(event) => setStandardRate(event.target.value)} placeholder="Enter approved standard rate" /></label></div><div className={styles.assumptionCards}><article><span>Electricity Inflation</span><strong>4.0% yearly</strong></article><article><span>Panel Degradation</span><strong>1.0% year 1</strong><small>0.4% yearly from year 2</small></article><article><span>Export Credit</span><strong>$0.04 / kWh</strong><small>Overflow only</small></article><article><span>Projection Horizons</span><strong>10 & 20 years</strong><small>Generated from verified inputs</small></article></div><aside className={styles.siteDisclaimer}><strong>{category} · REPORT DISCLAIMER</strong><p>{assessmentDisclaimerFor(category)}</p><span>Embedded on every generated image for this assessment type.</span></aside><div className={styles.projectionShell}><span>REPORT OUTPUTS RESERVED</span>{[10,20].map((year) => <article key={year}><b>{year} Years</b><span>Current Bill</span><span>With Solar</span><span>Total Savings</span><strong>Generated report follows after template approval</strong></article>)}</div></section>
 
-    <footer className={styles.assessmentGenerate}><div><strong>{ready ? "ASSESSMENT INPUTS COMPLETE" : "COMPLETE ALL REQUIRED INPUTS"}</strong><span>Generate validates and stores the inputs. It does not promise exact savings until the report model and output template are approved.</span></div><Link className={styles.reportPreviewLink} href="/deals/report-gallery">Open Report Gallery</Link><button disabled={!ready} onClick={() => setGenerated(true)}>Generate Assessment</button>{generated && <b>INPUT MODEL GENERATED</b>}<button className={styles.secondaryAction} onClick={() => onNavigate("space")}>Return to Deal Space</button></footer>
+    <footer className={styles.assessmentGenerate}><div><strong>{ready ? "ASSESSMENT INPUTS COMPLETE" : "COMPLETE ALL REQUIRED INPUTS"}</strong><span>Generate validates and stores the inputs. It does not promise exact savings until the report model and output template are approved.</span></div><button disabled={!ready} onClick={() => setGenerated(true)}>Generate Assessment</button>{generated && <b>INPUT MODEL GENERATED</b>}<button className={styles.secondaryAction} onClick={() => onNavigate("space")}>Return to Deal Space</button></footer>
   </section></>;
 }
 
@@ -604,11 +593,11 @@ function Proposal({ deal, onNavigate, onGenerate }: { deal:Deal; onNavigate:(pag
 }
 
 function ViewProposal({ deal, proposal, onNavigate }: { deal:Deal; proposal:ProposalReviewData | null; onNavigate:(page:DealPage)=>void }) {
-  const review = proposal ?? { systemType:deal.system, template:"Default Proposal", proposalView:"Balanced Default", clientType:"Client buying style appears after generation", decisionMaker:"Decision role appears after generation", clientRequest:"The verified client-request summary will appear here.", assessmentReason:"The rep's assessment findings and reason for each selected option will appear here.", assessmentPages:getProposalTemplate("default").defaultAssessmentPages, options:[{ id:1, configuration:`${deal.system} · Working option`, price:deal.value }] };
+  const review = proposal ?? { systemType:deal.system, template:"Default Proposal", proposalView:"Balanced Default", clientType:"Client buying style appears after generation", decisionMaker:"Decision role appears after generation", clientRequest:"The verified client-request summary will appear here.", assessmentReason:"The rep's assessment findings and reason for each selected option will appear here.", assessmentPages:getProposalTemplate("default").defaultAssessmentPages, options:[] };
   const [activePage, setActivePage] = useState("Options");
   const selectedTemplate = getProposalTemplate(review.template);
   const proposalPages = [...selectedTemplate.corePages.slice(0, 3), ...review.assessmentPages, ...selectedTemplate.corePages.slice(3)];
-  return <section className={styles.viewProposalPage}><header className={styles.sectionTitle}><div><span>VIEW PROPOSAL</span><h2>Review the client experience before sending.</h2><p>Check the story, option order, price and wording exactly as the client will receive it.</p></div><b>{proposal ? "GENERATED DRAFT" : "LAYOUT PREVIEW"}</b></header><div className={styles.proposalReviewLayout}><aside className={styles.proposalPageList}><header><span>PROPOSAL PAGES</span><strong>{review.template}</strong></header>{proposalPages.map((item, index) => <button key={item} className={activePage === item ? styles.activeProposalPage : ""} onClick={() => setActivePage(item)}><i>{index + 1}</i><span>{item}</span></button>)}<footer><b>CLIENT CONTEXT</b><span>{review.clientType}</span><span>{review.decisionMaker}</span></footer></aside><section className={styles.proposalCanvas}><header><div><span>YELLO ENERGY GROUP · {activePage.toUpperCase()}</span><h3>{deal.client}</h3><p>{deal.address}</p></div><b>{review.systemType}</b></header>{activePage === "Options" ? <><div className={styles.clientIntent}><article><span>WHAT YOU ASKED FOR</span><p>{review.clientRequest}</p></article><article><span>WHY THESE OPTIONS</span><p>{review.assessmentReason}</p></article></div><div className={styles.proposalOptions}>{review.options.map((option, index) => <article key={option.id} className={index === 0 ? styles.recommendedOption : ""}><span>{index === 0 ? "RECOMMENDED" : `OPTION ${index + 1}`}</span><h4>{option.configuration}</h4><strong>{money.format(option.price)}</strong><small>Approved proposal price · full detail follows in the generated document</small></article>)}</div></> : <div className={styles.pagePlaceholder}><span>{activePage.toUpperCase()}</span><h4>{activePage === "Cover" ? "A clearer energy path for your property." : `${activePage} content preview`}</h4><p>This page will populate from the approved client, assessment, product, pricing and template records. The rep reviews it here before sending.</p></div>}<footer><span>Draft proposal · not yet sent</span><b>Prepared for {deal.client}</b></footer></section><aside className={styles.reviewChecks}><header><span>FINAL REVIEW</span><h3>Before you send</h3></header>{["Client name and address", "Assessment findings", "Selected options", "Locked prices", "Product documents", "Terms and disclaimer"].map((item) => <label key={item}><input type="checkbox" /> {item}</label>)}<button disabled={!proposal}>Send Proposal</button><button onClick={() => onNavigate("proposal")}>Edit Proposal</button><small>{proposal ? "Sending will timestamp the version and start proposal engagement tracking." : "Generate the proposal first. This preview demonstrates the approved layout."}</small></aside></div></section>;
+  return <section className={styles.viewProposalPage}><header className={styles.sectionTitle}><div><span>VIEW PROPOSAL</span><h2>Review the client experience before sending.</h2><p>Check the story, option order, price and wording exactly as the client will receive it.</p></div><b>{proposal ? "GENERATED DRAFT" : "LAYOUT PREVIEW"}</b></header><div className={styles.proposalReviewLayout}><aside className={styles.proposalPageList}><header><span>PROPOSAL PAGES</span><strong>{review.template}</strong></header>{proposalPages.map((item, index) => <button key={item} className={activePage === item ? styles.activeProposalPage : ""} onClick={() => setActivePage(item)}><i>{index + 1}</i><span>{item}</span></button>)}<footer><b>CLIENT CONTEXT</b><span>{review.clientType}</span><span>{review.decisionMaker}</span></footer></aside><section className={styles.proposalCanvas}><header><div><span>YELLO ENERGY GROUP · {activePage.toUpperCase()}</span><h3>{deal.client}</h3><p>{deal.address}</p></div><b>{review.systemType}</b></header>{activePage === "Options" ? <><div className={styles.clientIntent}><article><span>WHAT YOU ASKED FOR</span><p>{review.clientRequest}</p></article><article><span>WHY THESE OPTIONS</span><p>{review.assessmentReason}</p></article></div><div className={styles.proposalOptions}>{review.options.map((option, index) => <article key={option.id} className={index === 0 ? styles.recommendedOption : ""}><span>{index === 0 ? "RECOMMENDED" : `OPTION ${index + 1}`}</span><h4>{option.configuration}</h4><strong>{money.format(option.price)}</strong><small>Approved proposal price · full detail follows in the generated document</small></article>)}</div></> : <div className={styles.pagePlaceholder}><span>{activePage.toUpperCase()}</span><h4>{activePage === "Cover" ? "A clearer energy path for your property." : `${activePage} content preview`}</h4><p>This page will populate from the approved client, assessment, product, pricing and template records. The rep reviews it here before sending.</p></div>}<footer><span>Draft proposal · not yet sent</span><b>Prepared for {deal.client}</b></footer></section><aside className={styles.reviewChecks}><header><span>FINAL REVIEW</span><h3>Before you send</h3></header>{["Client name and address", "Assessment findings", "Selected options", "Locked prices", "Product documents", "Terms and disclaimer"].map((item) => <label key={item}><input type="checkbox" /> {item}</label>)}<button disabled={!proposal}>Send Proposal</button><button onClick={() => onNavigate("proposal")}>Edit Proposal</button><small>{proposal ? "Sending will timestamp the version and start proposal engagement tracking." : "Generate the proposal first. Generate a proposal from this deal to review its approved details."}</small></aside></div></section>;
 }
 
 function SubmitOrder({ deal, onNavigate }: { deal:Deal; onNavigate:(page:DealPage)=>void }) {

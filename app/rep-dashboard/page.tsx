@@ -24,6 +24,7 @@ function RepDashboard() {
     <aside className="db-sidebar">
       <div className="db-logo"><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div>
       <CrmSidebarNav active="rep" view="rep" previewRep={rep} />
+      <div className="crm-sidebar-identity"><b aria-hidden="true">{rep.slice(0, 1)}</b><div><strong>{rep}</strong><small>Sales Representative</small></div></div>
     </aside>
     <section className="db-workspace">
       <header className={`db-topbar ${styles.repTopbar}`}>
@@ -31,7 +32,7 @@ function RepDashboard() {
         <CrmSectionThemeSettings className={styles.sectionThemeSettings} />
       </header>
       <div className={`db-content ${styles.dashboardPage}`} data-dashboard-theme={theme?.id ?? "projects"}>
-        <section className="db-hero">
+        <section data-crm-hero className="crm-workspace-hero db-hero">
           <div><span>SALES DASHBOARD</span><h1>{rep}’s Sales Dashboard</h1></div>
           <div className={styles.heroActions}>
             <Link href={`/lead-creation?${new URLSearchParams({ mode: "rep", rep })}`}>Create Lead</Link>

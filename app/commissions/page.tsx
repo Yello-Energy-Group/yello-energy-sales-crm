@@ -1,5 +1,7 @@
 "use client";
 
+import { RegisterPeriodSelects } from "@/components/register-period-selects";
+import { fitsRegisterPeriod } from "@/lib/register-period";
 import Image from "next/image";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import { hostedReview } from "@/lib/hosting/profile";
@@ -39,15 +41,6 @@ const tabs: { id: WorkspaceTab; label: string }[] = [
   { id: "approved", label: "Comms Approved" },
 ];
 
-const rawCommissionSeed: RawCommission[] = [
-  { saleId: "YEG-001214", dealId: "DEAL-001214", clientName: "Aarav Sharma", repName: "Jack", plan: "australian", systemType: "PV + Battery", submittedDate: "2026-10-03", totalOfp: 18800, repGpPrice: 17500, extraGiven: "Battery relocation", addOnGiven: "None", eaValue: 700, notes: "Signed sale received. Review included extra.", contractAvailable: true, status: "Review" },
-  { saleId: "YEG-001219", dealId: "DEAL-001219", clientName: "Mia Carter", repName: "Jaya", plan: "australian", systemType: "PV + EV", submittedDate: "2026-10-05", totalOfp: 23600, repGpPrice: 20400, extraGiven: "None", addOnGiven: "EV charger", eaValue: 1600, notes: "EV charger excluded from commission criteria.", contractAvailable: true, status: "Review" },
-  { saleId: "YEG-001226", dealId: "DEAL-001226", clientName: "Noah Wilson", repName: "Charisma", plan: "australian", systemType: "PV Only", submittedDate: "2026-10-08", totalOfp: 14200, repGpPrice: 13600, extraGiven: "None", addOnGiven: "None", eaValue: 0, notes: "All signed figures verified.", contractAvailable: true, status: "Approved" },
-  { saleId: "YEG-001238", dealId: "DEAL-001238", clientName: "Lucas Martin", repName: "Sam", plan: "overseas", systemType: "PV + Battery + EV", submittedDate: "2026-10-12", totalOfp: 32600, repGpPrice: 29200, extraGiven: "Site allowance", addOnGiven: "EV charger", eaValue: 2600, notes: "Held until signed extra values are confirmed.", contractAvailable: true, status: "Held" },
-  { saleId: "YEG-001244", dealId: "DEAL-001244", clientName: "Ethan Brooks", repName: "Phillip", plan: "phillip", systemType: "Cabinet + PV", submittedDate: "2026-10-14", totalOfp: 41800, repGpPrice: 39800, extraGiven: "Included upgrade", addOnGiven: "None", eaValue: 900, notes: "Contract attached for management review.", contractAvailable: true, status: "Review" },
-  { saleId: "YEG-001251", dealId: "DEAL-001251", clientName: "Olivia King", repName: "Alex", plan: "overseas", systemType: "Battery Only", submittedDate: "2026-10-16", totalOfp: 15400, repGpPrice: 14900, extraGiven: "None", addOnGiven: "None", eaValue: 0, notes: "Client cancelled before commission approval.", contractAvailable: true, status: "Cancelled" },
-];
-
 const groupOrder: { status: RawStatus; label: string; description: string }[] = [
   { status: "Review", label: "Raw · Needs Review", description: "Active management workload" },
   { status: "Approved", label: "Approved", description: "Ready for estimated comms" },
@@ -59,8 +52,8 @@ const criteriaOrder: CommissionPlanId[] = ["australian", "phillip", "overseas", 
 const money = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 });
 const displayDate = new Intl.DateTimeFormat("en-AU", { day: "2-digit", month: "short", year: "numeric", timeZone: "Australia/Sydney" });
 const currentSydneyCycle = getSydneyMonthCycle();
-const emptyRawFilters = { rawSearch: "", statusFilter: "All" as RawStatus | "All", fromDate: "", toDate: "" };
-const emptyApprovedFilters = { search: "", from: "", to: "", payMonth: "", rep: "All", status: "All" as ApprovedCommsStatus | "All" };
+const emptyRawFilters = { rawSearch: "", month: "", year: "", statusFilter: "All" as RawStatus | "All", fromDate: "", toDate: "" };
+const emptyApprovedFilters = { search: "", month: "", year: "", from: "", to: "", payMonth: "", rep: "All", status: "All" as ApprovedCommsStatus | "All" };
 const rawColumns = ["Sale ID", "Client", "Rep", "System Type", "Submitted", "Total OFP", "Status"];
 
 const planNotes: Record<CommissionPlanId, { code: string; current: string }> = {
@@ -83,15 +76,17 @@ const initialAssignments: Assignment[] = [
 
 function matchesRawFilters(sale: RawCommission, filters: {
   rawSearch: string;
+  month: string;
+  year: string;
   statusFilter: RawStatus | "All";
   fromDate: string;
   toDate: string;
 }) {
-  const { rawSearch, statusFilter, fromDate, toDate } = filters;
+  const { rawSearch, statusFilter, fromDate, toDate, month, year } = filters;
   const term = rawSearch.trim().toLowerCase();
   const matchesTerm = !term || [sale.saleId, sale.dealId, sale.clientName, sale.repName, sale.systemType, sale.status]
     .some((value) => value.toLowerCase().includes(term));
-  return matchesTerm && (statusFilter === "All" || sale.status === statusFilter) &&
+  return matchesTerm && fitsRegisterPeriod(sale.submittedDate, month, year) && (statusFilter === "All" || sale.status === statusFilter) &&
     (!fromDate || sale.submittedDate >= fromDate) && (!toDate || sale.submittedDate <= toDate);
 }
 
@@ -146,7 +141,7 @@ export default function CompanyCommissionsPage() {
   const [historyNotice, setHistoryNotice] = useState("");
   const [rawDraft, setRawDraft] = useState({ ...emptyRawFilters, fromDate: currentSydneyCycle.start, toDate: currentSydneyCycle.end });
   const [rawFilters, setRawFilters] = useState(rawDraft);
-  const [activeSaleId, setActiveSaleId] = useState(rawCommissionSeed[0].saleId);
+  const [activeSaleId, setActiveSaleId] = useState("");
   const [collapsedGroups, setCollapsedGroups] = useState<Record<RawStatus, boolean>>({ Review: false, Approved: true, Held: true, Cancelled: true });
   const [selectedRep, setSelectedRep] = useState("Nathan");
   const [criteriaDraft, setCriteriaDraft] = useState("");
@@ -159,7 +154,7 @@ export default function CompanyCommissionsPage() {
     payMonth: addCalendarMonths(currentSydneyCycle.month, 2),
   });
   const [appliedApprovedFilters, setAppliedApprovedFilters] = useState(approvedDraft);
-  const { search: approvedSearch, from: approvedFromDate, to: approvedToDate, payMonth: approvedPayMonth,
+  const { search: approvedSearch, month: approvedMonth, year: approvedYear, from: approvedFromDate, to: approvedToDate, payMonth: approvedPayMonth,
     rep: approvedRep, status: approvedStatusFilter } = appliedApprovedFilters;
   useEffect(() => {
     function refresh() {
@@ -175,13 +170,11 @@ export default function CompanyCommissionsPage() {
   }, []);
 
   const { rawCommissions, assignments, balancedMonths, approvedStatusOverrides } = useMemo(() => {
-    const approvals = new Map<string, RawStatus>();
     const approvedStatusOverrides = new Map<string, PaymentStatus>();
     const balancedMonths = new Set<string>();
     const assignments = new Map(initialAssignments.map(item => [item.repName.toLowerCase(), item]));
     for (const entry of history) {
       switch (entry.field) {
-        case "Approval status": approvals.set(entry.target, entry.next); break;
         case "Payment status": approvedStatusOverrides.set(entry.target, entry.next); break;
         case "Month balance": balancedMonths.add(entry.target); break;
         case "Comms criteria": assignments.set(entry.target.toLowerCase(), {
@@ -190,7 +183,7 @@ export default function CompanyCommissionsPage() {
       }
     }
     return {
-      rawCommissions: rawCommissionSeed.map(sale => ({ ...sale, status: approvals.get(sale.saleId) ?? sale.status })),
+      rawCommissions: [] as RawCommission[],
       assignments: [...assignments.values()].sort((a, b) => a.repName.localeCompare(b.repName)),
       balancedMonths, approvedStatusOverrides,
     };
@@ -284,9 +277,9 @@ export default function CompanyCommissionsPage() {
     const term = approvedSearch.trim().toLowerCase();
     return approvedRecords.filter(({ sale, payMonth }) => {
       const matchesSearch = !term || [sale.saleId, sale.clientName, sale.repName, sale.systemType].some((value) => value.toLowerCase().includes(term));
-      return matchesSearch && (!approvedFromDate || sale.submittedDate >= approvedFromDate) && (!approvedToDate || sale.submittedDate <= approvedToDate) && (!approvedPayMonth || payMonth === approvedPayMonth) && (approvedRep === "All" || sale.repName === approvedRep) && (approvedStatusFilter === "All" || approvedRecords.find((record) => record.sale.saleId === sale.saleId)?.status === approvedStatusFilter);
+      return matchesSearch && fitsRegisterPeriod(sale.submittedDate, approvedMonth, approvedYear) && (!approvedFromDate || sale.submittedDate >= approvedFromDate) && (!approvedToDate || sale.submittedDate <= approvedToDate) && (!approvedPayMonth || payMonth === approvedPayMonth) && (approvedRep === "All" || sale.repName === approvedRep) && (approvedStatusFilter === "All" || approvedRecords.find((record) => record.sale.saleId === sale.saleId)?.status === approvedStatusFilter);
     });
-  }, [approvedFromDate, approvedPayMonth, approvedRecords, approvedRep, approvedSearch, approvedStatusFilter, approvedToDate]);
+  }, [approvedMonth, approvedYear, approvedFromDate, approvedPayMonth, approvedRecords, approvedRep, approvedSearch, approvedStatusFilter, approvedToDate]);
   const approvedSummary = useMemo(() => ({
     estimate: visibleApprovedRecords.reduce((sum, record) => sum + record.originalEstimate, 0),
     accurate: visibleApprovedRecords.reduce((sum, record) => sum + (record.accurate ?? 0), 0),
@@ -362,8 +355,9 @@ export default function CompanyCommissionsPage() {
         {activeTab === "raw" && <>
           <section className={styles.rawToolbar}>
             <div><span>COMMS APPROVAL REGISTER</span><h1>Submitted Sales Awaiting Comms Approval</h1></div>
-            <form className={styles.rawFilters} onSubmit={event => { event.preventDefault(); applyRawFilters(rawDraft); }}>
+            <form className={`crm-period-search ${styles.rawFilters}`} onSubmit={event => { event.preventDefault(); applyRawFilters(rawDraft); }}>
               <label className={styles.searchField}><span>Search</span><input type="search" value={rawDraft.rawSearch} onChange={event => setRawDraft({ ...rawDraft, rawSearch: event.target.value })} placeholder="Sale ID, client, rep or system" /></label>
+              <RegisterPeriodSelects month={rawDraft.month} year={rawDraft.year} onMonth={month => setRawDraft({ ...rawDraft, month })} onYear={year => setRawDraft({ ...rawDraft, year })} dates={rawCommissions.map(sale => sale.submittedDate)} />
               <label><span>From</span><input type="date" value={rawDraft.fromDate} max={rawDraft.toDate || undefined} onChange={event => setRawDraft({ ...rawDraft, fromDate: event.target.value })} /></label>
               <label><span>To</span><input type="date" value={rawDraft.toDate} min={rawDraft.fromDate || undefined} onChange={event => setRawDraft({ ...rawDraft, toDate: event.target.value })} /></label>
               <label><span>Status</span><select value={rawDraft.statusFilter} onChange={event => setRawDraft({ ...rawDraft, statusFilter: event.target.value as RawStatus | "All" })}><option>All</option><option>Review</option><option>Approved</option><option>Held</option><option>Cancelled</option></select></label>
@@ -411,7 +405,7 @@ export default function CompanyCommissionsPage() {
         </>}
 
         {activeTab === "criteria" && <>
-          <section className={styles.setupHero}><span>COMMS CRITERIA</span><h1>Four Clear Structures. One Controlled Assignment.</h1><p>Each person receives one effective-dated criterion. Sale Submission locks the original estimate; management approval creates the corrected Comms result.</p></section>
+          <section data-crm-hero className={`crm-workspace-hero ${styles.setupHero}`}><span>COMMS CRITERIA</span><h1>Four Clear Structures. One Controlled Assignment.</h1><p>Each person receives one effective-dated criterion. Sale Submission locks the original estimate; management approval creates the corrected Comms result.</p></section>
           <section className={styles.approvalFlow}><div><span>1</span><p><b>Sale Submitted</b>Raw Comms and the locked Original Estimate are created.</p></div><div><span>2</span><p><b>Management Approval</b>Safeguard, extras and contract are checked.</p></div><div><span>3</span><p><b>Approved Comms Calculated</b>The corrected amount and permanent difference are recorded.</p></div></section>
           <section className={styles.typeGrid} aria-label="Comms criteria">{criteriaOrder.map((planId, index) => { const plan = commissionPlans[planId]; const note = planNotes[planId]; const isNonSales = planId === "nonSales"; const isFlat = planId === "phillip" || isNonSales; return <article key={planId} className={selectedPlan === planId ? styles.selectedType : ""}><header><span>CRITERIA {index + 1}</span><b>{note.code}</b></header><h2>{plan.label}</h2><div className={styles.rates}><p><strong>{formatCommissionRate(plan.baseRate)}</strong><span>{isFlat ? "Flat Comms" : "Standard Comms"}</span></p><p><strong>{isNonSales ? "None" : formatCommissionRate(plan.targetRate)}</strong><span>{isNonSales ? "Target Required" : planId === "phillip" ? "Flat Comms" : "Target Comms"}</span></p></div><ul>{isNonSales ? <><li>No minimum sales commitment or target</li><li>One lowest-comms eligible sale per applicable week earns no comms</li><li>System Add-ons and EV Chargers earn no comms</li><li>Management approval is required before calculation</li><li>Comms are paid in the second month after sale</li></> : <><li>{planId === "phillip" ? "No base salary · flat contractor rate" : "Monthly target controls the higher rate"}</li><li>System Add-ons and EV Chargers earn no comms</li><li>Included items reduce Effective Deal Value</li><li>Below Rep GP reduces Final Approved Price</li><li>Two-month pay-run delay</li></>}</ul><p className={styles.current}><span>Currently assigned</span>{note.current}</p><button type="button" onClick={() => setSelectedPlan(planId)}>{selectedPlan === planId ? "Selected for Assignment" : "Use This Criteria"}</button></article>; })}</section>
           <section className={styles.rulesPage}><span>ALL COMMS RULES</span><h1>Rules Applied to Every Comms Record</h1><div><article><b>Locked Submission Estimate</b><p>Sale Submission creates Raw Comms and an immutable Original Estimated Comms amount. It is not approval or entitlement.</p></article><article><b>Approval Gate</b><p>Only management approval creates Management-Approved Comms and sends the sale into Comms Approved.</p></article><article><b>Protected GP</b><p>Any shortfall below Rep GP Price reduces Final Approved Price dollar-for-dollar.</p></article><article><b>Add-ons and EV</b><p>System Add-ons and EV Chargers earn no comms. Included items reduce Effective Deal Value.</p></article><article><b>No-Comms Sales</b><p>For salary and overseas reps, one lowest-comms eligible sale is excluded per applicable week at month-end.</p></article><article><b>Payment Timing</b><p>Comms are scheduled two calendar months after the sale month.</p></article><article><b>Permanent Difference</b><p>Original Estimate minus Management-Approved Comms measures pricing-error impact before month-end rules.</p></article><article><b>Audit Protection</b><p>Signed values and the original estimate are never overwritten. Every approval keeps its actor, date, time and rule version.</p></article><article className={styles.pendingRule}><b>Still to Confirm</b><p>Monthly target values, contractor weekly exclusion, GST basis, exact payroll date, cancellations and clawbacks.</p></article></div></section>
@@ -426,7 +420,7 @@ export default function CompanyCommissionsPage() {
               <button type="submit" className={styles.submitFilters}>Submit</button>
               <button type="button" onClick={() => { setCriteriaDraft(""); setCriteriaSearch(""); }}>Clear</button>
             </form>
-            <div className={styles.tableWrap}><table>
+            <div className={styles.tableWrap}><table className="crm-front-register">
               <thead><tr><th>Rep Name</th><th>Comms Criteria</th><th>Standard Comms</th><th>Target Comms</th><th>Effective From</th><th>Status</th></tr></thead>
               <tbody>
                 {visibleAssignments.map(item => {
@@ -446,8 +440,9 @@ export default function CompanyCommissionsPage() {
         {activeTab === "approved" && <>
           <section className={styles.approvedToolbar}>
             <div><span>MANAGEMENT-APPROVED SALES ONLY</span><h1>Comms Approved</h1><p><b>Only Approved sales enter Comms Approved and become accountable for Comms.</b> Review, Held and Cancelled sales remain outside every Comms calculation.</p></div>
-            <form className={styles.approvedFilters} onSubmit={event => { event.preventDefault(); void admitSelection(() => setAppliedApprovedFilters(approvedDraft)); }}>
+            <form className={`crm-period-search ${styles.approvedFilters}`} onSubmit={event => { event.preventDefault(); void admitSelection(() => setAppliedApprovedFilters(approvedDraft)); }}>
               <label className={styles.approvedSearch}><span>Search</span><input type="search" value={approvedDraft.search} onChange={(event) => updateApprovedFilters({ search: event.target.value })} placeholder="Sale ID, client, rep or system" /></label>
+              <RegisterPeriodSelects month={approvedDraft.month} year={approvedDraft.year} onMonth={month => updateApprovedFilters({ month })} onYear={year => updateApprovedFilters({ year })} dates={approvedRecords.map(({ sale }) => sale.submittedDate)} />
               <label><span>From</span><input type="date" value={approvedDraft.from} max={approvedDraft.to || undefined} onChange={(event) => updateApprovedFilters({ from: event.target.value })} /></label>
               <label><span>To</span><input type="date" value={approvedDraft.to} min={approvedDraft.from || undefined} onChange={(event) => updateApprovedFilters({ to: event.target.value })} /></label>
               <label><span>Pay Period</span><select value={approvedDraft.payMonth} onChange={(event) => updateApprovedFilters({ payMonth: event.target.value })}><option value="">All Pay Periods</option>{approvedPayMonths.map((month) => <option key={month} value={month}>{monthPeriodLabel(month)}</option>)}</select></label>
@@ -484,7 +479,7 @@ export default function CompanyCommissionsPage() {
           </section>
           <section className={styles.approvedRegister}>
             <header><span>APPROVED SALE RECORDS</span><h2>Approved Comms Details</h2></header>
-            <div className={styles.approvedTableWrap}><table><thead><tr><th>Sale ID</th><th>Client</th><th>Rep Name</th><th>System Type</th><th>Submitted</th><th>Total OFP</th><th>Approved OFP</th><th>Original Estimate</th><th>Approved Comms</th><th>Comms Difference</th><th>Accurate</th><th>Status</th><th>Management Action</th><th>Notes</th></tr></thead><tbody>{visibleApprovedRecords.map(({ sale, pricing, originalEstimate, managementApprovedComms, commsDifference, accurate, status }) => <tr key={sale.saleId}><td><b>{sale.saleId}</b></td><td>{sale.clientName}</td><td>{sale.repName}</td><td>{sale.systemType}</td><td>{displayDate.format(new Date(`${sale.submittedDate}T12:00:00+11:00`))}</td><td>{money.format(sale.totalOfp)}</td><td>{money.format(pricing.commissionSalePrice)}</td><td>{money.format(originalEstimate)}</td><td>{money.format(managementApprovedComms)}</td><td className={commsDifference > 0 ? styles.negativeVariance : commsDifference < 0 ? styles.positiveVariance : ""}>{commsDifference > 0 ? "+" : ""}{money.format(commsDifference)}</td><td>{accurate === null ? "Pending" : money.format(accurate)}</td><td><span className={`${styles.commsStatus} ${styles[`status${status.replaceAll(" ", "")}`]}`}>{status}</span></td><td><select className={styles.statusAction} value="" aria-label={`Update ${sale.saleId} payment status`} onChange={(event) => updateApprovedStatus(sale.saleId, status, event.target.value as ApprovedCommsStatus)}><option value="">Action</option><option value="Non-Payable">Mark Non-Payable</option><option value="Ready for Payment" disabled={status !== "Accurate"}>Ready for Payment</option><option value="Paid" disabled={status !== "Ready for Payment"}>Mark Paid</option></select></td><td><details className={styles.approvedNote}><summary>View note</summary><p>{sale.notes}</p></details></td></tr>)}{!visibleApprovedRecords.length && <tr><td colSpan={14} className={styles.approvedEmpty}>No approved comms match the selected filters.</td></tr>}</tbody></table></div>
+            <div className={styles.approvedTableWrap}><table className="crm-front-register"><thead><tr><th>Sale ID</th><th>Client Name</th><th>Rep Name</th><th>System Type</th><th>Submitted</th><th>Total OFP</th><th>Approved OFP</th><th>Original Estimate</th><th>Approved Comms</th><th>Comms Difference</th><th>Accurate</th><th>Status</th><th>Management Action</th><th>Notes</th></tr></thead><tbody>{visibleApprovedRecords.map(({ sale, pricing, originalEstimate, managementApprovedComms, commsDifference, accurate, status }) => <tr key={sale.saleId}><td><b>{sale.saleId}</b></td><td>{sale.clientName}</td><td>{sale.repName}</td><td>{sale.systemType}</td><td>{displayDate.format(new Date(`${sale.submittedDate}T12:00:00+11:00`))}</td><td>{money.format(sale.totalOfp)}</td><td>{money.format(pricing.commissionSalePrice)}</td><td>{money.format(originalEstimate)}</td><td>{money.format(managementApprovedComms)}</td><td className={commsDifference > 0 ? styles.negativeVariance : commsDifference < 0 ? styles.positiveVariance : ""}>{commsDifference > 0 ? "+" : ""}{money.format(commsDifference)}</td><td>{accurate === null ? "Pending" : money.format(accurate)}</td><td><span className={`${styles.commsStatus} ${styles[`status${status.replaceAll(" ", "")}`]}`}>{status}</span></td><td><select className={styles.statusAction} value="" aria-label={`Update ${sale.saleId} payment status`} onChange={(event) => updateApprovedStatus(sale.saleId, status, event.target.value as ApprovedCommsStatus)}><option value="">Action</option><option value="Non-Payable">Mark Non-Payable</option><option value="Ready for Payment" disabled={status !== "Accurate"}>Ready for Payment</option><option value="Paid" disabled={status !== "Ready for Payment"}>Mark Paid</option></select></td><td><details className={styles.approvedNote}><summary>View note</summary><p>{sale.notes}</p></details></td></tr>)}{!visibleApprovedRecords.length && <tr><td colSpan={14} className={styles.approvedEmpty}>No approved comms match the selected filters.</td></tr>}</tbody></table></div>
           </section>
           <aside className={styles.safety}><strong>Management-controlled gate</strong><span>The system never approves Comms. It calculates Estimated Comms only after manual approval and changes eligible records to Accurate only after the whole month passes the balance and unresolved-sales checks.</span></aside>
         </>}

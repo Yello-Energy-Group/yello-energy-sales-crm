@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Deal } from "@/lib/preview-deals";
-import { sampleMonth } from "./rep-dashboard-demo";
+import { registerYears } from "@/lib/register-period";
 import styles from "./rep-overview.module.css";
 
 export type ApprovedMonthlyFigures = {
@@ -40,11 +40,10 @@ function TargetCard({ label, actual, target, source }: { label: string; actual?:
   </article>;
 }
 
-export function RepPerformance({ deals, now, figures = [], demo }: {
+export function RepPerformance({ deals, now, figures = [] }: {
   deals: readonly Deal[];
   now: number;
   figures?: readonly ApprovedMonthlyFigures[];
-  demo: boolean;
 }) {
   const [scale, setScale] = useState<"month" | "year">("month");
   const [overallView, setOverallView] = useState<"gp" | "sales">("sales");
@@ -65,15 +64,11 @@ export function RepPerformance({ deals, now, figures = [], demo }: {
     if (key <= current) sales.set(key, (sales.get(key) ?? 0) + deal.value);
   }
   const approved = new Map(figures.map(item => [item.month, item]));
-  const years = [...new Set([
-    ...Array.from({ length: 5 }, (_, index) => currentYear - index),
-    ...[...sales.keys(), ...approved.keys()].map(key => Number(key.slice(0, 4))),
-  ])].sort((a, b) => a - b);
+  const years = registerYears([...sales.keys(), ...approved.keys()].map(key => key + '-01'), new Date(now)).map(Number);
   const selectedYear = yearChoice ?? currentYear;
   const monthly = (year: number) => Array.from({ length: 12 }, (_, index) => {
     const key = `${year}-${String(index + 1).padStart(2, "0")}`;
-    const sample = demo && key <= current ? sampleMonth(key, current) : undefined;
-    return { key, label: shortMonth.format(new Date(`${key}-01T00:00:00Z`)), sales: sample?.sales ?? sales.get(key) ?? 0, target: sample?.salesTarget ?? approved.get(key)?.salesTarget, future: key > current };
+    return { key, label: shortMonth.format(new Date(`${key}-01T00:00:00Z`)), sales: sales.get(key) ?? 0, target: approved.get(key)?.salesTarget, future: key > current };
   });
   const periods = scale === "month" ? monthly(selectedYear) : years.map(year => {
     const months = monthly(year).filter(item => !item.future);
@@ -88,29 +83,17 @@ export function RepPerformance({ deals, now, figures = [], demo }: {
   });
   const highest = Math.max(1, ...periods.map(item => Math.max(item.sales, item.target ?? 0)));
   const selected = periods.find(item => item.key === selectedPeriod && !item.future) ?? periods.filter(item => !item.future).at(-1);
-  const example = demo ? sampleMonth(current, current) : undefined;
-  const monthlyFigures = example ?? approved.get(current);
+  const monthlyFigures = approved.get(current);
   const gpValues = [...approved.values()].filter(item => item.month <= current)
     .flatMap(item => typeof item.actualGp === "number" && Number.isFinite(item.actualGp) ? [item.actualGp] : []);
-  let overallGp = gpValues.length ? gpValues.reduce((sum, gp) => sum + gp, 0) : undefined;
-  if (demo) {
-    overallGp = 0;
-    for (const year of years) {
-      for (const month of monthly(year).filter(item => !item.future)) {
-        const sample = sampleMonth(month.key, current);
-        wonCount += sample.won;
-        wonValue += sample.sales;
-        overallGp += sample.actualGp;
-      }
-    }
-  }
+  const overallGp = gpValues.length ? gpValues.reduce((sum, gp) => sum + gp, 0) : undefined;
 
   return <>
     <section className={styles.section} aria-labelledby="dashboard-target-heading">
       <header className={styles.sectionHeader}><h2 id="dashboard-target-heading">Current Month Targets</h2><span>{fullMonth.format(new Date(`${current}-01T00:00:00Z`))}</span></header>
       <div className={styles.targetGrid}>
-        <TargetCard label="Sales" actual={example?.sales ?? sales.get(current) ?? 0} target={monthlyFigures?.salesTarget} source={demo ? "Sample won sales" : "Won sales recorded in CRM"} />
-        <TargetCard label="Gross Profit (GP)" actual={monthlyFigures?.actualGp} target={monthlyFigures?.gpTarget} source={demo ? "Sample gross profit" : "Approved actual from Accounting CRM"} />
+        <TargetCard label="Sales" actual={sales.get(current) ?? 0} target={monthlyFigures?.salesTarget} source="Won sales recorded in CRM" />
+        <TargetCard label="Gross Profit (GP)" actual={monthlyFigures?.actualGp} target={monthlyFigures?.gpTarget} source="Approved actual from Accounting CRM" />
       </div>
     </section>
     <section className={styles.section} aria-labelledby="dashboard-overall">
@@ -123,8 +106,8 @@ export function RepPerformance({ deals, now, figures = [], demo }: {
       </header>
       <div className={styles.overallMetrics} aria-live="polite">
         {overallView === "gp" ? <>
-          <div><span>{demo ? "Sample GP achieved" : "Approved GP achieved"}</span><strong>{overallGp === undefined ? "—" : money.format(overallGp)}</strong></div>
-          <p>{overallGp === undefined ? "Awaiting approved GP from Accounting CRM." : demo ? "Sum of the sample reporting periods." : "Sum of GP for the reporting periods approved by Accounting."}</p>
+          <div><span>Approved GP achieved</span><strong>{overallGp === undefined ? "—" : money.format(overallGp)}</strong></div>
+          <p>{overallGp === undefined ? "Awaiting approved GP from Accounting CRM." : "Sum of GP for the reporting periods approved by Accounting."}</p>
         </> : <>
           <div><span>Deals won</span><strong>{wonCount.toLocaleString("en-AU")}</strong></div>
           <div><span>Total won sales value</span><strong>{money.format(wonValue)}</strong></div>
@@ -142,7 +125,7 @@ export function RepPerformance({ deals, now, figures = [], demo }: {
           {scale === "month" && <select aria-label="Sales year" value={selectedYear} onChange={event => setYearChoice(Number(event.target.value))}>{years.map(year => <option key={year}>{year}</option>)}</select>}
         </div>
       </header>
-      <div className={styles.legend}><span>Won sales</span><span>{demo ? "Sample target" : "Accounting target"}</span></div>
+      <div className={styles.legend}><span>Won sales</span><span>Accounting target</span></div>
       <div className={styles.chartScroll}>
         <ol className={styles.chart} aria-label={scale === "month" ? "Monthly sales" : "Yearly sales"} style={{ gridTemplateColumns: `repeat(${periods.length}, minmax(44px, 1fr))` }}>
           {periods.map(item => <li key={item.key}>

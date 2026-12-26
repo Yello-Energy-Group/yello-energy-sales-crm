@@ -141,6 +141,14 @@ Use the Work Management [shared visual rules](https://github.com/Yello-Energy-Gr
 7. Require two distinct steps for critical changes, including approvals, criteria assignments, month close and payment status. Show the current and proposed values for review, then require explicit final confirmation.
 8. Record confirmed changes as append-only history with record identity, previous value, new value, actor and timestamp. Derive the current state from the latest applicable change. Correct it with another entry and retain the submitted record and earlier history.
 9. Use one colour theme across each page. Carry the same accent family through banners, tabs, controls and cards. Keep text readable and reserve semantic colours for meaning.
+10. Use the same visible field label wherever the same data field appears. Preserve distinctions between different data fields, such as Preferred Name and Legal Name.
+11. Apply the shared CRM rules to every workspace and role.
+12. Use the shared CRM hero dimensions and responsive spacing.
+13. Use white text throughout CRM hero banners. Choose a background with adequate contrast.
+14. Keep workbook references and demonstration or sample records out of the live CRM. Show a clear empty state when operational data is unavailable.
+15. Show rep initials or identity icons only at the bottom of the sidebar.
+16. Provide Month and Year filters on date-based register searches with All Months and All Years. Offer calendar years through five years ahead in Australia/Sydney and retain years already present in the data.
+17. Give register columns and dashboard columns consistent breathing room using the shared spacing.
 
 Offer the shared twelve Colour Theme palettes by their meaning-based names. Palette selection previews the choice. Set as default saves it for this browser without changing other users' preferences.
 

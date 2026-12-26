@@ -34,8 +34,8 @@ export default function MyAccessPage() {
   const view = role === "Sales Rep" ? "rep" : "management";
 
   return <main className="ma-app"><aside className="ma-sidebar"><div className="ma-logo"><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div><CrmSidebarNav active="my-access" view={view} /></aside>
-    <section className="ma-workspace"><header className="ma-top"><div><span>MY ACCOUNT</span><strong>Permissions & Access</strong></div><b>{person.initials}</b></header><div className="ma-content">
-      <section className="ma-hero"><div><span>SIGNED-IN ACCESS</span><h1>Know What You Can See, Do And Request.</h1><p>This page explains access without exposing protected CRM logic, credentials or other users’ private records.</p></div><aside><b>{person.initials}</b><strong>{person.name}</strong><span>{role}</span></aside></section>
+    <section className="ma-workspace"><header className="ma-top"><div><span>MY ACCOUNT</span><strong>Permissions & Access</strong></div></header><div className="ma-content">
+      <section data-crm-hero className="crm-workspace-hero ma-hero"><div><span>SIGNED-IN ACCESS</span><h1>Know What You Can See, Do And Request.</h1><p>This page explains access without exposing protected CRM logic, credentials or other users’ private records.</p></div><aside><strong>{person.name}</strong><span>{role}</span></aside></section>
       <section className="ma-preview"><label><span>PROTOTYPE ROLE PREVIEW</span><select aria-label="PROTOTYPE ROLE PREVIEW" value={role} onChange={(event) => {
         const nextRole = event.target.value as AccessRole;
         void admitSelection(() => setRole(nextRole));

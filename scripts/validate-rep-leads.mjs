@@ -11,7 +11,7 @@ const deals = readFileSync(new URL("../app/deals/deals-workspace.tsx", import.me
 for (const status of ["New Lead", "Working On It", "Qualified", "Nurture", "Rejected"]) {
   assert.ok(page.includes(`"${status}"`), `Missing lead status: ${status}`);
 }
-for (const label of ["Client / Contact", "Lead Status", "Source", "Created", "Latest Update", "View Lead", "Month", "Year", "Created From", "Created To", "Back to Lead Management", "Book in Calendar", "Client Profile", "Conversation Notes / Summary", "Next Action", "Follow-up Date &amp; Time", "Send Reason for Review", "Bring back stage"]) {
+for (const label of ["Client Name / Contact", "Lead Status", "Lead Source", "Creation Log", "Last Update", "View Lead", "RegisterPeriodSelects", "Created From", "Created To", "Back to Lead Management", "Book in Calendar", "Client Profile", "Conversation Notes / Summary", "Next Action", "Follow-up Date &amp; Time", "Send Reason for Review", "Bring back stage"]) {
   assert.ok(page.includes(label), `Missing lead workspace label: ${label}`);
 }
 assert.ok(page.includes("visibleLeadsForViewer") && policy.includes("lead.leadOwner === viewer.repName"), "Rep scope must remain limited to assigned leads");
@@ -32,7 +32,7 @@ assert.equal(hasMissedContactDeadline({ ...lead, lastContactAt: "2026-11-01T12:3
 
 const at = "2026-11-10T05:32:00+11:00";
 assert.deepEqual(getLeadLatestUpdate(at, at), { at, missed: true }, "The latest missed event must be flagged for the red register label");
-assert.deepEqual(getLeadLatestUpdate("2026-11-10T06:00:00+11:00", at), { at: "2026-11-10T06:00:00+11:00", missed: false }, "A later saved update replaces the miss in Latest Update");
+assert.deepEqual(getLeadLatestUpdate("2026-11-10T06:00:00+11:00", at), { at: "2026-11-10T06:00:00+11:00", missed: false }, "A later saved update replaces the miss in Last Update");
 const localItems = new Map();
 globalThis.window = { localStorage: { getItem: (key) => localItems.get(key) ?? null, setItem: (key, value) => localItems.set(key, value) } };
 const missedEntry = { id: "miss-1", leadId: "PL-1", createdAt: at, kind: "Missed Deadline", detail: "Contact due 10 November 2026 at 5:00 am was missed. Reason and management review required.", eventKey: "missed-contact:PL-1:2026-11-10T05:00:00+11:00" };

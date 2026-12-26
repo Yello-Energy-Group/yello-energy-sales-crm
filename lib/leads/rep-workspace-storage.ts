@@ -84,7 +84,10 @@ export function loadQualifiedLeads(): LeadSummary[] {
   if (typeof window === "undefined") return [];
   try {
     const value: unknown = JSON.parse(window.localStorage.getItem(QUALIFIED_LEADS_KEY) ?? "{}");
-    return value && typeof value === "object" && !Array.isArray(value) ? Object.values(value as Record<string, LeadSummary>).filter((lead) => lead?.leadStatus === "Qualified") : [];
+    const registeredIds = new Set(loadCreatedRepLeads().map(lead => lead.id));
+    return value && typeof value === "object" && !Array.isArray(value)
+      ? Object.values(value as Record<string, LeadSummary>).filter(lead => lead?.leadStatus === "Qualified" && registeredIds.has(lead.id))
+      : [];
   } catch { return []; }
 }
 

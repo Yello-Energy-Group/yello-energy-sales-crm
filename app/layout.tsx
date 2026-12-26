@@ -7,6 +7,7 @@ import { hostedReview } from "@/lib/hosting/profile";
 import "./globals.css";
 import "./crm-skins.css";
 import "./crm-theme.css";
+import "./crm-standards.css";
 
 export const metadata: Metadata = {
   title: "Yello Energy | Sales Pricing",

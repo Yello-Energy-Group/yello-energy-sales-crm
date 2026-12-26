@@ -46,10 +46,6 @@ body[data-crm-theme] {
   --team-banner: linear-gradient(115deg, var(--team-deep), var(--team-primary));
   --team-banner-ink: #fff;
 }
-body[data-crm-theme="original-orange"] {
-  --team-banner: linear-gradient(112deg, #ff7200, #ff9d34);
-  --team-banner-ink: #301400;
-}
 :is(body[data-crm-theme], body:not([data-crm-theme]) :is(.cp-profile-theme, .db-rep)) {
   --team-nav-deep: var(--team-deep, #64250e);
   --team-nav-primary: var(--team-primary, #a9420b);
@@ -148,12 +144,12 @@ body[data-crm-theme]:has(.crm-view-rep, .crm-view-management) :is(main:has(> asi
   background-color: var(--team-canvas) !important;
 }
 
-body[data-crm-theme]:has(.crm-view-rep, .crm-view-management) :is(section[class*="hero"], section[class*="Hero"], .prerequisite-copy) {
+body[data-crm-theme]:has(.crm-view-rep, .crm-view-management) :is(section[class*="hero"], section[class*="Hero"], .prerequisite-copy):not([data-crm-hero]) {
   border-color: var(--team-line) !important;
   color: var(--team-banner-ink) !important;
   background: var(--team-banner) !important;
 }
-body[data-crm-theme]:has(.crm-view-rep, .crm-view-management) :is(section[class*="hero"], section[class*="Hero"], .prerequisite-copy) :is(h1, h2, p, [class*="kicker"]) {
+body[data-crm-theme]:has(.crm-view-rep, .crm-view-management) :is(section[class*="hero"], section[class*="Hero"], .prerequisite-copy):not([data-crm-hero]) :is(h1, h2, p, [class*="kicker"]) {
   color: var(--team-banner-ink) !important;
 }
 

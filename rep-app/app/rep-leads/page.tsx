@@ -11,7 +11,7 @@ export default async function RepLeadsPage() {
 
   return (
     <SalesShell name={result.name} canSignOut={result.canSignOut}>
-      <header className="workspace-heading">
+      <header data-crm-hero className="crm-workspace-hero workspace-heading">
         <div><h1>My Lead Management</h1><p>Leads assigned to you</p></div>
         {leads && <div className="lead-count"><strong>{leads.length}</strong><span>Assigned leads</span></div>}
       </header>
@@ -19,8 +19,8 @@ export default async function RepLeadsPage() {
         <p className="notice" role="alert">Assignment notices are temporarily unavailable.</p>}
       {leads?.length ? (
         <div className="register" tabIndex={0} role="region" aria-label="Assigned leads register">
-          <table>
-            <thead><tr><th scope="col">Client</th><th scope="col">Lead Status</th><th scope="col">Next Action</th><th scope="col"><span className="visually-hidden">Open lead</span></th></tr></thead>
+          <table className="crm-front-register">
+            <thead><tr><th scope="col">Client Name</th><th scope="col">Lead Status</th><th scope="col">Next Action</th><th scope="col"><span className="visually-hidden">Open lead</span></th></tr></thead>
             <tbody>
               {leads.map((lead) => (
                 <tr key={lead.lead_id}>

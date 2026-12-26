@@ -71,7 +71,7 @@ export default function RepNotesPage() {
     <aside className={base.sidebar}><div className={base.logoWrap}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div><CrmSidebarNav active="rep-notes" activeClass={base.active} view="rep" previewRep={rep} /><div className={base.userCard}><b>{rep?.slice(0, 1)}</b><div><strong>{rep}</strong><span>Sales Representative</span></div></div></aside>
     <section className={base.workspace}><div className={base.content}>
       <div className={base.breadcrumb}><Link href={"/rep-dashboard?" + new URLSearchParams({ workspace: returnView, rep: rep ?? "Jack", ...(returnSection ? { noteSection: returnSection } : {}) })}>{returnView === "tasks" ? "My Tasks" : "Dashboard Notes"}</Link> <b>›</b> Rep Notes</div>
-      <section className={`${base.hero} ${styles.hero}`}><div><span className={base.kicker}>PERSONAL WORKSPACE</span><h1>Rep Notes.</h1><p>Keep your own notes, reminders and tasks in one place.</p></div><strong className={styles.openCount}>{openTasks} OPEN</strong></section>
+      <section data-crm-hero className={`crm-workspace-hero ${base.hero} ${styles.hero}`}><div><span className={base.kicker}>PERSONAL WORKSPACE</span><h1>Rep Notes.</h1><p>Keep your own notes, reminders and tasks in one place.</p></div><strong className={styles.openCount}>{openTasks} OPEN</strong></section>
       {dueReminders > 0 && <div className={styles.dueAlert} role="status">{dueReminders} {dueReminders === 1 ? "reminder needs" : "reminders need"} your attention today.</div>}
       <div className={styles.layout}>
         <section className={styles.editor}>

@@ -1,4 +1,3 @@
-import { previewLeads } from "@/app/lead-management/page";
 import { dealWork, dueDealReminders, workLink, type DealWorkItem } from "@/lib/deal-reminders";
 import { getLeadActionFlag, visibleLeadsForViewer } from "@/lib/leads/lead-management";
 import { loadCreatedRepLeads, loadMissedContactReviews, loadQualifiedLeads, loadRepWorkspace } from "@/lib/leads/rep-workspace-storage";
@@ -22,7 +21,7 @@ export function readRepDashboard(rep: string) {
   const created = loadCreatedRepLeads();
   const stored = loadRepWorkspace();
   const leads = visibleLeadsForViewer(
-    [...previewLeads, ...created].map(lead => applyLeadReactivation({ ...lead, ...stored[lead.id] }, assignments)),
+    created.map(lead => applyLeadReactivation({ ...lead, ...stored[lead.id] }, assignments)),
     { role: "rep", repName: rep },
   );
   const leadHref = (leadId: string) => "/rep-leads?" + new URLSearchParams({ rep, leadId });

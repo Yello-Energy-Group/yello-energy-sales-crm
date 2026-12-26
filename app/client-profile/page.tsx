@@ -1,21 +1,17 @@
 "use client";
 
+import { registerMonths, registerYears, sydneyRecordDate } from "@/lib/register-period";
 import { clientProfileStorageKey, defaultClientId, defaultLeadId, readClientProfileHistory, readSavedProfiles, recordClientProfile, type ClientProfileChange } from "@/lib/client-foundation";
-import { progressExamples } from "@/lib/preview-deals";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import Link from "@/components/review-link";
-import { previewLeads } from "@/app/lead-management/page";
 import { applyLeadReactivation, loadReactivationEvents } from "@/lib/reactivation";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { ChangeEvent, ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { calculateBatteryUnitCount } from "@/lib/battery-calculations.mjs";
-import { calculateContractExtraSummary } from "@/lib/extra-calculations.mjs";
 import { dealOutcomeStorageKey, type StoredDealOutcome } from "@/lib/deal-outcome";
 import { getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
 import { contractSystemTypes, type ContractSystemType } from "@/lib/product-system-groups.mjs";
-import { calculateRackingKitCount, calculateRailCount } from "@/lib/racking-calculations.mjs";
 import { appendLeadWorkEntry, loadCreatedRepLeads, loadLeadWorkEntries, loadRepWorkspace, resolveProfileLead, updateStoredLead } from "@/lib/leads/rep-workspace-storage";
 import { CLIENT_TYPE_LABEL, clientTypes, type LeadSiteType, type LeadStatus } from "@/lib/leads/lead-management";
 import "./client-profile.css";
@@ -45,7 +41,6 @@ type FinanceProvider = "Plenti" | "Brighte" | "Energy Eaze" | "Creditex" | "NSW 
 type FinanceStatus = "Pending" | "Applied" | "Not Applied" | "Rejected" | "New Vendor" | "Approved";
 type ExtraTreatment = "Charged" | "Included";
 type SubmissionPath = "approved" | "management";
-type ProductChangeApprovalStatus = "Pending Management Review" | "Approved" | "Declined";
 type RepActivitySource = "Call" | "SMS" | "WhatsApp" | "Email" | "Face to Face" | "Calendar" | "Lead Management" | "System";
 type RepActivityEntry = {
   id: string;
@@ -54,16 +49,6 @@ type RepActivityEntry = {
   source: RepActivitySource;
   detail: string;
   followUpAt?: string;
-};
-type ContractExtra = {
-  id: string;
-  name: string;
-  quantity: number;
-  unitSaleValue: number;
-  treatment: ExtraTreatment;
-  source: string;
-  directCost: number | null;
-  commissionEligible: false;
 };
 
 type ClientStage = "Leads" | "Deal" | "Sale" | "Nurture" | "Lost";
@@ -75,7 +60,6 @@ type ClientProfileSummary = {
   height?: string;
   clientId: string;
   leadId?: string;
-  isSample?: boolean;
   preferredName: string;
   legalName: string;
   phone: string;
@@ -84,12 +68,17 @@ type ClientProfileSummary = {
   suburb: string;
   postcode: string;
   systemType: ContractSystemType;
+  signedSaleReview?: {
+    productFields: { id: string; label: string; value: string }[];
+    priceFields: { id: string; label: string; value: string }[];
+  };
   finance?: { method: PaymentMethod; provider: FinanceProvider; status: FinanceStatus; applicationNo: string };
   siteInstructions?: string;
   stage: ClientStage;
   creationDate: string;
   wonAt?: string;
   submission?: { at: string; path: SubmissionPath; signed: boolean; repName?: string };
+  submissionDecision?: { requestAt: string; at: string; status: "Approved · Outstanding Items" | "Returned to Rep"; note: string };
   lastActivity: string | null;
   lastNote: string;
 };
@@ -176,58 +165,7 @@ const sections: { key: SectionKey; label: string; short: string }[] = [
 const loadSavedProfiles = () => readSavedProfiles<ClientProfileSummary>();
 
 
-const sampleNames = ["Ava Morgan", "Noah Bennett", "Mia Patel", "Ethan Clarke", "Sofia Nguyen", "Liam Taylor", "Isla Wilson", "Oliver Chen", "Amelia Singh", "Lucas Brown", "Grace Martin", "Henry Davis", "Chloe Evans", "Jack Harris", "Ella Robinson", "Leo Thompson", "Ruby Walker", "Aria Cooper", "Oscar Lee", "Zoe Campbell"];
-const sampleProfiles: ClientProfileSummary[] = sampleNames.map((name, index) => ({
-  clientId: `SAMPLE-${String(index + 1).padStart(3, "0")}`,
-  leadId: `SAMPLE-LEAD-${String(index + 1).padStart(3, "0")}`,
-  isSample: true,
-  preferredName: name,
-  legalName: name,
-  phone: "",
-  email: "",
-  address: "",
-  suburb: "",
-  postcode: "",
-  systemType: (index % 3 === 0 ? "PV + Battery" : index % 3 === 1 ? "PV Only" : "Battery Only") as ContractSystemType,
-  stage: (index % 5 === 0 ? "Deal" : index % 5 === 1 ? "Nurture" : "Leads") as ClientStage,
-  ...((name === "Liam Taylor" || name === "Grace Martin") && {
-    stage: "Sale" as const,
-    systemType: "PV + Battery" as const,
-    submission: { at: "2026-12-16T10:00:00+11:00", path: "approved" as const, signed: true, repName: "Jack" },
-    wonAt: "2026-12-16T09:00:00+11:00",
-  }),
-  creationDate: new Date(Date.UTC(2026, 9, index + 1)).toISOString(),
-  lastActivity: null,
-  lastNote: index === 0
-    ? "Spoke with Ava about her rising electricity bills. She wants to compare a solar and battery option, review the roof layout with her partner, and receive a call next Tuesday before we prepare the proposal."
-    : "Sample client for register review",
-}));
-const progressProfiles: ClientProfileSummary[] = progressExamples.map((deal) => {
-  const won = deal.stage === "Sale Won";
-  const activityAt = "2026-12-18T09:00:00+11:00";
-  return {
-    clientId: "SAMPLE-" + deal.id, leadId: deal.leadId, isSample: true,
-    preferredName: deal.client, legalName: deal.client, phone: deal.phone, email: deal.email,
-    address: deal.address, suburb: deal.location.split(" NSW ")[0], postcode: deal.location.slice(-4),
-    gridProvider: deal.gridProvider as GridProvider, phaseType: deal.phaseType, height: deal.height,
-    systemType: deal.system as ContractSystemType, stage: won ? "Sale" : "Deal",
-    siteType: deal.assessmentType.endsWith("Commercial") ? "Commercial" : "Residential",
-    creationDate: activityAt, lastActivity: activityAt, lastNote: deal.lastConversation,
-    ...(won && { wonAt: activityAt, submission: { at: activityAt, signed: true, path: "approved" as const, repName: deal.rep } }),
-  };
-});
-sampleProfiles.push(...progressProfiles);
-const signedSaleSnapshot = {
-  systemType: "PV + Battery" as ContractSystemType,
-  soldProductGroups: {
-    panels: true,
-    battery: true,
-    inverters: true,
-    racking: true,
-    cabinet: false,
-    evCharger: false,
-  },
-};
+
 
 const sydneyClock = new Intl.DateTimeFormat("en-AU", {
   timeZone: "Australia/Sydney",
@@ -239,10 +177,6 @@ const sydneyClock = new Intl.DateTimeFormat("en-AU", {
   hourCycle: "h23",
 });
 const registerMonthLabel = new Intl.DateTimeFormat("en-AU", { month: "long", timeZone: "UTC" });
-const registerMonths = Array.from({ length: 12 }, (_, index) => ({
-  key: String(index + 1).padStart(2, "0"),
-  label: registerMonthLabel.format(new Date(Date.UTC(2026, index, 1))),
-}));
 
 function sydneyDateAndTime(date: Date) {
   const parts = Object.fromEntries(sydneyClock.formatToParts(date).map(part => [part.type, part.value]));
@@ -337,7 +271,6 @@ const documentTypeColumns = [
   documentTypeRules.filter((type) => !commonDocumentTypes.includes(type.label)),
 ];
 const mandatoryDocumentTypes = documentTypeRules.filter((type) => type.required).map((type) => type.label);
-const financeProviders: FinanceProvider[] = ["Plenti", "Brighte", "Energy Eaze", "Creditex", "NSW Rebate - Plenti", "NSW Rebate - Brighte"];
 const clientMeetingTimes = ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00"];
 const residentialBuildingTypes: ResidentialBuildingType[] = ["Torrens Title", "Residential - New Build", "Townhouse", "Duplex - Strata", "Villa Strata"];
 const siteInspectionOptions = ["Building", "Phase Type", "Roof Type", "Height", "Battery Location", "Site Access", "Battery AC Run", "Images Taken"] as const;
@@ -372,7 +305,7 @@ function ProfileFromUrl({ mode }: { mode: "profile" | "sales-submission" }) {
 
 function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sales-submission" }) {
   const params = useMemo(() => new URLSearchParams(query), [query]);
-  const [selectionState, setSelectionState] = useState<"loading" | "ready" | "missing">(params.has("leadId") ? "loading" : "ready");
+  const [selectionState, setSelectionState] = useState<"loading" | "ready" | "missing">(params.has("leadId") || mode === "sales-submission" ? "loading" : "ready");
   const { open: admitSelection, cancel: cancelSelection } = useReviewAdmission();
   const salesSubmissionMode = mode === "sales-submission";
   const [registerOpen, setRegisterOpen] = useState(!salesSubmissionMode);
@@ -394,9 +327,9 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const [activeSection, setActiveSection] = useState<ProfileSection>(salesSubmissionMode ? "submission" : "client");
   const [siteType, setSiteType] = useState<SiteType | "">("Residential");
   const [createdLeads, setCreatedLeads] = useState<ReturnType<typeof loadCreatedRepLeads>>([]);
-  const [siteVisitStatus, setSiteVisitStatus] = useState<SiteVisitStatus>("Visit Done");
-  const [residentialBuildingType, setResidentialBuildingType] = useState<ResidentialBuildingType[]>(["Torrens Title"]);
-  const [strataManagedChoice, setStrataManagedChoice] = useState<StrataManagedChoice>("No");
+  const [siteVisitStatus, setSiteVisitStatus] = useState<SiteVisitStatus | "">("");
+  const [residentialBuildingType, setResidentialBuildingType] = useState<ResidentialBuildingType[]>([]);
+  const [strataManagedChoice, setStrataManagedChoice] = useState<StrataManagedChoice>("");
   const [siteInspectionChecks, setSiteInspectionChecks] = useState<Record<string, boolean>>({});
   const [remoteVisitOptions, setRemoteVisitOptions] = useState<RemoteVisitOption[]>([]);
   const [projectSystemType, setProjectSystemType] = useState<ContractSystemType>("PV + Battery");
@@ -405,27 +338,22 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const [height, setHeight] = useState("");
   const [nmi, setNmi] = useState("");
   const [gridProvider, setGridProvider] = useState<GridProvider>("");
-  const [retailerName, setRetailerName] = useState("Origin Energy");
+  const [retailerName, setRetailerName] = useState("");
   const [lotDpNumber, setLotDpNumber] = useState("");
   const [billAmount, setBillAmount] = useState("");
-  const [clientName, setClientName] = useState("Aarav Sharma");
-  const [legalClientName, setLegalClientName] = useState("Aarav Sharma");
-  const [clientPhone, setClientPhone] = useState("0400 123 456");
-  const [clientEmail, setClientEmail] = useState("aarav@example.com");
-  const [clientLocation, setClientLocation] = useState("12 Solar Street");
-  const [clientSuburb, setClientSuburb] = useState("Parramatta");
-  const [clientPostcode, setClientPostcode] = useState("2150");
+  const [clientName, setClientName] = useState("");
+  const [legalClientName, setLegalClientName] = useState("");
+  const [clientPhone, setClientPhone] = useState("");
+  const [clientEmail, setClientEmail] = useState("");
+  const [clientLocation, setClientLocation] = useState("");
+  const [clientSuburb, setClientSuburb] = useState("");
+  const [clientPostcode, setClientPostcode] = useState("");
   const [selectedLeadId, setSelectedLeadId] = useState(defaultLeadId);
   const [leadStatus, setLeadStatus] = useState<LeadStatus>("New Lead");
   const [leadBookedAt, setLeadBookedAt] = useState<string | undefined>();
-  const [documentsByClient, setDocumentsByClient] = useState<Record<string, ClientDocument[]>>({
-    [defaultClientId]: [
-      { name: "Aarav bill.pdf", label: "Electricity Bill" },
-      { name: "Aarav meter.jpg", label: "Meter Pic" },
-    ],
-  });
+  const [documentsByClient, setDocumentsByClient] = useState<Record<string, ClientDocument[]>>({});
   const documents = documentsByClient[clientRecordId] ?? [];
-  const [selectedReviewDocumentName, setSelectedReviewDocumentName] = useState("Aarav bill.pdf");
+  const [selectedReviewDocumentName, setSelectedReviewDocumentName] = useState("");
   const [profileSourceOpen, setProfileSourceOpen] = useState(false);
   const [fileError, setFileError] = useState("");
   const [profileSaveMessage, setProfileSaveMessage] = useState("");
@@ -434,13 +362,11 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const [profileHistory, setProfileHistory] = useState<ReturnType<typeof readClientProfileHistory>>([]);
   const initialCriticalValues = useRef<Partial<ClientProfileSummary>>({});
   const pendingRegisterReturn = useRef<{ cancelled: boolean } | null>(null);
-  const contractSystemType: ContractSystemType = signedSaleSnapshot.systemType;
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Bank");
   const [financeProvider, setFinanceProvider] = useState<FinanceProvider>("Plenti");
   const [financeStatus, setFinanceStatus] = useState<FinanceStatus>("Not Applied");
   const [financeApplicationNo, setFinanceApplicationNo] = useState("");
   const [siteInstructions, setSiteInstructions] = useState("");
-  const [productChangeApprovalStatus, setProductChangeApprovalStatus] = useState<ProductChangeApprovalStatus>("Pending Management Review");
   const [profileSectionChecks, setProfileSectionChecks] = useState<Record<string, boolean>>({});
   const [submissionReviewSection, setSubmissionReviewSection] = useState<SectionKey>("client");
   const [repDeclaration, setRepDeclaration] = useState(false);
@@ -455,9 +381,9 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const [meetingTime, setMeetingTime] = useState("");
   const [workspaceMeetings, setWorkspaceMeetings] = useState(() => loadRepWorkspace());
   const [dealOutcome, setDealOutcome] = useState<StoredDealOutcome>({
-    dealId: "YEG-D-1048",
+    dealId: "",
     repName: "Jack",
-    dealStage: "Proposal Sent",
+    dealStage: "New Deal",
     outcome: null,
     updatedAt: null,
   });
@@ -480,7 +406,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     const workspace = loadRepWorkspace();
     const created = loadCreatedRepLeads();
     setCreatedLeads(created);
-    const lead = resolveProfileLead(leadId, previewLeads, created, workspace);
+    const lead = resolveProfileLead(leadId, [], created, workspace);
     const registerLead = lead && "leadCreationDate" in lead ? lead : undefined;
     const selectedLead = registerLead ? applyLeadReactivation(registerLead, loadReactivationEvents()) : lead;
     const profiles = loadSavedProfiles();
@@ -501,14 +427,14 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     initialCriticalValues.current = matchedProfile ?? {
       systemType: initialSystem,
       siteType: initialType || undefined,
-      legalName: selectedLead ? "" : "Aarav Sharma",
-      address: selectedLead?.location ?? (leadId === defaultLeadId ? "12 Solar Street" : ""),
-      suburb: selectedLead ? "" : "Parramatta",
-      postcode: selectedLead ? "" : "2150",
+      legalName: "",
+      address: selectedLead?.location ?? "",
+      suburb: "",
+      postcode: "",
     };
     setSelectedLeadId(leadId);
     setWorkspaceMeetings(workspace);
-    if (params.has("leadId") && leadId !== defaultLeadId && !selectedLead && !matchedProfile) {
+    if ((params.has("leadId") || salesSubmissionMode) && !selectedLead && !matchedProfile) {
       setSelectionState("missing");
       return;
     }
@@ -539,11 +465,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
 
   useEffect(() => {
     if (selectionState !== "ready") return;
-    const approvalKey = `yeg-product-change-approval:${clientRecordId}`;
     const activityKey = `yeg-client-activity:${clientRecordId}`;
     const loadProductChangeRecords = () => {
-      const storedProductChangeStatus = window.localStorage.getItem(approvalKey);
-      setProductChangeApprovalStatus(storedProductChangeStatus === "Approved" || storedProductChangeStatus === "Declined" ? storedProductChangeStatus : "Pending Management Review");
       try {
         const storedActivity = JSON.parse(window.localStorage.getItem(activityKey) ?? "[]") as RepActivityEntry[];
         if (Array.isArray(storedActivity)) setRepActivityEntries((current) => {
@@ -557,18 +480,19 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     };
     loadProductChangeRecords();
     const refreshProductChangeRecords = (event: StorageEvent) => {
-      if (event.key === approvalKey || event.key === activityKey) loadProductChangeRecords();
+      if (event.key === activityKey) loadProductChangeRecords();
     };
     window.addEventListener("storage", refreshProductChangeRecords);
     return () => window.removeEventListener("storage", refreshProductChangeRecords);
   }, [clientRecordId, selectionState]);
 
   useEffect(() => {
-    if (salesSubmissionMode) return;
-    const key = dealOutcomeStorageKey("YEG-D-1048");
+    if (salesSubmissionMode || !selectedLeadId) return;
+    const id = "DEAL-" + (selectedLeadId.match(/\d+$/)?.[0] ?? selectedLeadId);
+    const key = dealOutcomeStorageKey(id);
     const loadOutcome = () => {
       const saved = window.localStorage.getItem(key);
-      if (!saved) return;
+      if (!saved) { setDealOutcome({ dealId: id, repName: "", dealStage: "New Deal", outcome: null, updatedAt: null }); return; }
       try {
         setDealOutcome(JSON.parse(saved) as StoredDealOutcome);
       } catch {
@@ -581,7 +505,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     loadOutcome();
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [salesSubmissionMode]);
+  }, [salesSubmissionMode, selectedLeadId]);
 
   useEffect(() => {
     const refresh = () => setProfileHistory(readClientProfileHistory());
@@ -605,52 +529,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const repeatedNmi = nmi.length > 1 && /^(\d)\1+$/.test(nmi);
   const nmiError = !nmi ? "" : nmi.length < 9 ? "Enter at least 9 digits." : repeatedNmi ? "Repeated numbers are not accepted." : "";
   const nmiValidationComplete = !nmiError;
-  const showPvProducts = signedSaleSnapshot.soldProductGroups.panels;
-  const showBatteryProducts = signedSaleSnapshot.soldProductGroups.battery;
-  const showCabinetStorage = signedSaleSnapshot.soldProductGroups.cabinet;
-  const showEvCharger = signedSaleSnapshot.soldProductGroups.evCharger;
-  const showInverterProducts = signedSaleSnapshot.soldProductGroups.inverters;
-  const showRackingProducts = signedSaleSnapshot.soldProductGroups.racking;
-  const contractPanelCount = 23;
-  const railCount = calculateRailCount(contractPanelCount);
-  const rackingKitCount = calculateRackingKitCount(contractPanelCount);
-  const contractBatterySizeKwh = 20;
-  const contractBatteryUnitSizeKwh = 5;
-  const batteryUnitCount = calculateBatteryUnitCount(contractBatterySizeKwh, contractBatteryUnitSizeKwh);
-  const contractStcPoints = 74;
-  const contractStcRate = 42;
-  const contractStcValue = contractStcPoints * contractStcRate;
-  const contractTotalPrice = 8900;
-  const contractExtras: ContractExtra[] = [
-    {
-      id: "extra-battery-backup",
-      name: "Battery Back Up · Partial Home - 3 Circuits",
-      quantity: 1,
-      unitSaleValue: 500,
-      treatment: "Included",
-      source: "Signed contract · System + Add Ons",
-      directCost: null,
-      commissionEligible: false,
-    },
-    {
-      id: "extra-ac-cable",
-      name: "AC Extra Cable · Run over 5 metres",
-      quantity: 1,
-      unitSaleValue: 40,
-      treatment: "Charged",
-      source: "Signed contract · System + Add Ons",
-      directCost: null,
-      commissionEligible: false,
-    },
-  ];
-  const extraSummary = calculateContractExtraSummary(contractExtras);
-  const clientDeposit = 500;
-  const signedPriceDiscount = 0;
-  const ofpBalance = contractTotalPrice - contractStcValue - signedPriceDiscount - clientDeposit;
-  const totalExtras = extraSummary.chargedSaleValue + extraSummary.discountApplied;
-  const extraBalance = extraSummary.chargedSaleValue;
-  const finalOfpBalance = ofpBalance + extraBalance;
-  const selectedProfile = savedProfiles.find(p => p.clientId === clientRecordId) ?? sampleProfiles.find(p => p.clientId === clientRecordId);
+  const selectedProfile = savedProfiles.find(p => p.clientId === clientRecordId);
   const isWonDeal = selectedProfile?.stage === "Sale";
   const canViewSoldSections = isWonDeal && Boolean(selectedProfile?.submission?.at);
   const clientStage: ClientStage = isWonDeal ? "Sale" : leadStatus === "Nurture" ? "Nurture"
@@ -661,6 +540,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const currentProfileHistory = profileHistory.filter(entry => entry.profile.clientId === clientRecordId);
   const lastProfileUpdate = useMemo(() => new Map([...profileHistory].reverse().map(entry => [entry.profile.clientId, entry.at])), [profileHistory]);
   const currentProfileSummary: ClientProfileSummary = {
+    signedSaleReview: selectedProfile?.signedSaleReview,
+    submissionDecision: selectedProfile?.submissionDecision,
     clientId: clientRecordId,
     leadId: selectedLeadId,
     preferredName: clientName,
@@ -672,7 +553,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     postcode: clientPostcode,
     siteType: siteType || undefined,
     nmi, gridProvider, phaseType, height,
-    systemType: documents.some((document) => document.label === "Signed Contract") ? contractSystemType : projectSystemType,
+    systemType: projectSystemType,
     finance: paymentMethod === "Bank" ? undefined : { method: paymentMethod, provider: financeProvider, status: financeStatus, applicationNo: financeApplicationNo.trim() },
     siteInstructions,
     stage: clientStage,
@@ -682,20 +563,18 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     lastActivity: latestClientActivity,
     lastNote: repActivityEntries[0]?.detail ?? "No client note recorded",
   };
-  const defaultRegisterProfile = useRef(currentProfileSummary);
-  const registerProfiles = [...savedProfiles, ...(!savedProfiles.some(profile => profile.clientId === defaultClientId) ? [defaultRegisterProfile.current] : []), ...sampleProfiles];
-  const leadTypeById = useMemo(() => new Map([...previewLeads, ...createdLeads].map(lead => [lead.id, lead.siteType])), [createdLeads]);
+  const registerProfiles = savedProfiles;
+  const leadTypeById = useMemo(() => new Map(createdLeads.map(lead => [lead.id, lead.siteType])), [createdLeads]);
   const clientTypeFor = (profile: ClientProfileSummary) => profile.siteType ?? leadTypeById.get(profile.leadId ?? "");
   const normalizedRegisterQuery = registerQuery.trim().toLowerCase();
   const selectedRegisterMonths = appliedMonths ?? [currentMonth];
   const selectedDraftMonths = draftMonths ?? [currentMonth];
-  const selectedMonthLabels = registerMonths.filter(({ key }) => selectedDraftMonths.includes(key)).map(({ label }) => label);
-  const profilesWithMonth = registerProfiles.flatMap(profile => Number.isFinite(Date.parse(profile.creationDate))
-    ? [{ profile, month: sydneyDateAndTime(new Date(profile.creationDate)).day.slice(5, 7) }]
-    : []);
-  const matchingProfiles = profilesWithMonth.filter(({ month }) => selectedRegisterMonths.includes(month)).map(({ profile }) => profile)
-    .filter(profile => (!registerClientType || clientTypeFor(profile) === registerClientType) &&
-    (registerYear === "All" || (profile.stage === "Sale" && profile.wonAt?.slice(0, 4) === registerYear)) && (!normalizedRegisterQuery || [
+  const selectedMonthLabels = registerMonths.filter(({ value }) => selectedDraftMonths.includes(value)).map(({ label }) => label);
+  const matchingProfiles = registerProfiles.filter(profile => {
+    const created = sydneyRecordDate(profile.creationDate);
+    return (selectedRegisterMonths.length === registerMonths.length || selectedRegisterMonths.includes(created.slice(5, 7))) &&
+      (registerYear === "All" || created.slice(0, 4) === registerYear) &&
+      (!registerClientType || clientTypeFor(profile) === registerClientType) && (!normalizedRegisterQuery || [
     profile.preferredName,
     profile.clientId,
     profile.leadId,
@@ -705,7 +584,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     profile.email,
     profile.address,
     profile.suburb,
-  ].some((value) => value?.toLowerCase().includes(normalizedRegisterQuery))));
+  ].some((value) => value?.toLowerCase().includes(normalizedRegisterQuery)));
+  });
   const filteredRegisterProfiles = matchingProfiles.filter(profile => registerStage === "All" || profile.stage === registerStage);
   const registerPageCount = Math.max(1, Math.ceil(filteredRegisterProfiles.length / 20));
   const currentRegisterPage = Math.min(registerPage, registerPageCount);
@@ -722,13 +602,13 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const financeApprovalComplete = paymentMethod !== "Finance" || financeStatus === "Approved";
   const clientChecklist = siteType === "Commercial" ? [
     { id: "client-type", label: CLIENT_TYPE_LABEL, value: siteType },
-    { id: "client-company", label: "Company Name", value: "Yello Customer Pty Ltd" },
-    { id: "client-business", label: "Business Name", value: "Yello Customer" },
-    { id: "client-industry", label: "Industry", value: "Warehouse" },
+    { id: "client-company", label: "Company Name", value: "Not recorded" },
+    { id: "client-business", label: "Business Name", value: "Not recorded" },
+    { id: "client-industry", label: "Industry", value: "Not recorded" },
     { id: "client-name", label: "Preferred Name", value: clientName },
     { id: "client-legal-name", label: "Legal Name", value: legalClientName },
-    { id: "client-position", label: "Position", value: "Director" },
-    { id: "client-abn", label: "ABN", value: "12 345 678 901" },
+    { id: "client-position", label: "Position", value: "Not recorded" },
+    { id: "client-abn", label: "ABN", value: "Not recorded" },
     { id: "client-phone", label: "Contact 1", value: clientPhone || "Not Given" },
     { id: "client-phone-2", label: "Contact 2", value: "Optional · Not supplied" },
     { id: "client-email", label: "Email 1", value: clientEmail || "Not Given" },
@@ -750,62 +630,18 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     { id: "client-postcode", label: "Postcode", value: clientPostcode || "Not Given" },
     { id: "client-bill-amount", label: "Bill Amount", value: billAmount ? `$${Number(billAmount).toLocaleString("en-AU")}` : "Not Given" },
   ];
-  const contractInverters = [
-    { brand: "Sungrow", size: "10 kW", type: "Hybrid", modelNo: "SH10RT", phaseType: "Three Phase" },
-    { brand: "Sungrow", size: "5 kW", type: "PV", modelNo: "SG5.0RS", phaseType: "Single Phase" },
-  ];
-  const productChecklist = [
-    { id: "product-system-type", label: "System Type", value: contractSystemType },
-    ...(showRackingProducts ? [
-      { id: "product-system-size", label: "System Size", value: "10.35 kW" },
-      { id: "product-panel-count", label: "No Of Panels", value: String(contractPanelCount) },
-      { id: "product-panel-model", label: "Panel Model No", value: "Contract Model No" },
-      { id: "product-panel-brand", label: "Panel Brand", value: "Talesun" },
-    ] : []),
-    ...(showBatteryProducts ? [
-      { id: "product-battery-size", label: "Battery Size", value: `${contractBatterySizeKwh} kWh` },
-      { id: "product-battery-count", label: "No Of Battery", value: String(batteryUnitCount ?? "Check quantity") },
-      { id: "product-battery-model", label: "Model No", value: "Contract Model No" },
-      { id: "product-battery-brand", label: "Battery Brand", value: "Pylontech" },
-    ] : []),
-    ...(showInverterProducts ? contractInverters.flatMap((inverter, index) => [
-      { id: `product-inverter-${index}-size`, label: `Inverter ${index + 1} Size`, value: inverter.size },
-      { id: `product-inverter-${index}-type`, label: `Inverter ${index + 1} Type`, value: inverter.type },
-      { id: `product-inverter-${index}-count`, label: `No Of Inverter ${index + 1}`, value: "1" },
-      { id: `product-inverter-${index}-brand`, label: `Inverter ${index + 1} Brand`, value: inverter.brand },
-      { id: `product-inverter-${index}-model`, label: `Inverter ${index + 1} Model No`, value: inverter.modelNo },
-      { id: `product-inverter-${index}-phase`, label: `Inverter ${index + 1} Phase Type`, value: inverter.phaseType },
-    ]) : []),
-    ...(showPvProducts ? [
-      { id: "product-racking", label: "Racking System", value: "Metal Kit" },
-      { id: "product-rails", label: "No Of Rails", value: String(railCount) },
-      { id: "product-racking-kits", label: "No Of Racking Kits", value: String(rackingKitCount) },
-      { id: "product-racking-brand", label: "Racking Brand Name", value: "Antai" },
-    ] : []),
-    ...(showCabinetStorage ? [
-      { id: "product-cabinet-size", label: "Cabinet Size", value: "80 kWh" },
-      { id: "product-cabinet-count", label: "No Of Cabinet", value: "1" },
-      { id: "product-cabinet-model", label: "Cabinet Model No", value: "Contract Model No" },
-      { id: "product-cabinet-brand", label: "Cabinet Brand", value: "KSTAR" },
-    ] : []),
-    ...(showEvCharger ? [
-      { id: "product-ev-size", label: "EV Charger Size", value: "22 kW" },
-      { id: "product-ev-count", label: "No Of EV Charger", value: "1" },
-      { id: "product-ev-model", label: "EV Charger Model No", value: "Contract Model No" },
-      { id: "product-ev-brand", label: "EV Charger Brand", value: "FoxESS" },
-    ] : []),
-  ];
+  const signedSaleReview = selectedProfile?.signedSaleReview;
   const profileChecklists: Record<SectionKey, { description: string; items: { id: string; label: string; value: string }[] }> = {
     client: { description: "Check every client detail before moving forward.", items: clientChecklist },
     site: { description: "Check every project detail against the available evidence.", items: [
       { id: "project-system-type", label: "System Type", value: projectSystemType },
       { id: "project-connection-type", label: "Connection Type", value: gridConnection },
-      { id: "site-building", label: "Building Type", value: siteType === "Residential" ? residentialBuildingType.join(", ") || "Not selected" : "Warehouse" },
+      { id: "site-building", label: "Building Type", value: siteType === "Residential" ? residentialBuildingType.join(", ") || "Not selected" : "Not recorded" },
       { id: "site-strata", label: "Strata Managed", value: torrensTitleSelected ? "No — Torrens Title" : strataManagedChoice || "Select Yes or No" },
-      { id: "site-phase", label: "Phase Type", value: "One - Phase" },
-      { id: "site-roof", label: "Roof Type", value: "Tile" },
-      { id: "site-height", label: "Height", value: "Single" },
-      { id: "site-visit-check", label: "Site Visit", value: siteVisitStatus },
+      { id: "site-phase", label: "Phase Type", value: phaseType || "Not recorded" },
+      { id: "site-roof", label: "Roof Type", value: "Not recorded" },
+      { id: "site-height", label: "Height", value: height || "Not recorded" },
+      { id: "site-visit-check", label: "Site Visit", value: siteVisitStatus || "Not recorded" },
       { id: "site-remote", label: "Remote Site Visit", value: remoteVisitOptions.length ? remoteVisitOptions.join(", ") : "Not used" },
       ...(showSiteVisitChecks ? [{ id: "site-visit-notes", label: remoteVisitOptions.length ? "Remote Visit Notes" : "Site Visit Notes", value: "Review recorded findings" }] : []),
     ] },
@@ -813,29 +649,12 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
       { id: "grid-nmi-check", label: "NMI", value: gridConnection === "Not Given" && !nmi ? "Not Given" : nmiError || nmi || "Awaiting" },
       { id: "grid-provider-check", label: "Grid Provider", value: gridProvider || "Awaiting" },
       { id: "grid-retailer", label: "Retailer Name", value: retailerName || "Not Given" },
-      { id: "grid-meter-check", label: "Meter Number", value: "MTR-10482" },
+      { id: "grid-meter-check", label: "Meter Number", value: "Not recorded" },
       { id: "grid-pole-check", label: "Pole Number", value: "Not supplied" },
       { id: "grid-lot-dp-check", label: "Lot/DP Number", value: lotDpNumber || "Not Given" },
     ] },
-    product: { description: "Check only the products recorded in the signed sale snapshot.", items: productChecklist },
-    price: { description: "Check the final signed price, payments and approvals.", items: [
-      { id: "price-total-check", label: "Total Price", value: `$${contractTotalPrice.toLocaleString("en-AU")}` },
-      { id: "price-stc-value-check", label: "STC Value", value: `$${contractStcValue.toLocaleString("en-AU")}` },
-      { id: "price-discount-check", label: "Discount Applied", value: `$${signedPriceDiscount.toLocaleString("en-AU")}` },
-      { id: "price-client-deposit", label: "Deposit", value: `$${clientDeposit.toLocaleString("en-AU")}` },
-      { id: "price-ofp-balance", label: "OFP Balance", value: `$${ofpBalance.toLocaleString("en-AU")}` },
-      { id: "price-total-extras", label: "Total Extras", value: `$${totalExtras.toLocaleString("en-AU")}` },
-      { id: "price-extra-discount", label: "Extras Included / Discount", value: `$${extraSummary.discountApplied.toLocaleString("en-AU")}` },
-      { id: "price-extra-balance", label: "Extra Balance", value: `$${extraBalance.toLocaleString("en-AU")}` },
-      { id: "price-final-ofp-balance", label: "Final OFP Balance", value: `$${finalOfpBalance.toLocaleString("en-AU")}` },
-      { id: "price-payment-check", label: "OFP Pay Mode", value: paymentMethod },
-      { id: "price-payment-notes", label: "Payment Notes", value: "Review payment update" },
-      ...(paymentMethod === "Finance" ? [
-        { id: "price-lender-check", label: "Finance Provider", value: financeProvider },
-        { id: "price-finance-status-check", label: "Finance Status", value: financeStatus },
-        { id: "price-application-number", label: "Application No", value: financeApplicationNo || "Awaiting" },
-      ] : []),
-    ] },
+    product: { description: "Check the products recorded in the signed sale.", items: signedSaleReview?.productFields ?? [] },
+    price: { description: "Check the final signed price and payment terms.", items: signedSaleReview?.priceFields ?? [] },
     documents: { description: "Check every document and installation instruction required for this sale.", items: [...requiredDocumentTypes.map((type) => ({ id: `document-${type.toLowerCase().replaceAll(" ", "-")}`, label: type, value: uploadedDocumentTypes.has(type) ? "Ready" : "Awaiting" })), { id: "document-site-instructions", label: "Site Instructions / Rep Advice", value: siteInstructions.trim() ? "Recorded" : "No instructions recorded" }] },
     activity: { description: "Client contact and follow-up history.", items: [] },
     submission: { description: "Complete the final handover checks before sending the sale.", items: [
@@ -848,8 +667,9 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const requiredProfileReviewItems = reviewSectionKeys.flatMap((key) => profileChecklists[key].items);
   const missingProfileReviewChecks = requiredProfileReviewItems.filter((item) => !profileSectionChecks[item.id]).map((item) => `${item.label}: ${item.value}`);
   const profileReviewChecksComplete = missingProfileReviewChecks.length === 0;
-  const managementApprovalItems = [...missingMandatoryDocuments, ...missingProfileReviewChecks, ...(!nmiValidationComplete ? [`NMI: ${nmiError}`] : []), ...(!financeApprovalComplete ? ["Finance approval"] : [])];
-  const reviewCompleteForApproval = profileReviewChecksComplete && mandatoryDocumentsComplete && nmiValidationComplete && financeApprovalComplete;
+  const hasVerifiedSaleReview = Boolean(signedSaleReview?.productFields.length && signedSaleReview?.priceFields.length);
+  const managementApprovalItems = [...(!hasVerifiedSaleReview ? ["Verified signed product and price details"] : []), ...missingMandatoryDocuments, ...missingProfileReviewChecks, ...(!nmiValidationComplete ? [`NMI: ${nmiError}`] : []), ...(!financeApprovalComplete ? ["Finance approval"] : [])];
+  const reviewCompleteForApproval = hasVerifiedSaleReview && contractSigned && profileReviewChecksComplete && mandatoryDocumentsComplete && nmiValidationComplete && financeApprovalComplete;
   const approvedSubmissionReady = reviewCompleteForApproval && repDeclaration;
   const activeSubmissionChecklist = profileChecklists[submissionReviewSection];
   const completedSubmissionChecks = activeSubmissionChecklist.items.filter((item) => profileSectionChecks[item.id]).length;
@@ -899,7 +719,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   }
 
   function reviewClientMeeting() {
-    if (clientRecordId.startsWith("SAMPLE-") || !meetingDate || meetingDate < currentSydneyDateInput() || !meetingTime || blockedClientMeetingSlots.has(meetingTime)) return;
+    if (!meetingDate || meetingDate < currentSydneyDateInput() || !meetingTime || blockedClientMeetingSlots.has(meetingTime)) return;
     const bookedAt = sydneyBusinessTime(meetingDate, meetingTime).toISOString();
     setPendingChange({
       title: "client meeting",
@@ -932,7 +752,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   function reviewSubmission(path: SubmissionPath) {
     const existing = savedProfiles.find(profile => profile.clientId === clientRecordId);
     const approved = path === "approved";
-    if (clientRecordId.startsWith("SAMPLE-") || existing?.submission?.path === "approved" || dealSubmitted ||
+    if (existing?.submission?.path === "approved" || dealSubmitted ||
       (approved ? !approvedSubmissionReady : reviewCompleteForApproval || !repDeclaration || manualApprovalRequested || existing?.submission?.path === "management")) return;
     const values = [{
         label: "Submission status",
@@ -993,11 +813,6 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   }
 
   function saveCurrentProfile(afterSave?: () => void) {
-    if (clientRecordId.startsWith("SAMPLE-")) {
-      setProfileSaveMessage("Sample client for layout review; no record was saved.");
-      afterSave?.();
-      return;
-    }
     if (!nmiValidationComplete) { setProfileSaveMessage(nmiError); return; }
     const existing = savedProfiles.find(profile => profile.clientId === clientRecordId);
     const baseline = existing ?? initialCriticalValues.current;
@@ -1066,9 +881,9 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     setProfileCreatedAt(profile.creationDate);
     setSelectedReviewDocumentName("");
     const workspace = loadRepWorkspace();
-    const lead = !profile.isSample && profile.leadId ? resolveProfileLead(profile.leadId, previewLeads, loadCreatedRepLeads(), workspace) : undefined;
+    const lead = profile.leadId ? resolveProfileLead(profile.leadId, [], loadCreatedRepLeads(), workspace) : undefined;
     setWorkspaceMeetings(workspace);
-    setRepActivityEntries(!profile.isSample && profile.leadId ? leadProfileActivity(profile.leadId) : []);
+    setRepActivityEntries(profile.leadId ? leadProfileActivity(profile.leadId) : []);
     setLeadBookedAt(lead?.bookDateTime);
     setLeadStatus(lead?.leadStatus ?? (profile.stage === "Nurture" ? "Nurture" : profile.stage === "Lost" ? "Rejected" : profile.stage === "Deal" ? "Approved" : "New Lead"));
     setSiteType(clientTypeFor(profile) ?? "");
@@ -1109,7 +924,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                 <>
                   <Field label="Company Name" required><input defaultValue="Yello Customer Pty Ltd" /></Field>
                   <Field label="Business Name"><input defaultValue="Yello Customer" /></Field>
-                  <Field label="Industry" required><select defaultValue="Warehouse">{industries.map((item) => <option key={item}>{item}</option>)}</select></Field>
+                  <Field label="Industry" required><select defaultValue=""><option value="">Select industry</option>{industries.map((item) => <option key={item}>{item}</option>)}</select></Field>
                   <Field label="Preferred Name" required><input value={clientName} onChange={(event) => setClientName(event.target.value)} /></Field>
                   <Field label="Legal Name" required><input value={legalClientName} onChange={(event) => setLegalClientName(event.target.value)} /><small>Verify against source document.</small></Field>
                   <Field label="Position"><select defaultValue="Director"><option>Director</option><option>Owner</option><option>Partner</option><option>CEO</option><option>Sole Trader</option><option>Other</option></select></Field>
@@ -1133,7 +948,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
           <div className="cp-form-grid">
             <Field label="System Type" required><select value={projectSystemType} onChange={(event) => setProjectSystemType(event.target.value as ContractSystemType)}>{contractSystemTypes.map((option) => <option key={option}>{option}</option>)}</select></Field>
             <Field label="Connection Type" required><select value={gridConnection} onChange={(event) => setGridConnection(event.target.value as GridConnection)}><option value="New Connect">New Connection</option><option value="Existing Connect">Existing Connection</option><option value="Upgrade Connect">Upgrade Connection</option><option value="Not Given">Not Given</option></select></Field>
-            <div className="cp-field"><span>Building Type<b aria-label="required">*</b></span>{siteType === "Residential" ? <details className="cp-multiselect cp-building-select" data-close-on-outside="true"><summary>{residentialBuildingType.length ? residentialBuildingType.join(", ") : "Select building type"}</summary><div>{residentialBuildingTypes.map((option) => <label key={option}><input type="checkbox" checked={residentialBuildingType.includes(option)} onChange={() => toggleResidentialBuildingType(option)} />{option}</label>)}</div></details> : <select defaultValue="Warehouse" aria-label="Building Type"><option>Warehouse</option><option>Petrol Station</option><option>Supermarket</option><option>Office Suite</option><option>Other</option></select>}</div>
+            <div className="cp-field"><span>Building Type<b aria-label="required">*</b></span>{siteType === "Residential" ? <details className="cp-multiselect cp-building-select" data-close-on-outside="true"><summary>{residentialBuildingType.length ? residentialBuildingType.join(", ") : "Select building type"}</summary><div>{residentialBuildingTypes.map((option) => <label key={option}><input type="checkbox" checked={residentialBuildingType.includes(option)} onChange={() => toggleResidentialBuildingType(option)} />{option}</label>)}</div></details> : <select defaultValue="" aria-label="Building Type"><option value="">Select building type</option><option>Warehouse</option><option>Petrol Station</option><option>Supermarket</option><option>Office Suite</option><option>Other</option></select>}</div>
             <Field label="Strata Managed" required hint={torrensTitleSelected ? "Not applicable for Torrens Title" : undefined}>{torrensTitleSelected ? <div className="cp-strata-locked"><strong>No</strong></div> : <select value={strataManagedChoice} onChange={(event) => setStrataManagedChoice(event.target.value as StrataManagedChoice)}><option value="" disabled>Select Yes or No</option><option value="Yes">Yes — Strata approval required</option><option value="No">No</option></select>}</Field>
             <Field label="Phase Type" required><select value={phaseType} onChange={(event) => setPhaseType(event.target.value)}><option value="">Select</option><option>One - Phase</option><option>Two - Phase</option><option>Three - Phase</option><option>Unsure</option></select></Field>
             <Field label="Roof Type" required><select><option>Tile</option><option>Tile - Terracotta</option><option>Tile - Spanish</option><option>Metal</option><option>Metal - Klip Lock</option><option>Metal Flat</option><option>Metal - Tilt</option><option>Metal Unsure</option><option>Concrete</option></select></Field>
@@ -1173,65 +988,16 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
           </div></>
         );
       case "product":
-        return (
-          <><div className="cp-section-intro"><div><span>Step 05</span><h2>Products</h2><p>Products recorded in the signed contract.</p></div><em>Signed contract source</em></div>
-          <div className="cp-contract-source"><div><span>SIGNED CONTRACT SOURCE</span><h3>YEG-001245 · Version 1</h3><p>Current inventory or pricelist changes will not alter this signed record.</p></div><div className="cp-contract-data"><article><b>Contract Status</b><strong>Signed</strong></article><article><b>Signed Contract Date</b><strong>18 Oct 2026</strong></article><article><b>Signed Contract Month</b><strong>October</strong></article><article><b>Signed Contract Year</b><strong>2026</strong></article></div></div>
-          <div className="cp-system-type"><div><span>CONTRACT CONTROL FIELD</span><h3>System Type</h3><p>Captured from the signed sale. Product rows are controlled by the exact products sold, not this label alone.</p></div><strong>{contractSystemType}</strong><em>Read only</em></div>
-          <div className="cp-product-groups">
-            {showPvProducts && <section><header><span>PANELS</span><strong>Included in signed contract</strong></header><div><ReadOnlyField label="System Size" value="10.35 kW"/><ReadOnlyField label="No Of Panels" value={String(contractPanelCount)}/><ReadOnlyField label="Panel Model No" value="Contract Model No"/><ReadOnlyField label="Panel Brand" value="Talesun"/></div></section>}
-            {showBatteryProducts && <section><header><span>BATTERY</span><strong>Included in signed contract</strong></header><div><ReadOnlyField label="Battery Size" value={`${contractBatterySizeKwh} kWh`}/><ReadOnlyField label="No Of Battery" value={String(batteryUnitCount)}/><ReadOnlyField label="Model No" value="Contract Model No"/><ReadOnlyField label="Battery Brand" value="Pylontech"/></div></section>}
-            {showInverterProducts && <section><header><span>INVERTERS</span><strong>{contractInverters.length} products from signed contract</strong></header><div className="cp-inverter-list">{contractInverters.map((inverter, index) => <article key={`${inverter.brand}-${inverter.size}-${index}`}><b>Inverter {index + 1}</b><div><ReadOnlyField label="Inverter Size" value={inverter.size}/><ReadOnlyField label="Inverter Type" value={inverter.type}/><ReadOnlyField label="No Of Inverter" value="1"/><ReadOnlyField label={`Inverter ${index + 1} Brand`} value={inverter.brand}/><ReadOnlyField label="Inverter Model No" value={inverter.modelNo}/><ReadOnlyField label="Inverter Phase Type" value={inverter.phaseType}/></div></article>)}</div></section>}
-            {showRackingProducts && <section><header><span>RACKING SYSTEM</span><strong>Included in signed contract</strong></header><div><ReadOnlyField label="Racking System" value="Metal Kit"/><ReadOnlyField label="No Of Rails" value={String(railCount)}/><ReadOnlyField label="No Of Racking Kits" value={String(rackingKitCount)}/><ReadOnlyField label="Racking Brand Name" value="Antai"/></div></section>}
-            {showCabinetStorage && <section><header><span>CABINET</span><strong>Included in signed contract</strong></header><div><ReadOnlyField label="Cabinet Size" value="80 kWh"/><ReadOnlyField label="No Of Cabinet" value="1"/><ReadOnlyField label="Cabinet Model No" value="Contract Model No"/><ReadOnlyField label="Cabinet Brand" value="KSTAR"/></div></section>}
-            {showEvCharger && <section><header><span>EV CHARGER</span><strong>Included in signed contract</strong></header><div><ReadOnlyField label="EV Charger Size" value="22 kW"/><ReadOnlyField label="No Of EV Charger" value="1"/><ReadOnlyField label="EV Charger Model No" value="Contract Model No"/><ReadOnlyField label="EV Charger Brand" value="FoxESS"/></div></section>}
-          </div>
-          <div className="cp-product-change-log"><div><span>PRODUCT CHANGE RECORD</span><h3>Was Product Changed?</h3><p>Management controls product changes through Approvals. The rep can view the result but cannot edit this record.</p></div><article><b>Status</b><strong>{productChangeApprovalStatus === "Approved" ? "Yes" : "No"}</strong><small>{productChangeApprovalStatus === "Approved" ? "Approved product change recorded" : "Original signed products remain active"}</small></article><article><b>Approval</b><strong>{productChangeApprovalStatus}</strong><small>Decision is controlled in Product Change Approvals</small></article><Link href="/approvals">View Approvals →</Link></div>
-          </>
-        );
-      case "price":
-        return (
-          <><div className="cp-section-intro"><div><span>Step 06</span><h2>Price</h2><p>Contract price and payment details.</p></div><em>Signed contract values</em></div>
-          <div className="cp-price-workbench">
-            <section className="cp-price-summary">
-              <header><div><span>SIGNED PRICE</span><h3>Out-of-Pocket Balance</h3></div><strong>System Price</strong></header>
-              <div className="cp-price-lines" role="table" aria-label="Signed price reconciliation">
-                <div role="row"><span role="cell">Total Price</span><strong role="cell">${contractTotalPrice.toLocaleString("en-AU")}</strong></div>
-                <div role="row"><span role="cell">STC Value</span><strong role="cell">${contractStcValue.toLocaleString("en-AU")}</strong></div>
-                <div role="row"><span role="cell">Discount Applied</span><strong role="cell">${signedPriceDiscount.toLocaleString("en-AU")}</strong></div>
-                <div role="row"><span role="cell">Deposit</span><strong role="cell">${clientDeposit.toLocaleString("en-AU")}</strong></div>
-              </div>
-              <footer><span>OFP BALANCE</span><strong>${ofpBalance.toLocaleString("en-AU")}</strong></footer>
-            </section>
-            <section className="cp-price-summary cp-extra-summary">
-              <header><div><span>CONTRACT EXTRAS</span><h3>Extras Balance</h3></div><strong>{contractExtras.length} Extras</strong></header>
-              <div className="cp-price-lines" role="table" aria-label="Extras price reconciliation">
-                <div role="row"><span role="cell">Total Extras</span><strong role="cell">${totalExtras.toLocaleString("en-AU")}</strong></div>
-                <div role="row"><span role="cell">Extras Included / Discount</span><strong role="cell">${extraSummary.discountApplied.toLocaleString("en-AU")}</strong></div>
-              </div>
-              <div className="cp-extra-items">{contractExtras.map((extra) => <span key={extra.id}><b>{extra.name}</b><em>{extra.quantity} × ${extra.unitSaleValue.toLocaleString("en-AU")} · {extra.treatment}</em></span>)}</div>
-              <footer><span>EXTRA BALANCE</span><strong>${extraBalance.toLocaleString("en-AU")}</strong></footer>
-            </section>
-            <section className="cp-price-combined"><article><span>OFP Balance</span><strong>${ofpBalance.toLocaleString("en-AU")}</strong></article><b>+</b><article><span>Extra Balance</span><strong>${extraBalance.toLocaleString("en-AU")}</strong></article><article className="final"><span>Final OFP Balance</span><strong>${finalOfpBalance.toLocaleString("en-AU")}</strong></article></section>
-          </div>
-          <div className="cp-grid-pairs cp-payment-details">
-            <ReadOnlyField label="OFP Pay Mode" value={paymentMethod} note="Captured from the signed contract · read only" />
-            <ReadOnlyField label="Payment Notes" value="No payment notes recorded" note="Captured from the signed contract · read only" />
-          </div>
-          {paymentMethod === "Finance" && <section className="cp-finance-panel">
-            <header><div><span>FINANCE UPDATE</span><h3>Track the Finance Application.</h3><p>Changing this status creates a dated Activity Log entry and triggers the matching Finance/Admin update.</p></div><em>{financeStatus}</em></header>
-            <div className="cp-finance-body">
-              <Field label="Finance Provider" required hint="Use the provider confirmed for this application."><select value={financeProvider} onChange={(event) => setFinanceProvider(event.target.value as FinanceProvider)}>{financeProviders.map((provider) => <option key={provider}>{provider}</option>)}</select></Field>
-              <Field label="Finance Status" required hint="Select one current status."><div className="cp-finance-statuses">{(["Pending", "Applied", "Not Applied", "Rejected", "New Vendor", "Approved"] as FinanceStatus[]).map((status) => <label key={status}><input type="radio" name="finance-status" checked={financeStatus === status} onChange={() => setFinanceStatus(status)} /><span>{status}</span></label>)}</div></Field>
-              <Field label="Application No" required={!["Not Applied", "New Vendor"].includes(financeStatus)} hint={financeStatus === "New Vendor" ? "A Finance/Admin task will be created to establish the vendor before an application number is required." : undefined}><input value={financeApplicationNo} onChange={(event) => setFinanceApplicationNo(event.target.value)} placeholder="Enter application number" /></Field>
-            </div>
-            <footer><b>Automation ready</b><span>{financeStatus === "New Vendor" ? "Create a New Vendor task for Finance/Admin and keep the deal awaiting finance setup." : `Record ${financeProvider} Finance Status: ${financeStatus}${financeApplicationNo ? ` · Application ${financeApplicationNo}` : ""} in Client History and notify Finance/Admin.`}</span></footer>
-          </section>}
-          <div className="cp-privacy-note"><b>Management protection is active.</b><span>Internal cost, margin floors and commission logic are not shown in the rep view.</span></div></>
-        );
+      case "price": {
+        const details = profileChecklists[activeSection];
+        return <><div className="cp-section-intro"><div><h2>{activeSection === "product" ? "Products" : "Price"}</h2><p>{details.description}</p></div></div>
+          {details.items.length ? <div className="cp-grid-pairs">{details.items.map(item => <ReadOnlyField key={item.id} label={item.label} value={item.value} />)}</div>
+            : <p role="status">Awaiting verified details from the signed sale.</p>}</>;
+      }
       case "documents":
         return (
           <><div className="cp-section-intro"><div><span>Step 04</span><h2>Documents</h2><p>Client, site and signed-contract files.</p></div><em>Rep editable</em></div>
-           <div className="cp-upload-grid"><div className="cp-upload"><input id="profile-file" type="file" multiple onChange={acceptFiles}/><label htmlFor="profile-file"><b>Upload Selected Files</b><span>Rename each file before uploading: Preferred Name - Document Type - Number.</span><small>Examples: {firstName || "Aaron"} - Design · {firstName || "Aaron"} - Meter 1 · {firstName || "Aaron"} - Meter 2</small></label>{fileError && <p role="alert">{fileError}</p>}</div><div className="cp-document-types"><header><div><span>Accepted Document Labels</span><small>These are upload results, not selections. A label turns green after its matching file is uploaded.</small></div><b>{documents.length} files attached</b></header><div className="cp-document-columns">{documentTypeColumns.map((column, columnIndex) => <div className="cp-document-column" key={columnIndex === 0 ? "frequent" : "other"}>{column.map((type) => { const uploaded = uploadedDocumentTypes.has(type.label); return <div key={type.label} className={`cp-document-status ${uploaded ? "uploaded" : ""}`}><span aria-hidden="true">{uploaded ? "✓" : "○"}</span><strong>{type.label}</strong><em>{uploaded ? "Uploaded" : "Awaiting upload"}</em></div>; })}</div>)}</div></div></div>
+           <div className="cp-upload-grid"><div className="cp-upload"><input id="profile-file" type="file" multiple onChange={acceptFiles}/><label htmlFor="profile-file"><b>Upload Selected Files</b><span>Rename each file before uploading: Preferred Name - Document Type - Number.</span></label>{fileError && <p role="alert">{fileError}</p>}</div><div className="cp-document-types"><header><div><span>Accepted Document Labels</span><small>These are upload results, not selections. A label turns green after its matching file is uploaded.</small></div><b>{documents.length} files attached</b></header><div className="cp-document-columns">{documentTypeColumns.map((column, columnIndex) => <div className="cp-document-column" key={columnIndex === 0 ? "frequent" : "other"}>{column.map((type) => { const uploaded = uploadedDocumentTypes.has(type.label); return <div key={type.label} className={`cp-document-status ${uploaded ? "uploaded" : ""}`}><span aria-hidden="true">{uploaded ? "✓" : "○"}</span><strong>{type.label}</strong><em>{uploaded ? "Uploaded" : "Awaiting upload"}</em></div>; })}</div>)}</div></div></div>
           <section className="cp-site-instructions"><header><div><span>INSTALLATION HANDOVER</span><h3>Site Instructions / Rep Advice</h3><p>Record access, placement, client requests and anything the installation team must know.</p></div><b>{siteInstructions.trim() ? "Instructions recorded" : "Awaiting instructions"}</b></header><textarea value={siteInstructions} onChange={(event) => setSiteInstructions(event.target.value)} placeholder="Example: preferred battery location, access times, pets, gates, parking, roof concerns or commitments made to the client." /><small>This note stays with the client Documents record and carries into Sale Submission.</small></section>
           <div className="cp-file-list">{documents.map((file, index) => <article key={`${file.name}-${index}`}><b>{file.name.split(".").pop()?.toUpperCase()}</b><div><strong>{file.name}</strong><span>{file.label} · Linked to {clientRecordId}</span></div><em>Ready</em></article>)}</div></>
         );
@@ -1349,7 +1115,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   }
 
   if (selectionState === "loading") return <main><p role="status">Opening client profile…</p></main>;
-  if (selectionState === "missing") return <main><h1>Lead not found</h1><Link href="/lead-management">Return to Lead Management</Link></main>;
+  if (selectionState === "missing") return <main><h1>{salesSubmissionMode ? "Select a client to submit a sale" : "Client record unavailable"}</h1><Link href="/client-profile">Open Client Register</Link></main>;
 
   return (
     registerOpen && !salesSubmissionMode ? <main className="cp-app cp-register-app cp-profile-theme">
@@ -1362,7 +1128,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
       <section className="cp-workspace">
         <header className="cp-topbar"><div><span>SALES MATRIX</span><strong>Client Profile</strong></div></header>
         <div className="cp-content cp-register-content">
-          <section className="cp-register-hero"><div><h1>Client Register</h1><p>Profiles are filed under Preferred Name.</p></div></section>
+          <section data-crm-hero className="crm-workspace-hero cp-register-hero"><div><h1>Client Register</h1><p>Profiles are filed under Preferred Name.</p></div></section>
           <div className="cp-client-directory">
             <section className="cp-client-summary" aria-labelledby="cp-my-clients">
             <header><h2 id="cp-my-clients">MY CLIENTS</h2></header>
@@ -1379,9 +1145,10 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
             }}>
               <label className="cp-client-search-box"><span>Search Clients</span><input type="search" value={draftQuery} onChange={event => setDraftQuery(event.target.value)} placeholder="Search by Client Name, Phone No, Address or Suburb" /></label>
               <details ref={monthFilter} className="cp-month-filter" data-close-on-outside="true" data-selection="multiple">
-                <summary><span>Month</span><strong>{selectedMonthLabels.length > 1 ? `${selectedMonthLabels.length} selected` : selectedMonthLabels[0] ?? "Select months"}</strong></summary>
+                <summary><span>Month</span><strong>{selectedMonthLabels.length === registerMonths.length ? "All Months" : selectedMonthLabels.length > 1 ? `${selectedMonthLabels.length} selected` : selectedMonthLabels[0] ?? "Select months"}</strong></summary>
                 <div className="cp-month-options" role="group" aria-label="Months">
-                  {registerMonths.map(({ key, label }) => <label key={key}>
+                  <label><input type="checkbox" checked={selectedDraftMonths.length === registerMonths.length} onChange={event => setDraftMonths(event.target.checked ? registerMonths.map(month => month.value) : [])} /><span>All Months</span></label>
+                  {registerMonths.map(({ value: key, label }) => <label key={key}>
                     <input type="checkbox" checked={selectedDraftMonths.includes(key)} onChange={event => {
                       const checked = event.target.checked;
                       setDraftMonths(current => {
@@ -1398,9 +1165,9 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                 <option value="">All client types</option>
                 {clientTypes.map(type => <option key={type}>{type}</option>)}
               </select></label>
-              <label className="cp-search-year"><span>Year Won</span><select value={draftYear} onChange={event => setDraftYear(event.target.value)}>
+              <label className="cp-search-year"><span>Year</span><select value={draftYear} onChange={event => setDraftYear(event.target.value)}>
                 <option value="All">All Years</option>
-                {Array.from(new Set(["2026", "2027", "2028", "2029", "2030", ...registerProfiles.flatMap(profile => profile.wonAt ? [profile.wonAt.slice(0, 4)] : [])])).sort().map(year => <option key={year}>{year}</option>)}
+                {registerYears(registerProfiles.map(profile => profile.creationDate)).map(year => <option key={year}>{year}</option>)}
               </select></label>
               <button className="primary" type="submit" disabled={!selectedDraftMonths.length}>Submit</button>
               <button className="secondary" type="button" onClick={() => {
@@ -1413,7 +1180,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
             </form>
             <section className="cp-client-records" aria-label="Client register">
             <div className="cp-register-table" role="region" aria-label="Scrollable client register" tabIndex={0}>
-              <table aria-label="Client profiles">
+              <table className="crm-front-register" aria-label="Client profiles">
                 <colgroup><col className="cp-client-column" /><col span={7} /></colgroup>
                 <thead><tr>{["Client Name", "Client ID", "Status", "System Type", CLIENT_TYPE_LABEL, "Creation Log", "Last Update", "View Details"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
                 <tbody>{visibleRegisterProfiles.map((profile) => {
@@ -1443,7 +1210,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                           : <span key={contact.label} aria-label={`${contact.label} unavailable`} role="img" title={`${contact.label} unavailable`}>{contact.icon}</span>)}
                       </div>
                     </div></th>
-                    <td>{profile.isSample ? <span title="No Client ID assigned" aria-label="No Client ID assigned">—</span> : profile.clientId}</td>
+                    <td>{profile.clientId}</td>
                     <td><span className={`cp-value-badge cp-stage ${profile.stage.toLowerCase()}`}>{profile.stage === "Sale" ? "Won" : profile.stage}</span></td>
                     <td><span className="cp-value-badge cp-classification-badge" title={profile.systemType}><span>{profile.systemType}</span></span></td>
                     <td><span className="cp-value-badge cp-classification-badge">
@@ -1473,7 +1240,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
       <section className="cp-workspace">
         <header className={`cp-topbar ${bookingOpen ? "focused" : ""}`}><div><span>{salesSubmissionMode ? "SALE SUBMISSION" : "CLIENT PROFILE"}</span><strong>{salesSubmissionMode ? "Review and submit the signed order." : `Preferred Name · ${clientName || "New Client"}`}</strong></div></header>
         <div className="cp-content">
-          <section className="cp-hero">
+          <section data-crm-hero className="crm-workspace-hero cp-hero">
             <div><span>{leadStatus.toUpperCase()} · {salesSubmissionMode ? "SIGNED ORDER REVIEW" : leadBookedAt ? "MEETING BOOKED" : "CLIENT RECORD"}</span><h1>{salesSubmissionMode ? legalClientName : clientName}</h1><p>{salesSubmissionMode ? "Legal Name from the source document · check the signed sale information before handover." : `${clientRecordId} · ${selectedLeadId}`}</p></div>
           </section>
 

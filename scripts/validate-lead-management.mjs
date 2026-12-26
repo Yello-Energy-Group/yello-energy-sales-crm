@@ -40,7 +40,7 @@ for (const metric of ["Total Leads", "New Leads", "Approved Leads", "Rejected Le
 }
 
 assert.ok(page.includes("Generate Report"), "The register must generate a report from the filtered lead set");
-assert.ok(page.includes("Adjust View"), "The reporting period must apply through Adjust View");
+assert.ok(page.includes("adjustView();") && page.includes("RegisterPeriodSelects"), "The reporting period must apply through Submit");
 assert.ok(page.includes('type="date"'), "The register must provide a reporting period");
 assert.ok(page.includes("Open record"), "Client Name must open the linked client record");
 assert.ok(page.includes("Roof Type, Phase Type, Height"), "The view must explain that site detail stays in the linked client record");
@@ -48,7 +48,7 @@ assert.ok(page.includes("Lead ID, client, company, phone or email"), "Search mus
 assert.ok(page.includes("Rep Name"), "Management must be able to filter by rep");
 assert.ok(page.includes("<option>All</option>"), "The Rep Name filter must include All");
 assert.ok(page.includes('"Vick"'), "The Rep Name filter must include Vick");
-for (const control of ["Search Leads", "Rep Name", "From", "To", "Adjust View", "Create Lead", "Clear", "Generate Report"]) {
+for (const control of ["Search Leads", "Rep Name", "From", "To", "Submit", "Create Lead", "Clear", "Generate Report"]) {
   assert.ok(page.includes(control), `Missing Lead Management control: ${control}`);
 }
 const filterPanel = page.slice(page.indexOf("styles.filterPanel"), page.indexOf("styles.actionRow"));
@@ -56,18 +56,17 @@ assert.ok(filterPanel.indexOf("Search Leads") < filterPanel.indexOf("From"), "Se
 assert.ok(filterPanel.indexOf("From") < filterPanel.indexOf("To"), "To must follow From");
 assert.ok(filterPanel.indexOf("To") < filterPanel.indexOf("Rep Name"), "Rep Name must follow To");
 const actionRow = page.slice(page.indexOf("styles.actionRow"), page.indexOf("styles.resultBar"));
-for (const control of ["Adjust View", "Clear", "Generate Report", "Create Lead"]) {
+for (const control of ["Submit", "Clear", "Generate Report", "Create Lead"]) {
   assert.ok(actionRow.includes(control), `Missing action-grid control: ${control}`);
 }
-assert.ok(actionRow.indexOf("Adjust View") < actionRow.indexOf("Clear"), "Clear must sit to the right of Adjust View");
+assert.ok(actionRow.indexOf("Submit") < actionRow.indexOf("Clear"), "Clear must sit to the right of Submit");
 assert.ok(actionRow.indexOf("Generate Report") < actionRow.indexOf("Create Lead"), "Create Lead must sit to the right of Generate Report");
 assert.ok(page.includes("Need Attention"), "The rep-facing automation label must be Need Attention");
 assert.ok(page.includes("Rep Quick Report"), "The rep quick report must remain visible above the lead register");
 assert.ok(page.includes("teamAllocationSummary"), "The persistent rep report must include all reps for the applied period");
 assert.ok(page.includes("repQuickBoard"), "The rep report must keep the approved team allocation layout");
 assert.ok(page.includes("teamRepSlots"), "The rep report must keep the approved rep positions and open user slots");
-assert.equal((page.match(/clientName: "Demo (?:Residential|Commercial) \d{2}"/g) ?? []).length, 10, "The preview must include ten clearly generic demonstration leads");
-assert.ok(page.includes('clientName: "Demo Residential 07"'), "The default Residential register must contain more than ten rows so internal scrolling can be checked");
+assert.doesNotMatch(page, /clientName: "Demo (?:Residential|Commercial)/, "The operational register must exclude demonstration leads.");
 assert.ok(!page.includes("See the Whole Picture."), "The redundant top title must stay removed");
 assert.ok(!page.includes("globalSearch"), "Lead search belongs in the register controls, not the removed top bar");
 assert.ok(css.includes("max-height: 620px") && css.includes("scrollbar-gutter: stable"), "The register must show a ten-row working area before internal scrolling");
