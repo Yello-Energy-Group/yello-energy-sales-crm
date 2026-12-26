@@ -262,6 +262,11 @@ function formatAustralianDateTime(value: string | null) {
   }).format(new Date(value));
 }
 
+function latestTimestamp(...values: (string | null | undefined)[]) {
+  return values.reduce<string | null>((latest, value) =>
+    value && Number.isFinite(Date.parse(value)) && (!latest || Date.parse(value) > Date.parse(latest)) ? value : latest, null);
+}
+
 function leadProfileActivity(leadId: string): RepActivityEntry[] {
   return loadLeadWorkEntries().filter(entry => entry.leadId === leadId).map((entry): RepActivityEntry => ({
     id: entry.id,
@@ -550,12 +555,12 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   }, [salesSubmissionMode]);
 
   useEffect(() => {
-    const refresh = () => setProfileHistory(readClientProfileHistory(clientRecordId));
+    const refresh = () => setProfileHistory(readClientProfileHistory());
     refresh();
     const onStorage = (event: StorageEvent) => { if (!event.key || event.key === clientProfileStorageKey) refresh(); };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [clientRecordId]);
+  }, []);
 
   const activeIndex = sections.findIndex((section) => section.key === activeSection);
   const blockedClientMeetingSlots = useMemo(() => new Map(Object.values(workspaceMeetings).flatMap((lead) => {
@@ -623,7 +628,9 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     : leadStatus === "Rejected" ? "Lost"
     : leadStatus === "Approved" ? "Deal"
     : "Leads";
-  const latestClientActivity = repActivityEntries[0]?.createdAt ?? leadBookedAt ?? null;
+  const latestClientActivity = latestTimestamp(repActivityEntries[0]?.createdAt, workspaceMeetings[selectedLeadId]?.lastContactAt);
+  const currentProfileHistory = profileHistory.filter(entry => entry.profile.clientId === clientRecordId);
+  const lastProfileUpdate = useMemo(() => new Map([...profileHistory].reverse().map(entry => [entry.profile.clientId, entry.at])), [profileHistory]);
   const currentProfileSummary: ClientProfileSummary = {
     clientId: clientRecordId,
     leadId: selectedLeadId,
@@ -879,7 +886,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
 
   function refreshAfterSave(next: ClientProfileSummary[]) {
     setSavedProfiles(next);
-    setProfileHistory(readClientProfileHistory(clientRecordId));
+    setProfileHistory(readClientProfileHistory());
   }
 
   function reviewSubmission(path: SubmissionPath) {
@@ -1209,7 +1216,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
             </div>
             <section className="cp-rep-activity-history cp-profile-history" aria-label="Profile change history">
               <header><h3>Profile Change History</h3></header>
-              {profileHistory.length ? <div>{profileHistory.map(entry => <article key={entry.id}>
+              {currentProfileHistory.length ? <div>{currentProfileHistory.map(entry => <article key={entry.id}>
                 <time dateTime={entry.at}>{formatAustralianDateTime(entry.at)}</time>
                 <strong>{entry.actor} · {entry.profile.clientId}</strong>
                 <p>{entry.previous ? "Updated" : "Saved"} {entry.changes?.map(change => change.label).join(", ") || "client profile"}</p>
@@ -1315,7 +1322,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
       <section className="cp-workspace">
         <header className="cp-topbar"><div><span>SALES MATRIX</span><strong>Client Profile</strong></div></header>
         <div className="cp-content cp-register-content">
-          <section className="cp-register-hero"><div><h1>Client Register</h1><p>Profiles are filed under Preferred Name.</p></div><Link className="cp-calendar-link" href="/rep-leads?view=calendar">▦ Calendar View</Link></section>
+          <section className="cp-register-hero"><div><h1>Client Register</h1><p>Profiles are filed under Preferred Name.</p></div></section>
           <section className="cp-register-panel">
             <header><h2>MY CLIENTS</h2></header>
             <nav className="cp-register-statuses" aria-label="Filter clients by status"><div>{([['All', 'All Status'], ['Leads', 'Active Leads'], ['Deal', 'Active Deals'], ['Sale', 'Won Deals'], ['Nurture', 'Nurture'], ['Lost', 'Lost']] as const).map(([stage, label]) => <button key={stage} type="button" aria-pressed={registerStage === stage} className={registerStage === stage ? "active" : ""} onClick={() => { setRegisterStage(stage); setRegisterPage(1); }}><span>{label}</span><strong>{stage === "All" ? matchingProfiles.length : matchingProfiles.filter(profile => profile.stage === stage).length}</strong></button>)}</div></nav>
@@ -1340,7 +1347,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
             <div className="cp-register-table" role="region" aria-label="Scrollable client register" tabIndex={0}>
               <table aria-label="Client profiles">
                 <colgroup><col className="cp-client-column" /><col span={7} /></colgroup>
-                <thead><tr>{["Client Name / Contact", "System", "Client ID", "Status", "Creation Date", "Last Notes", "Lead Activity", "View Details"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                <thead><tr>{["Client Name", "Client ID", "Status", "System Type", "Last Activity", "Creation Log", "Last Update", "View Details"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
                 <tbody>{visibleRegisterProfiles.map((profile) => {
                   const name = profile.preferredName || "New Client";
                   const phoneValue = profile.phone?.trim() ?? "";
@@ -1349,6 +1356,9 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                   const email = profile.email?.trim() ?? "";
                   const emailHref = /^[^@\s]+@[^@\s]+$/.test(email) ? "mailto:" + email.split("@").map(encodeURIComponent).join("@") : "";
                   const fullAddress = [profile.address, profile.suburb, profile.postcode].map(part => part?.trim()).filter(Boolean).join(" ");
+                  const recordLead = profile.leadId ? workspaceMeetings[profile.leadId] : undefined;
+                  const lastActivity = latestTimestamp(profile.lastActivity, recordLead?.lastContactAt);
+                  const lastUpdate = latestTimestamp(lastProfileUpdate.get(profile.clientId), recordLead?.lastUpdatedAt);
                   const openClient = () => void admitSelection(() => openSavedProfile(profile));
                   const contacts: ClientContact[] = [
                     { label: "Call", icon: "☎", value: phoneValue, href: hasPhone ? `tel:${phone}` : "", action: "Call number" },
@@ -1365,12 +1375,12 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                           : <span key={contact.label} aria-label={`${contact.label} unavailable`} role="img" title={`${contact.label} unavailable`}>{contact.icon}</span>)}
                       </div>
                     </div></th>
-                    <td><span className="cp-value-badge cp-system-badge" title={profile.systemType}><span>{profile.systemType}</span></span></td>
                     <td>{profile.isSample ? <span title="No Client ID assigned" aria-label="No Client ID assigned">—</span> : profile.clientId}</td>
                     <td><span className={`cp-value-badge cp-stage ${profile.stage.toLowerCase()}`}>{profile.stage === "Sale" ? "Won" : profile.stage}</span></td>
+                    <td><span className="cp-value-badge cp-system-badge" title={profile.systemType}><span>{profile.systemType}</span></span></td>
+                    <td>{lastActivity ? <time dateTime={lastActivity}>{formatAustralianDateTime(lastActivity)}</time> : <span aria-label="No activity recorded">—</span>}</td>
                     <td><time dateTime={profile.creationDate}>{formatAustralianDateTime(profile.creationDate)}</time></td>
-                    <td><span className="cp-note-preview" title={profile.lastNote}>{profile.lastNote}</span></td>
-                    <td>{profile.lastActivity ? <time dateTime={profile.lastActivity}>{formatAustralianDateTime(profile.lastActivity)}</time> : "No activity recorded"}</td>
+                    <td>{lastUpdate ? <time dateTime={lastUpdate}>{formatAustralianDateTime(lastUpdate)}</time> : <span aria-label="No update recorded">—</span>}</td>
                     <td><button className="cp-open-client" type="button" onClick={openClient} aria-label={`View Client Details · ${name}`}>View details →</button></td>
                   </tr>;
                 })}{!filteredRegisterProfiles.length && <tr><td className="cp-register-empty" colSpan={8}>No client profile matches this search.</td></tr>}</tbody>

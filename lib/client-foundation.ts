@@ -63,9 +63,9 @@ export function readSavedProfiles<T extends FoundationProfile>(): T[] {
   }
 }
 
-export function readClientProfileHistory(clientId: string) {
+export function readClientProfileHistory(clientId?: string) {
   try {
-    return readProfileRegister().revisions.filter(entry => entry.profile.clientId === clientId).reverse();
+    return readProfileRegister().revisions.filter(entry => !clientId || entry.profile.clientId === clientId).reverse();
   } catch {
     return [];
   }

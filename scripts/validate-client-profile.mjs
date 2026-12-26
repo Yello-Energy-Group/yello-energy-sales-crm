@@ -27,9 +27,7 @@ for (const label of ["Client", "Project", "Grid", "Documents", "Product", "Price
   assert.ok(source.includes(`short: "${label}"`), `Missing Client Profile tab: ${label}`);
 }
 
-for (const registerField of ["Client Name / Contact", "System", "Client ID", "Status", "Creation Date", "Last Notes", "Lead Activity", "View Details"]) {
-  assert.ok(source.includes(registerField), `Client register is missing ${registerField}`);
-}
+assert.ok(source.includes('["Client Name", "Client ID", "Status", "System Type", "Last Activity", "Creation Log", "Last Update", "View Details"]'), "Client register columns must follow the approved order.");
 
 assert.ok(source.includes("Profiles are filed under Preferred Name"), "Preferred Name must be the operational profile identity.");
 assert.ok(source.includes("Legal Name from the source document"), "Sales Submission must identify the client by verified Legal Name.");
@@ -37,7 +35,7 @@ assert.ok(source.includes("clientProfileStorageKey") && source.includes("saveCur
 assert.ok(source.includes("registerQuery") && source.includes("filteredRegisterProfiles"), "Client register search must filter profiles.");
 assert.ok(!source.includes("Create Client Profile") && !source.includes("beginClientProfile"), "Client Register must not allow direct Client Profile creation.");
 assert.ok(!source.includes("+ Create New Lead"), "The Client Register banner should leave lead creation to the sidebar.");
-assert.ok(source.includes('href="/rep-leads?view=calendar"') && source.includes("Calendar View"), "Client Register must link directly to the rep Calendar view.");
+assert.ok(!source.includes("Calendar View"), "The Client Register banner should leave the Calendar to its workspace.");
 assert.ok(source.includes("Search by Client Name, Phone No, Address or Suburb"), "Client register must explain its approved search fields.");
 assert.ok(!source.includes('placeholder="Search client, lead or deal"'), "Client search must not be repeated inside an individual profile.");
 assert.ok(!source.includes('aria-label="Notifications"'), "Notifications remain deferred until the connected workflow is finalised.");
