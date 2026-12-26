@@ -256,8 +256,8 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-register-table thead th {
   border: 1px solid transparent;
   font-weight: 750;
 }
-.cp-system-badge { border-color: var(--cp-control-line); color: var(--cp-accent-deep); background: var(--cp-accent-tint); }
-.cp-system-badge > span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cp-classification-badge { border-color: var(--cp-control-line); color: var(--cp-accent-deep); background: var(--cp-accent-tint); }
+.cp-classification-badge > span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cp-stage { color: #524540; background: #eee9e6; }
 .cp-stage.deal { color: var(--cp-accent-deep); background: color-mix(in srgb, var(--cp-accent) 15%, white); }
 .cp-stage.sale { color: #205540; background: #e3f1e9; }

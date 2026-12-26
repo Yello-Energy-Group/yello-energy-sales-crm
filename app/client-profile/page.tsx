@@ -1426,6 +1426,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                   const fullAddress = [profile.address, profile.suburb, profile.postcode].map(part => part?.trim()).filter(Boolean).join(" ");
                   const recordLead = profile.leadId ? workspaceMeetings[profile.leadId] : undefined;
                   const lastUpdate = latestTimestamp(lastProfileUpdate.get(profile.clientId), recordLead?.lastUpdatedAt);
+                  const clientType = clientTypeFor(profile);
                   const openClient = () => void admitSelection(() => openSavedProfile(profile));
                   const contacts: ClientContact[] = [
                     { label: "Call", icon: "☎", value: phoneValue, href: hasPhone ? `tel:${phone}` : "", action: "Call number" },
@@ -1444,8 +1445,10 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                     </div></th>
                     <td>{profile.isSample ? <span title="No Client ID assigned" aria-label="No Client ID assigned">—</span> : profile.clientId}</td>
                     <td><span className={`cp-value-badge cp-stage ${profile.stage.toLowerCase()}`}>{profile.stage === "Sale" ? "Won" : profile.stage}</span></td>
-                    <td><span className="cp-value-badge cp-system-badge" title={profile.systemType}><span>{profile.systemType}</span></span></td>
-                    <td>{clientTypeFor(profile) ?? <span aria-label="Client Type not recorded">—</span>}</td>
+                    <td><span className="cp-value-badge cp-classification-badge" title={profile.systemType}><span>{profile.systemType}</span></span></td>
+                    <td><span className="cp-value-badge cp-classification-badge">
+                      {clientType ? <span>{clientType}</span> : <span aria-label="Client Type not recorded">—</span>}
+                    </span></td>
                     <td><time dateTime={profile.creationDate}>{formatAustralianDateTime(profile.creationDate)}</time></td>
                     <td>{lastUpdate ? <time dateTime={lastUpdate}>{formatAustralianDateTime(lastUpdate)}</time> : <span aria-label="No update recorded">—</span>}</td>
                     <td><button className="cp-open-client" type="button" onClick={openClient} aria-label={`View Client Details · ${name}`}>View details →</button></td>
