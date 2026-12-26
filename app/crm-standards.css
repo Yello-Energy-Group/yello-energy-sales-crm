@@ -21,7 +21,7 @@
 }
 
 .crm-workspace-hero[data-crm-hero] h1 {
-  font-size: clamp(24px, 2.5vw, 32px) !important;
+  font-size: var(--crm-type-page) !important;
   line-height: 1.12 !important;
   margin-block: 5px !important;
 }

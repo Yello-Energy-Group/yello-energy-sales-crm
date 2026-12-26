@@ -27,5 +27,5 @@ export function ReviewShellHead() {
 }
 
 export function ReviewSignOut() {
-  return <a href={signOutPath} style={{ position: "fixed", top: 4, right: 8, zIndex: 9999, background: "white", color: "#17202b", padding: "2px 6px", fontSize: 12 }}>Sign out</a>;
+  return <a href={signOutPath} style={{ position: "fixed", top: 4, right: 8, zIndex: 9999, background: "white", color: "#17202b", padding: "2px 6px", fontSize: "var(--crm-type-body)" }}>Sign out</a>;
 }

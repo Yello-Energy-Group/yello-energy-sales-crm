@@ -23,7 +23,7 @@ body:has(.crm-view-management) {
   --crm-active: #174e49;
   --crm-success: #237d68;
   --crm-shadow: 0 12px 32px rgba(20, 58, 55, .07);
-  font-size: 14px;
+  font-size: var(--crm-type-body);
   font-weight: 500;
   line-height: 1.55;
   margin: 0;
@@ -167,7 +167,7 @@ body:has(.crm-view-management) aside:has(.crm-view-management) [class*="logo"] {
   align-items: center !important;
   box-sizing: border-box !important;
   text-decoration: none !important;
-  font-size: 14px !important;
+  font-size: var(--crm-type-body) !important;
   font-weight: 800 !important;
   line-height: 1.2 !important;
 }
@@ -896,7 +896,7 @@ body:has(.crm-view-rep) aside:has(.crm-view-rep) {
   align-items: center !important;
   box-sizing: border-box !important;
   border-radius: 4px !important;
-  font-size: 14px !important;
+  font-size: var(--crm-type-body) !important;
   line-height: 1.2 !important;
 }
 
@@ -950,25 +950,6 @@ body:has(.crm-view-rep) aside:has(.crm-view-rep) {
 
 .crm-view-rep .crm-nav-planned,
 .crm-view-management .crm-nav-planned { opacity: .72; }
-
-/* CRM readability baseline — applies to page content, never the compact sidebar. */
-body:has(.crm-view-rep) aside:has(.crm-view-rep) + section :is(p, li, td, dd),
-body:has(.crm-view-management) aside:has(.crm-view-management) + section :is(p, li, td, dd) {
-  font-size: 14px !important;
-  line-height: 1.5 !important;
-}
-
-body:has(.crm-view-rep) aside:has(.crm-view-rep) + section :is(span, small, dt, th, time),
-body:has(.crm-view-management) aside:has(.crm-view-management) + section :is(span, small, dt, th, time) {
-  font-size: 12px !important;
-  line-height: 1.35 !important;
-}
-
-body:has(.crm-view-rep) aside:has(.crm-view-rep) + section :is(label, input, select, textarea, button, a),
-body:has(.crm-view-management) aside:has(.crm-view-management) + section :is(label, input, select, textarea, button, a) {
-  font-size: 14px !important;
-  line-height: 1.35 !important;
-}
 
 body:has(.crm-view-rep) aside:has(.crm-view-rep) + section :is(input, select, textarea),
 body:has(.crm-view-management) aside:has(.crm-view-management) + section :is(input, select, textarea) {

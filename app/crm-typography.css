@@ -1,0 +1,60 @@
+:root {
+  --crm-font-family: Bahnschrift, "Segoe UI", Arial, sans-serif;
+  --crm-type-caption: 0.75rem;
+  --crm-type-body: 0.875rem;
+  --crm-type-subheading: 1rem;
+  --crm-type-section: 1.25rem;
+  --crm-type-emphasis: 1.5rem;
+  --crm-type-page: clamp(1.5rem, 2.5vw, 2rem);
+  --crm-type-metric: 2rem;
+  --crm-type-display: 2.5rem;
+  --crm-compact-text-size: var(--crm-type-body);
+}
+
+body {
+  font-family: var(--crm-font-family);
+  font-size: var(--crm-type-body);
+}
+
+[data-crm-document] {
+  --crm-compact-text-size: var(--crm-type-caption);
+}
+
+@layer crm-typography {
+  :where(main, dialog, .masthead, .sales-layout > nav)
+    :is(h1, h2, h3, h4, h5, h6, p, li, label, input, select, textarea, button, a, dt, dd, small, time):not(:where([data-crm-document], [data-crm-document] *)) {
+    font-family: var(--crm-font-family) !important;
+  }
+
+  :where(main, dialog) :is(p, li, label, input, select, textarea, button, a, dt, dd, small, time):not(:where([data-crm-document], [data-crm-document] *)) {
+    font-size: var(--crm-type-body) !important;
+  }
+
+  :where(main, dialog) h1:not(:where([data-crm-document], [data-crm-document] *)) {
+    font-size: var(--crm-type-page) !important;
+  }
+
+  :where(main, dialog) h2:not(:where([data-crm-document], [data-crm-document] *)) {
+    font-size: var(--crm-type-section) !important;
+  }
+
+  :where(main, dialog) :is(h3, h4, h5, h6):not(:where([data-crm-document], [data-crm-document] *)) {
+    font-size: var(--crm-type-subheading) !important;
+  }
+
+  :is(.crm-view-rep, .crm-view-management) :is(.crm-nav-group, .crm-nav-pinned, .crm-nav-subitem, .crm-nav-static) {
+    font-family: var(--crm-font-family) !important;
+    font-size: var(--crm-type-body) !important;
+  }
+
+  :is(.crm-view-rep, .crm-view-management) .crm-nav-static > b {
+    font-size: var(--crm-type-caption) !important;
+  }
+
+  :where(main, dialog) :is(table, .crm-register-grid):not(:where([data-crm-document], [data-crm-document] *))
+    :is(th, td, th *, td *, .crm-register-heading > *, .crm-register-heading > * *, article > *, article > * *) {
+    font-family: var(--crm-font-family) !important;
+    font-size: var(--crm-type-body) !important;
+    line-height: 1.25 !important;
+  }
+}

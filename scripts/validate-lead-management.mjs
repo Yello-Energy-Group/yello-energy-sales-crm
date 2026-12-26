@@ -70,7 +70,7 @@ assert.doesNotMatch(page, /clientName: "Demo (?:Residential|Commercial)/, "The o
 assert.ok(!page.includes("See the Whole Picture."), "The redundant top title must stay removed");
 assert.ok(!page.includes("globalSearch"), "Lead search belongs in the register controls, not the removed top bar");
 assert.ok(css.includes("max-height: 620px") && css.includes("scrollbar-gutter: stable"), "The register must show a ten-row working area before internal scrolling");
-assert.ok(css.includes("justify-self: center; align-self: center; color: var(--navy); font-size: 28px; text-align: center;"), "Rep allocation counts must be centred across the complete card");
+assert.ok(css.includes("justify-self: center; align-self: center; color: var(--navy); font-size: var(--crm-type-metric); text-align: center;"), "Rep allocation counts must be centred across the complete card");
 assert.ok(page.includes("Make the Next Move Count."), "Lead Management must provide the approved hero message");
 assert.ok(page.includes("Total Leads and Rep Allocation"), "Total Leads must stay with rep allocation totals");
 assert.ok(policy.includes("leadStatusSummary"), "Lead summary totals must use one controlled calculation");

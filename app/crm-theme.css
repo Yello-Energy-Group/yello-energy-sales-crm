@@ -1,4 +1,4 @@
-.crm-theme-picker, .crm-theme-picker > label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; font-weight: 750; }
+.crm-theme-picker, .crm-theme-picker > label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--crm-type-body); font-weight: 750; }
 .db-topbar .crm-theme-picker > label > span { color: var(--team-deep, #24354b); font: inherit; letter-spacing: normal; }
 .crm-theme-picker select {
   min-width: 0;

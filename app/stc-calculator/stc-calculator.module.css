@@ -13,14 +13,14 @@
 .result { grid-template-columns: repeat(2, 1fr) !important; gap: 1px; margin-top: 0 !important; border: 1px solid #315476 !important; background: #315476; box-shadow: none; }
 .result > div { min-height: 104px !important; display: grid; align-content: center; justify-items: center; text-align: center; border: 0 !important; background: #123d67 !important; }
 .result span { color: #b8cde0 !important; letter-spacing: .08em; }
-.result strong { margin-top: 9px !important; color: #fff; font-size: 26px !important; }
+.result strong { margin-top: 9px !important; color: #fff; font-size: var(--crm-type-emphasis) !important; }
 .totalCount { background: #174b76 !important; box-shadow: inset 0 4px #f5b820; }
 .totalPrice { background: #e8f7ef !important; box-shadow: inset 0 4px #087f4f; }
 .totalPrice span { color: #176a49 !important; }
-.totalPrice strong { color: #087f4f !important; font-size: 30px !important; }
+.totalPrice strong { color: #087f4f !important; font-size: var(--crm-type-metric) !important; }
 .resultPlaceholder { min-height: 290px; display: grid; place-content: center; text-align: center; padding: 30px; color: #fff; background: #123d67; border: 1px dashed #6687a6; }
 .resultPlaceholder span { color: #ffd05a; font-size: var(--crm-compact-text-size); font-weight: 900; letter-spacing: .14em; }
-.resultPlaceholder strong { margin-top: 9px; font-size: 24px; }
+.resultPlaceholder strong { margin-top: 9px; font-size: var(--crm-type-emphasis); }
 .resultPlaceholder p { max-width: 310px; margin: 9px auto 0; color: #c7d8e7; font-size: var(--crm-compact-text-size); line-height: 1.55; }
 
 @media (max-width: 950px) {

@@ -152,6 +152,8 @@ Use the Work Management [shared visual rules](https://github.com/Yello-Energy-Gr
 
 Give wide CRM registers and boards synchronised top and bottom horizontal scrollbars. Keep the right-hand scrollbar visible when a page or register overflows vertically.
 
+Use the shared CRM type scale across all workspaces and roles. Keep ordinary text, controls, register headings and register values at the same 14 px default, including Client Name and Client ID. Use the shared heading and metric sizes for hierarchy.
+
 Use the same five sidebar sections in Rep View and Management View, in order from Central View to Sales, Price, Control and Knowledge Matrix. Show role-specific links within those sections and use the solid rectangle icon throughout the sidebar.
 
 Offer a single Colour Theme dropdown on the Rep Dashboard, including Work Management’s Yello palette. Selecting a palette saves it in this browser and applies it across Sales CRM.

@@ -38,7 +38,7 @@ const forecast = [
 
 function PageFrame({ page, children }: { page: (typeof pages)[number]; children: React.ReactNode }) {
   const index = pages.findIndex((item) => item.id === page.id) + 1;
-  return <article className={`${styles.sheet} ${page.id === "cover" ? styles.coverSheet : ""}`}>
+  return <article data-crm-document className={`${styles.sheet} ${page.id === "cover" ? styles.coverSheet : ""}`}>
     {page.id !== "cover" && <header className={styles.pageHeader}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139}/><div><span>{page.type === "Assessment" ? "ENERGY ASSESSMENT" : "YELLO ENERGY PROPOSAL"}</span><b>{proposal.deal}</b></div></header>}
     <div className={styles.pageBody}>{children}</div>
     {page.id !== "cover" && <footer className={styles.pageFooter}><span>Prepared for {proposal.client} · Private & confidential</span><b>{index} / {pages.length}</b></footer>}

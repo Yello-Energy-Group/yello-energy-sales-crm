@@ -1,5 +1,5 @@
 .workspace {margin:16px 0;padding:16px;background:white;border:1px solid #c3d0df;border-radius:10px;color:#162c49;}
-.workspace h2 {margin:0 0 12px;font-size:20px;}
+.workspace h2 {margin:0 0 12px;font-size:var(--crm-type-section);}
 .tabs {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -20,7 +20,7 @@
   background: transparent;
   color: #162c49;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--crm-type-body);
   font-weight: 800;
   overflow-wrap: anywhere;
   cursor: pointer;
@@ -48,7 +48,7 @@
   overflow: hidden;
 }
 .deskRail { display: flex; flex-direction: column; gap: 4px; padding: 12px; background: var(--work-soft); border-right: 1px solid var(--work-line); }
-.deskRail > strong { padding: 8px; color: var(--work-primary); font-size: 17px; }
+.deskRail > strong { padding: 8px; color: var(--work-primary); font-size: var(--crm-type-subheading); }
 .deskRail button { display: flex; justify-content: space-between; gap: 8px; text-align: left; border-color: transparent; background: transparent; }
 .deskRail button:hover, .deskRail button[aria-pressed=true] { background: #fff; color: var(--work-primary); border-color: var(--work-line); font-weight: 750; }
 .deskRail small { font-size: var(--crm-compact-text-size); }
@@ -66,9 +66,9 @@
   color: var(--work-banner-ink);
 }
 [data-dashboard-theme] :is(.deskHeading, .calendarHeading) h3 { color: inherit; }
-.deskHeading h3, .calendarHeading h3 { margin: 0; font-size: 19px; }
+.deskHeading h3, .calendarHeading h3 { margin: 0; font-size: var(--crm-type-section); }
 .deskHeading span { font-size: var(--crm-compact-text-size); }
-.deskHeading a { color: inherit; font-size: 13px; font-weight: 800; }
+.deskHeading a { color: inherit; font-size: var(--crm-type-body); font-weight: 800; }
 .deskBody { padding: 14px 16px; }
 .deskBody input[type=search] { width: 100%; }
 .taskList, .noteCards, .agendaList { margin: 12px 0 0; padding: 0; list-style: none; }
@@ -122,6 +122,6 @@
   .taskList li { grid-template-columns: auto minmax(0, 1fr); }
   .taskList time { grid-column: 2; }
   .calendarHeading { padding: 8px; gap: 4px; }
-  .calendarHeading h3 { font-size: 15px; }
-  .calendarDays span { font-size: 12px; }
+  .calendarHeading h3 { font-size: var(--crm-type-body); }
+  .calendarDays span { font-size: var(--crm-type-body); }
 }

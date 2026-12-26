@@ -54,13 +54,13 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-flow button.acti
   align-items: center;
   gap: 18px;
 }
-.cp-register-hero h1 { margin: 0 0 6px; font-size: clamp(24px, 2.3vw, 32px); }
+.cp-register-hero h1 { margin: 0 0 6px; font-size: var(--crm-type-page); }
 .cp-register-hero p { margin: 0; font-size: var(--crm-compact-text-size); }
 
 .cp-client-directory { margin-top: 16px; min-width: 0; display: grid; gap: 14px; container-type: inline-size; }
 .cp-client-directory > :is(section, form) { min-width: 0; border: 1px solid var(--cp-line); border-radius: var(--cp-radius); background: #fff; }
 .cp-client-summary > header { padding: 12px 16px 8px; }
-.cp-client-summary > header h2 { margin: 0; color: var(--cp-accent-deep); font-size: 14px; letter-spacing: .065em; }
+.cp-client-summary > header h2 { margin: 0; color: var(--cp-accent-deep); font-size: var(--crm-type-body); letter-spacing: .065em; }
 .cp-register-statuses { padding: 0 16px 12px; }
 .cp-register-statuses > div { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
 .cp-register-statuses button {
@@ -79,7 +79,7 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-flow button.acti
   font-weight: 750;
   cursor: pointer;
 }
-.cp-register-statuses button strong { font-size: 19px; line-height: 1; }
+.cp-register-statuses button strong { font-size: var(--crm-type-section); line-height: 1; }
 .cp-register-statuses button:hover { border-color: var(--cp-accent); background: var(--cp-accent-tint); }
 .cp-register-statuses button.active { border-color: var(--cp-accent); color: #fff; background: var(--cp-accent); }
 
@@ -292,7 +292,7 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-register-table thead th {
   font-size: var(--crm-compact-text-size);
 }
 .cp-change-dialog::backdrop { background: #20191599; }
-.cp-change-dialog h2 { margin: 4px 0; color: var(--cp-navy); font-size: 24px; }
+.cp-change-dialog h2 { margin: 4px 0; color: var(--cp-navy); font-size: var(--crm-type-emphasis); }
 .cp-change-dialog p { margin: 0 0 8px; }
 .cp-change-dialog .cp-change-step { color: var(--cp-accent-deep, var(--cp-navy)); font-weight: 750; }
 .cp-change-dialog dl { margin: 16px 0; border: 1px solid var(--cp-line); border-radius: 7px; }
@@ -318,7 +318,7 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-register-table thead th {
   border-left: 3px solid var(--cp-accent);
   color: var(--cp-ink);
   background: var(--cp-accent-tint);
-  font-size: 16px;
+  font-size: var(--crm-type-subheading);
   overflow-wrap: anywhere;
 }
 .cp-contact-action {

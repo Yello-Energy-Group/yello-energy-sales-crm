@@ -4,7 +4,7 @@
 
 .filterControl {
   font-family: var(--crm-font-family) !important;
-  font-size: 12px !important;
+  font-size: var(--crm-type-body) !important;
   font-weight: 600 !important;
   letter-spacing: 0 !important;
 }
@@ -38,7 +38,7 @@
 }
 
 .stageHeading strong {
-  font-size: 17px;
+  font-size: var(--crm-type-subheading);
 }
 
 .stageHeading > b {
