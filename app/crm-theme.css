@@ -1,14 +1,5 @@
-.crm-theme-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  padding: 8px 18px;
-  border-bottom: 1px solid var(--team-line, #dbe3ed);
-  color: var(--team-deep, #24354b);
-  background: var(--team-canvas, #f7f9fc);
-}
-
-body[data-hosted-review] .crm-theme-toolbar { padding-inline-end: 84px; }
 .crm-theme-picker, .crm-theme-picker > label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; font-weight: 750; }
+.db-topbar .crm-theme-picker > label > span { color: var(--team-deep, #24354b); font: inherit; letter-spacing: normal; }
 .crm-theme-picker select {
   min-width: 0;
   max-width: 100%;
@@ -21,17 +12,6 @@ body[data-hosted-review] .crm-theme-toolbar { padding-inline-end: 84px; }
   font: inherit;
 }
 .crm-theme-picker select:focus-visible { outline: 2px solid var(--team-primary, #235c92); outline-offset: 2px; }
-.crm-theme-picker > button {
-  min-height: 34px;
-  padding: 4px 8px;
-  border: 1px solid var(--team-line, #bbc9d8);
-  border-radius: 6px;
-  color: var(--team-deep, #24354b);
-  background: #fff;
-  font: inherit;
-  cursor: pointer;
-}
-.crm-theme-picker > button:disabled { opacity: .75; cursor: default; }
 
 html:has(> body[data-crm-theme]) {
   --team-soft: color-mix(in srgb, var(--team-primary) 8%, white);
@@ -111,20 +91,6 @@ body[data-crm-theme]:has(.crm-view-rep, .crm-view-management) {
   }
 }
 
-body .crm-view-rep .crm-nav-section > .crm-nav-group[data-section-palette] {
-  border-radius: 4px;
-  color: #fff !important;
-  background: var(--section-primary) !important;
-}
-
-body .crm-view-rep .crm-nav-section > .crm-nav-group[data-section-palette]:hover {
-  background: var(--section-deep) !important;
-}
-
-body .crm-view-rep .crm-nav-section > .crm-nav-group[data-section-palette] .crm-nav-rectangle {
-  color: var(--section-bright) !important;
-}
-
 :is(body[data-crm-theme], body:not([data-crm-theme]) .cp-profile-theme) .cp-sidebar-message {
   color: #fff !important;
   background: var(--team-nav-active) !important;
@@ -196,9 +162,14 @@ body[data-crm-theme]:has(.crm-view-rep) .cp-profile-theme .cp-register-table the
   background: var(--team-soft) !important;
 }
 
-@media (max-width: 580px) {
-  .crm-theme-toolbar { padding: 6px 10px; }
-}
 @media print {
-  .crm-theme-toolbar, .crm-theme-picker { display: none !important; }
+  .crm-theme-picker { display: none !important; }
+}
+
+/* Work Management's Yello accent uses the dark companion colour for white banner text. */
+body[data-crm-theme="yello"] .crm-workspace-hero[data-crm-hero] {
+  box-shadow: inset 0 4px var(--team-bright) !important;
+}
+body[data-crm-theme="yello"] .crm-theme-picker select {
+  border-inline-start: 4px solid var(--team-bright);
 }

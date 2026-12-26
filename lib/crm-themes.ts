@@ -10,17 +10,8 @@ export const crmThemes = [
   { id: "ocean", label: "Flow", primary: "#11688b", deep: "#093b54", bright: "#a2def4", canvas: "#edf7fb" },
   { id: "graphite", label: "Balance", primary: "#4d5864", deep: "#252e38", bright: "#c7d2df", canvas: "#f1f3f5" },
   { id: "original-orange", label: "Awakening", primary: "#a63d00", deep: "#6c2607", bright: "#ffad56", canvas: "#fff4e6" },
+  { id: "yello", label: "Yello", primary: "#554000", deep: "#2d2200", bright: "#ffd000", canvas: "#fffbe5" },
   { id: "rich-red", label: "Courage", primary: "#db363a", deep: "#ad2925", bright: "#ffc4b8", canvas: "#fff4f2" },
 ] as const;
 
 export type CrmTheme = typeof crmThemes[number];
-
-export const crmSectionLabels = {
-  central: "Central View",
-  sales: "Sales Matrix",
-  price: "Price Matrix",
-  control: "Control Matrix",
-  knowledge: "Knowledge Matrix",
-} as const;
-
-export type CrmSection = keyof typeof crmSectionLabels;

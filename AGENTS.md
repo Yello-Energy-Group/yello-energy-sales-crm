@@ -150,7 +150,7 @@ Use the Work Management [shared visual rules](https://github.com/Yello-Energy-Gr
 16. Provide Month and Year filters on date-based register searches with All Months and All Years. Offer calendar years through five years ahead in Australia/Sydney and retain years already present in the data.
 17. Give register columns and dashboard columns consistent breathing room using the shared spacing.
 
-Offer the shared twelve Colour Theme palettes by their meaning-based names. Palette selection previews the choice. Set as default saves it for this browser without changing other users' preferences.
+Offer a single Colour Theme dropdown on the Rep Dashboard, including Work Management’s Yello palette. Selecting a palette saves it in this browser and applies it across Sales CRM.
 
 ### Deals and Assessment decisions · 18 December 2026
 

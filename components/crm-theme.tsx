@@ -1,89 +1,50 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { crmSectionLabels, crmThemes, type CrmSection, type CrmTheme } from "../lib/crm-themes";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { crmThemes, type CrmTheme } from "../lib/crm-themes";
 
 const preferenceKey = "yeg-sales-crm-colour-theme";
-const sectionPreferenceKey = "yeg-sales-crm-section-themes";
-const sections = Object.keys(crmSectionLabels) as CrmSection[];
-type SectionDefaults = Partial<Record<CrmSection, CrmTheme["id"]>>;
-type SectionPalette = CrmTheme["id"] | "default";
+const defaultTheme = crmThemes[0];
 
 const ThemeContext = createContext<{
-  theme: CrmTheme | undefined;
-  savedTheme: CrmTheme | undefined;
-  globalTheme: CrmTheme | undefined;
-  sectionDefaults: SectionDefaults;
-  setSection: (section: CrmSection | undefined) => void;
-  selectTheme: (id: string) => void;
-  saveDefault: (id: string) => boolean;
-  saveSection: (section: CrmSection, palette: SectionPalette) => boolean;
-}>({
-  theme: undefined,
-  savedTheme: undefined,
-  globalTheme: undefined,
-  sectionDefaults: {},
-  setSection: () => {},
-  selectTheme: () => {},
-  saveDefault: () => false,
-  saveSection: () => false,
-});
+  theme: CrmTheme;
+  selectTheme: (id: string) => boolean;
+}>({ theme: defaultTheme, selectTheme: () => false });
 
 function storedTheme() {
   try {
     const saved = localStorage.getItem(preferenceKey);
-    const rep = new URLSearchParams(window.location.search).get("rep") || "Jack";
-    const legacy = saved === null ? localStorage.getItem(`yeg-rep-dashboard-theme:${rep}`) : null;
-    return crmThemes.find(theme => theme.id === (saved ?? legacy));
+    const chosen = crmThemes.find(theme => theme.id === saved);
+    if (chosen) return chosen;
+    const legacyDashboard = localStorage.getItem("yeg-rep-dashboard-theme:Jack");
+    let previousCentral: unknown;
+    try {
+      const sections = JSON.parse(localStorage.getItem("yeg-sales-crm-section-themes") ?? "null");
+      previousCentral = sections?.central;
+    } catch { /* A malformed legacy setting does not affect the global palette. */ }
+    return crmThemes.find(theme => theme.id === previousCentral) ??
+      crmThemes.find(theme => theme.id === legacyDashboard) ?? defaultTheme;
   } catch {
-    return undefined;
+    return defaultTheme;
   }
 }
 
-function storedSectionDefaults(): SectionDefaults {
-  const saved: unknown = JSON.parse(localStorage.getItem(sectionPreferenceKey) ?? "{}");
-  const defaults: SectionDefaults = {};
-  if (saved && typeof saved === "object") {
-    for (const section of sections) {
-      const id = (saved as Record<string, unknown>)[section];
-      const theme = crmThemes.find(option => option.id === id);
-      if (theme) defaults[section] = theme.id;
-    }
-  }
-  return defaults;
-}
-
-export function CrmThemeProvider({ children, toolbar = true }: { children: ReactNode; toolbar?: boolean }) {
-  const pathname = usePathname();
-  const [section, setSection] = useState<CrmSection>();
-  const [selection, setSelection] = useState<{ theme: CrmTheme; section: CrmSection | undefined }>();
-  const [globalTheme, setGlobalTheme] = useState<CrmTheme>();
-  const [sectionDefaults, setSectionDefaults] = useState<SectionDefaults>({});
-  const sectionTheme = section && crmThemes.find(theme => theme.id === sectionDefaults[section]);
-  const savedTheme = sectionTheme || globalTheme;
-  const preview = selection?.section === section ? selection?.theme : undefined;
-  const theme = preview ?? savedTheme;
+export function CrmThemeProvider({ children }: { children: ReactNode }) {
+  const [theme, setTheme] = useState<CrmTheme>(defaultTheme);
 
   useEffect(() => {
-    const refresh = () => {
-      setGlobalTheme(storedTheme());
-      try { setSectionDefaults(storedSectionDefaults()); } catch { setSectionDefaults({}); }
-    };
+    const refresh = () => setTheme(storedTheme());
     refresh();
     function onStorage(event: StorageEvent) {
-      if (event.key === preferenceKey || event.key === sectionPreferenceKey || !event.key) refresh();
+      if (event.key === preferenceKey || event.key === null) refresh();
     }
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  useEffect(() => { setSelection(undefined); }, [section]);
-
   useEffect(() => {
     const body = document.body;
     const rootStyle = document.documentElement.style;
-    if (!theme) return;
     body.dataset.crmTheme = theme.id;
     rootStyle.setProperty("--team-primary", theme.primary);
     rootStyle.setProperty("--team-deep", theme.deep);
@@ -97,102 +58,29 @@ export function CrmThemeProvider({ children, toolbar = true }: { children: React
 
   function selectTheme(id: string) {
     const choice = crmThemes.find(option => option.id === id);
-    if (choice) setSelection({ theme: choice, section });
-  }
-
-  function saveSection(item: CrmSection, palette: SectionPalette) {
-    let next: SectionDefaults;
-    try { next = storedSectionDefaults(); } catch { next = {}; }
-    if (palette === "default") delete next[item];
-    else next[item] = palette;
-    try { localStorage.setItem(sectionPreferenceKey, JSON.stringify(next)); } catch { return false; }
-    setSectionDefaults(next);
-    if (section === item) setSelection(undefined);
-    return true;
-  }
-
-  function saveDefault(id: string) {
-    const choice = crmThemes.find(option => option.id === id);
     if (!choice) return false;
-    if (section) return saveSection(section, choice.id);
     try { localStorage.setItem(preferenceKey, choice.id); } catch { return false; }
-    setGlobalTheme(choice);
+    setTheme(choice);
     return true;
   }
 
-  return <ThemeContext.Provider value={{ theme, savedTheme, globalTheme, sectionDefaults, setSection, selectTheme, saveDefault, saveSection }}>
-    {toolbar && pathname !== "/rep-dashboard" && <div className="crm-theme-toolbar"><CrmThemePicker /></div>}
-    {children}
-  </ThemeContext.Provider>;
-}
-
-export function CrmThemeSection({ section }: { section: CrmSection }) {
-  const { setSection } = useContext(ThemeContext);
-  useEffect(() => {
-    setSection(section);
-    return () => setSection(undefined);
-  }, [section, setSection]);
-  return null;
-}
-
-export function CrmSectionNavHeading({ section, children }: { section: CrmSection; children: ReactNode }) {
-  const { sectionDefaults } = useContext(ThemeContext);
-  const theme = crmThemes.find(option => option.id === sectionDefaults[section]);
-  const style = theme ? {
-    "--section-primary": theme.primary,
-    "--section-deep": theme.deep,
-    "--section-bright": theme.bright,
-  } as CSSProperties : undefined;
-  return <summary className="crm-nav-group" data-section-palette={theme?.id} style={style}>{children}</summary>;
-}
-
-export function CrmSectionThemeSettings({ className }: { className: string }) {
-  const { globalTheme, sectionDefaults, saveSection } = useContext(ThemeContext);
-  const [error, setError] = useState("");
-
-  return <fieldset className={className} aria-label="Sidebar section colours">
-    {sections.map(section => {
-      const saved = crmThemes.find(theme => theme.id === sectionDefaults[section]);
-      const colour = saved ?? globalTheme;
-      return <label key={section}>
-        <span>{crmSectionLabels[section]}</span>
-        <select
-          value={saved?.id ?? "default"}
-          style={{ borderInlineStartColor: colour?.primary }}
-          onChange={event => {
-            const palette = event.target.value as SectionPalette;
-            setError(saveSection(section, palette) ? "" : `Could not save the colour for ${crmSectionLabels[section]} in this browser.`);
-          }}
-        >
-          <option value="default">{globalTheme ? `${globalTheme.label} (Default)` : "Page default"}</option>
-          {crmThemes.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
-        </select>
-      </label>;
-    })}
-    {error && <span role="alert">{error}</span>}
-  </fieldset>;
+  return <ThemeContext.Provider value={{ theme, selectTheme }}>{children}</ThemeContext.Provider>;
 }
 
 export function useCrmTheme() {
   return useContext(ThemeContext).theme;
 }
 
-export function CrmThemePicker({ defaultTheme, className }: { defaultTheme?: CrmTheme["id"]; className?: string }) {
-  const { theme, savedTheme, selectTheme, saveDefault } = useContext(ThemeContext);
-  const [message, setMessage] = useState("");
-  const current = theme?.id ?? defaultTheme ?? "";
-  const isSaved = savedTheme?.id === current;
-  return <div className={className ? `crm-theme-picker ${className}` : "crm-theme-picker"}>
+export function CrmThemePicker() {
+  const { theme, selectTheme } = useContext(ThemeContext);
+  const [error, setError] = useState("");
+  return <div className="crm-theme-picker">
     <label>
       <span>Colour Theme</span>
-      <select value={current} onChange={event => { selectTheme(event.target.value); setMessage(""); }}>
-        {!defaultTheme && <option value="" disabled>Page default</option>}
+      <select value={theme.id} onChange={event => setError(selectTheme(event.target.value) ? "" : "Could not save the theme in this browser.")}>
         {crmThemes.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
       </select>
     </label>
-    <button type="button" disabled={!current || isSaved} onClick={() => setMessage(saveDefault(current) ? "" : "Could not save the default in this browser.")}>
-      {isSaved ? "Default saved" : "Set as default"}
-    </button>
-    {message && <span role="status">{message}</span>}
+    {error && <small role="alert">{error}</small>}
   </div>;
 }
