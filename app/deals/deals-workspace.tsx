@@ -204,7 +204,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
         {page === "assessment" && !selected && <p role="status">No deals are assigned to this rep yet. A deal must be assigned before you can start a site assessment.</p>}
         {page === "summary" && <section id="sales-performance" className={styles.salesMetrics} aria-label="Sales performance">
           <header><h2>{view === "management" ? "Team sales" : repName + "’s sales"}</h2><span>Target month · {monthLabel}</span></header>
-          <div className={styles.metricGrid}>{kpis.map(card => <button type="button" key={card.label} data-target-state={card.rows === monthlyWins ? (targetKnown ? (sales >= target ? "reached" : "below") : "unset") : undefined} aria-pressed={metric === card.label}
+          <div className={styles.metricGrid}>{kpis.map(card => <button type="button" key={card.label} aria-pressed={metric === card.label}
             onClick={() => setMetric(current => current === card.label ? "" : card.label)}>
             <span>{card.label}</span><strong>{card.value}</strong><small>{card.detail}</small>
           </button>)}</div>

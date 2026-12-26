@@ -56,9 +56,17 @@
   grid-template-columns: 1fr;
 }
 
+.app {
+  --deal-accent: var(--team-primary, #15566a);
+  --deal-ink: var(--team-deep, #102b45);
+  --deal-tint: var(--team-soft, #edf2f5);
+  --deal-line: var(--team-line, #c6d5dc);
+  --deal-radius: 6px;
+}
+
 .dealTable .tableHead, .dealTable article {
-  min-width: 1200px;
-  grid-template-columns: minmax(185px, 1.5fr) minmax(145px, 1.2fr) minmax(180px, 1.25fr) minmax(146px, 1fr) .8fr .9fr 1fr 1fr;
+  min-width: 1240px;
+  grid-template-columns: minmax(240px, 1.5fr) minmax(165px, 1.2fr) repeat(2, minmax(156px, 1fr)) .8fr .9fr 1fr 1fr;
 }
 .contactDetails {
   display: grid;
@@ -73,7 +81,7 @@
 
 .dealTable .tableHead, .dealTable article { align-items: stretch; }
 .dealTable .tableHead > span, .dealTable article > * {
-  border-right: 1px solid #d5dfe3;
+  border-right: 1px solid var(--deal-line);
   align-content: center;
 }
 .dealTable .tableHead > span { text-align: center; }
@@ -92,7 +100,7 @@
   text-align: left;
   cursor: pointer;
 }
-.clientIdentity .clientCell strong { color: #12365a; text-decoration: underline; }
+.clientIdentity .clientCell strong { color: var(--deal-ink); text-decoration: underline; }
 .assessmentV2 :is(.assessmentInputs, .assessmentEvidence, .assumptionSection) header h3 {
   font-size: 18px;
 }
@@ -108,16 +116,17 @@
 }
 
 .contactDetails button {
-  min-width: 32px;
-  min-height: 32px;
-  border: 1px solid #b3c7cb;
-  border-radius: 6px;
+  inline-size: 30px;
+  block-size: 30px;
+  padding: 0;
+  border: 1px solid var(--deal-line);
+  border-radius: var(--deal-radius);
   background: white;
-  color: #12365a;
+  color: var(--deal-ink);
   cursor: pointer;
   font-size: 16px;
 }
-.contactDetails button[aria-expanded="true"] { background: #e9eff5; border-color: #087b83; }
+.contactDetails button[aria-expanded="true"] { background: var(--deal-tint); border-color: var(--deal-accent); }
 .contactDetails > span { overflow-wrap: anywhere; }
 
 .dealTable .stageCell { display: grid; place-items: center; }
@@ -125,13 +134,13 @@
   display: inline-grid;
   place-items: center;
   box-sizing: border-box;
-  width: 128px;
-  min-height: 28px;
+  inline-size: min(100%, 132px);
+  block-size: 32px;
   padding: 3px 6px;
-  border: 1px solid #c2d6eb;
-  border-radius: 4px;
-  background: #e9eff5;
-  color: #12365a;
+  border: 1px solid var(--deal-line);
+  border-radius: var(--deal-radius);
+  background: var(--deal-tint);
+  color: var(--deal-ink) !important;
   font-size: 12px;
   font-weight: 650;
   line-height: 1.25;
@@ -167,78 +176,95 @@
 .clientIdentity .clientReference { grid-area: 2 / 1 / 3 / -1; }
 .clientIdentity .contactDetails > span { grid-area: 3 / 1 / 4 / -1; }
 
-.dealFilters { display:flex; flex-wrap:wrap; gap:12px; align-items:end; padding:16px; background:#e9eff5; }
-.dealFilters label { display:grid; gap:4px; flex:1 1 100px; color:#12365a; font-weight:650; text-align:center; }
-.dealFilters label:first-child { flex:3 1 215px; }
-.dealFilters :is(input,select,button) { min-width:0; min-height:42px; padding:6px 12px; border:1px solid #bdccd6; border-radius:6px; font:inherit; }
-.dealFilters button { cursor:pointer; background:white; color:#12365a; }
-.dealFilters button[type=submit] { background:#087b83; color:white; }
+.dealFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--crm-column-gap);
+  align-items: end;
+  margin-block: 14px;
+  padding: 14px 16px;
+  background: var(--deal-tint);
+}
+.dealFilters label { display: grid; gap: 4px; flex: 1 1 100px; color: var(--deal-ink); font-weight: 650; text-align: center; }
+.dealFilters label:first-child { flex: 3 1 215px; }
+.dealFilters :is(input, select, button) {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--deal-line);
+  border-radius: var(--deal-radius);
+  font: inherit;
+}
+.dealFilters button { min-inline-size: 72px; cursor: pointer; background: white; color: var(--deal-ink); }
+.dealFilters button[type="submit"] { background: var(--deal-accent); color: white; }
 
 .dealTable article > p {
   align-content: center;
   justify-items: center;
   text-align: center;
 }
-.dealTable .stageCell .stageBadge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+
+.salesMetrics { padding: 16px; background: white; color: var(--deal-ink); }
+.salesMetrics header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.salesMetrics h2 { margin: 0; font-size: 20px; }
+.metricGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: var(--crm-column-gap); }
+.metricGrid button {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  width: 100%;
+  min-block-size: 96px;
+  padding: 0 0 8px;
+  border: 1px solid var(--deal-line);
+  border-radius: var(--deal-radius);
+  overflow: hidden;
   text-align: center;
+  background: var(--deal-tint);
+  color: var(--deal-ink);
+  cursor: pointer;
+}
+.metricGrid button[aria-pressed="true"], .metricGrid button:focus-visible { outline: 2px solid var(--deal-accent); outline-offset: -2px; }
+.metricGrid button span { padding: 5px; color: white; background: var(--deal-accent); font-weight: 650; }
+.metricGrid strong { align-self: center; margin: 6px; font-size: 22px; }
+.metricGrid small { padding-inline: 5px; }
+
+.app .workspace .switch button {
+  border-color: var(--deal-line) !important;
+  border-radius: var(--deal-radius);
+  background: var(--deal-tint) !important;
+  color: var(--deal-ink) !important;
+}
+.app .workspace .switch button.active {
+  background: var(--deal-accent) !important;
+  color: white !important;
 }
 
-.salesMetrics { padding:16px; background:white; color:#102f36; }
-.salesMetrics header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
-.salesMetrics h2 { margin:0; font-size:20px; }
-.metricGrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
-.metricGrid button { display:grid; grid-template-rows:auto 1fr auto; width:100%; padding:0 0 8px; border:1px solid #b7d1ce; border-radius:8px; overflow:hidden; text-align:center; background:#edf6f2; color:#102f36; cursor:pointer; }
-.metricGrid button[aria-pressed=true] { outline:3px solid #087b83; outline-offset:-3px; }
-.metricGrid button span { padding:5px; color:white; background:#174e49; font-weight:650; }
-.metricGrid strong { align-self:center; margin:6px; font-size:22px; }
-.metricGrid small { padding-inline:5px; }
+.app .workspace .dealTabs button { border-bottom-color: transparent !important; }
+.app .workspace .dealTabs button i { background: var(--deal-tint) !important; color: var(--deal-ink) !important; }
+.app .workspace .dealTabs button.activeTab {
+  border-bottom-color: var(--deal-accent) !important;
+  background: var(--deal-tint) !important;
+  color: var(--deal-ink) !important;
+  box-shadow: none !important;
+}
+.app .workspace .dealTabs button.activeTab i { background: var(--deal-accent) !important; color: white !important; }
+.app .workspace .clientSnapshot > header,
+.app .workspace .summaryPanel > header,
+.app .workspace .summaryPanel > header > :is(div, b) {
+  background: var(--deal-ink) !important;
+  color: white !important;
+}
+.app .workspace .summaryPanel > header :is(h2, span) { color: white !important; }
+.app .workspace .summaryPanel .tableHead { background: var(--deal-tint) !important; color: var(--deal-ink) !important; }
+.app .workspace .dealTable .locationCell b { color: var(--deal-ink); }
+
 .salesMetrics details { margin-top:10px; }
 .salesMetrics form { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin:10px 0; }
 @media(max-width:760px){.metricGrid{grid-template-columns:repeat(2,minmax(0,1fr));}}
 
-.app[data-rep] { --metal: #384d68; --glint: #58738f; --on-band: #fff; }
-.app[data-rep="Jack"] { --metal: #102e76; --glint: #365bb1; }
-.app[data-rep="Phillip"] { --metal: #f6d432; --glint: #f8fa86; --on-band: #342909; }
-.app[data-rep="Jay"] { --metal: #0d495a; --glint: #206d7b; }
-.app[data-rep="Alex"] { --metal: #fa8020; --glint: #f8a345; --on-band: #351b05; }
-.app[data-rep="Charisma"] { --metal: #303287; --glint: #454fa4; }
-.app[data-rep="Nathan"] { --metal: #0b513d; --glint: #207957; }
-.app[data-rep="Sam"] { --metal: #365365; --glint: #567585; }
-.app[data-rep] .metricGrid button {
-  background: color-mix(in srgb,var(--glint) 8%,white);
-}
-.app[data-rep] .metricGrid button span {
-  background: linear-gradient(105deg,var(--metal),var(--glint));
-  color:var(--on-band);
-}
-.salesMetrics .metricGrid button[data-target-state="below"] { --target-dark:#792635; --target-light:#a03943; background:#fbebed; }
-.salesMetrics .metricGrid button[data-target-state="reached"] { --target-dark:#165746; --target-light:#29755b; background:#e8f5ed; }
-.salesMetrics .metricGrid button[data-target-state="unset"] { --target-dark:#4a5461; --target-light:#626f7e; background:#eef1f4; }
-.salesMetrics .metricGrid button[data-target-state] span { background:linear-gradient(110deg,var(--target-dark),var(--target-light),var(--target-dark)); color:white; }
-
-.app[data-rep] { --rep-band: linear-gradient(105deg,var(--metal),var(--glint)); }
-.app[data-rep] .workspace .clientSnapshot > header,
-.app[data-rep] .workspace .content .hero,
-.app[data-rep] .workspace .dealTabs button.activeTab,
-.app[data-rep] .workspace .summaryPanel .tableHead {
-  background: var(--rep-band) !important;
-  color: var(--on-band) !important;
-  border-top: 2px solid color-mix(in srgb,var(--glint) 60%,white);
-}
-.app[data-rep] .workspace .clientSnapshot > header > :is(span,h3),
-.app[data-rep] .workspace .dealTabs button.activeTab span,
-.app[data-rep] .workspace .summaryPanel .tableHead span,
-.app[data-rep] .workspace .hero > div:first-child :is(span,h1,p) { color: var(--on-band) !important; }
-.app[data-rep] .workspace .dealFilters { background: color-mix(in srgb,var(--glint) 8%,white); }
-.app[data-rep] .workspace .dealFilters button[type=submit] { background: var(--metal); color:var(--on-band); }
-.app[data-rep] .metricGrid button[aria-pressed=true] { outline-color:var(--metal); }
-
 .kanbanTrack { display:flex; gap:12px; overflow-x:auto; align-items:flex-start; }
 .kanbanGroup { flex:none; }
-.kanbanGroup .laneGroupTitle { padding:6px 12px; font-weight:650; color:#12365a; background:#e9eff5; }
+.kanbanGroup .laneGroupTitle { padding:6px 12px; font-weight:650; color:var(--deal-ink); background:var(--deal-tint); }
 .pipelineBoard .kanbanTrack .board { display:flex; gap:9px; overflow:visible; }
 .kanbanTrack .column { width:210px; flex:none; }
 
@@ -248,7 +274,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 8px;
-  background: #edf2f7;
+  background: var(--deal-tint);
 }
 
 .pipelineBoard .columnBody > .card {
@@ -256,15 +282,16 @@
   width: 100%;
   margin: 0;
   overflow: hidden;
-  border: 2px solid #879bb2 !important;
-  border-left-width: 4px;
-  border-radius: 8px;
+  border: 1px solid var(--deal-line) !important;
+  border-radius: var(--deal-radius);
   background: white;
 }
 
-.pipelineBoard .card.hot { border-left-color: var(--red); }
-.pipelineBoard .card.warm { border-left-color: var(--orange); }
-.pipelineBoard .card.steady { border-left-color: var(--green); }
+.pipelineBoard .column > header { background: var(--deal-ink); color: white; }
+.pipelineBoard .column > header b { background: var(--deal-tint); color: var(--deal-ink); }
+.pipelineBoard .card h3, .pipelineBoard .card > strong { color: var(--deal-ink); }
+.pipelineBoard .cardProgress { background: var(--deal-tint); }
+.pipelineBoard .cardProgress i { background: var(--deal-accent); }
 
 .hero.clientHero { flex-wrap: wrap; }
 .clientHero > div:first-child { flex: 1 1 250px; }
@@ -327,7 +354,7 @@
 .clientSnapshot dd.commissionAmount {
   align-self: center;
   padding: 4px 8px;
-  border: 1px solid var(--glint, #365bb1);
+  border: 1px solid var(--deal-line);
   border-radius: 5px;
   background: white;
   text-align: center;
@@ -350,15 +377,15 @@
   opacity: 1;
 }
 .app .workspace .dealSpace .noteComposer button.addDealNote {
-  background: var(--rep-band, #203f83) !important;
-  color: var(--on-band, white) !important;
+  background: var(--team-banner, var(--deal-ink)) !important;
+  color: white !important;
 }
 
 .hero .assessmentStatus {
   padding: 6px 12px;
   border: 1px solid currentColor;
   border-radius: 5px;
-  color: var(--on-band, white);
+  color: white;
   white-space: nowrap;
 }
 
@@ -373,7 +400,7 @@
 .assessmentClient .contactDetails > div { align-self: end; min-height: 41px; align-items: center; }
 .assessmentClient .contactDetails > span { grid-column: 1 / -1; }
 .app[data-rep] .assessmentV2 .assessmentTypeSelect {
-  background: color-mix(in srgb, var(--glint) 9%, white);
+  background: var(--deal-tint);
 }
 .app[data-rep] .assessmentV2 :is(.assessmentTypeSelect, .clientDetailGrid, .assessmentInputs, .existingSolarGrid, .assessmentSettingGrid) label > span {
   color: #172f50 !important;
