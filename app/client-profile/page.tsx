@@ -1315,7 +1315,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
       <section className="cp-workspace">
         <header className="cp-topbar"><div><span>SALES MATRIX</span><strong>Client Profile</strong></div></header>
         <div className="cp-content cp-register-content">
-          <section className="cp-register-hero"><div><h1>Client Register</h1><p>Profiles are filed under Preferred Name.</p></div><div className="cp-register-hero-actions"><Link className="lead-create" href="/lead-creation?mode=rep">+ Create New Lead</Link><Link className="calendar" href="/rep-leads?view=calendar">▦ Calendar View</Link></div></section>
+          <section className="cp-register-hero"><div><h1>Client Register</h1><p>Profiles are filed under Preferred Name.</p></div><Link className="cp-calendar-link" href="/rep-leads?view=calendar">▦ Calendar View</Link></section>
           <section className="cp-register-panel">
             <header><h2>MY CLIENTS</h2></header>
             <nav className="cp-register-statuses" aria-label="Filter clients by status"><div>{([['All', 'All Status'], ['Leads', 'Active Leads'], ['Deal', 'Active Deals'], ['Sale', 'Won Deals'], ['Nurture', 'Nurture'], ['Lost', 'Lost']] as const).map(([stage, label]) => <button key={stage} type="button" aria-pressed={registerStage === stage} className={registerStage === stage ? "active" : ""} onClick={() => { setRegisterStage(stage); setRegisterPage(1); }}><span>{label}</span><strong>{stage === "All" ? matchingProfiles.length : matchingProfiles.filter(profile => profile.stage === stage).length}</strong></button>)}</div></nav>
@@ -1357,8 +1357,11 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                     { label: "Address", icon: "⌖", value: fullAddress, href: fullAddress ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}` : "", action: "Open in Maps" },
                   ];
                   return <tr key={profile.clientId}>
-                    <th scope="row"><div className="cp-register-client">
-                      <button type="button" className="cp-client-name" onClick={openClient} title={!profile.isSample && profile.leadId ? `${name} · ${profile.leadId}` : name}>{name}</button>
+                    <th scope="row"><div className="cp-client-identity">
+                      <div className="cp-client-name-block">
+                        <button type="button" className="cp-client-name" onClick={openClient} title={name}>{name}</button>
+                        <small className="cp-client-id" title={`Client ID · ${profile.clientId}`}>{profile.clientId}</small>
+                      </div>
                       <div className="cp-client-icons" role="group" aria-label={`Contact ${name}`}>
                         {contacts.map(contact => contact.href
                           ? <button key={contact.label} type="button" aria-label={`Show ${contact.label.toLowerCase()} details for ${name}`} aria-haspopup="dialog" title={contact.label} onClick={() => setSelectedContact({ contact, client: name })}>{contact.icon}</button>
