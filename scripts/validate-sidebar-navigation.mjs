@@ -53,17 +53,15 @@ assert.match(nav, /href=\{withPreviewRep\("\/rep-dashboard", previewRep\)\}/);
 assert.match(nav, /const managementItems/);
 const managementNav = nav.slice(nav.indexOf("const managementItems"), nav.indexOf("const repItems"));
 assert.doesNotMatch(managementNav, /PRICING & GP|href: "\/(?:gp-protection|inventory|extras-addons|contractors)"/, "Management Pricing & GP must be hidden from the sidebar");
-for (const section of ["CLIENT PROFILE", "LEAD MANAGEMENT", "DEAL MANAGEMENT", "CALCULATORS", "APPROVALS", "SALES SUBMISSION", "COMMUNICATION", "DOCUMENTS & TRAINING", "REPORTS", "COMMS MANAGEMENT"]) {
-  assert.ok(nav.includes(section), `${section} is missing from the Aaina sidebar hierarchy`);
-}
 assert.match(nav, /const repItems/);
 const repNav = nav.slice(nav.indexOf("const repItems"), nav.indexOf("export function"));
-const managementDeals = managementNav.slice(managementNav.indexOf('label: "4 · DEAL MANAGEMENT"'), managementNav.indexOf('label: "6 · CALCULATORS"'));
-assert.match(managementDeals, /label: "Proposal Templates"[\s\S]*?label: "Deal Management"/, "Management Proposal Templates must appear before Deal Management");
-assert.doesNotMatch(nav, /Board · Follow-ups/, "Board and Follow-ups must be hidden from the sidebar");
-assert.deepEqual([...repNav.matchAll(/label: "\d · ([A-Z ]+)"/g)].map((match) => match[1]), [
-  "CENTRAL VIEW", "SALES MATRIX", "PRICE MATRIX", "CONTROL MATRIX", "KNOWLEDGE MATRIX",
-]);
+const sectionLabels = ["CENTRAL VIEW", "SALES MATRIX", "PRICE MATRIX", "CONTROL MATRIX", "KNOWLEDGE MATRIX"];
+for (const [role, source] of [["Management", managementNav], ["Rep", repNav]]) {
+  assert.deepEqual([...source.matchAll(/label: "\d · ([A-Z ]+)"/g)].map(match => match[1]), sectionLabels, role + " sidebar must use the five agreed sections");
+}
+const managementSales = managementNav.slice(managementNav.indexOf('label: "2 · SALES MATRIX"'), managementNav.indexOf('label: "3 · PRICE MATRIX"'));
+assert.match(managementSales, /label: "Proposal Templates"[\s\S]*?label: "Deal Management"/, "Management Proposal Templates must appear before Deal Management");
+assert.doesNotMatch(nav, /Board · Follow-ups|id: "m-calendar"|id: "m-submission-checks"/, "Retired shortcuts must stay out of the sidebar");
 assert.match(repNav, /1 · CENTRAL VIEW[\s\S]*?href: "\/rep-dashboard", label: "Dashboard"[\s\S]*?2 · SALES MATRIX/);
 assert.match(repNav, /4 · CONTROL MATRIX[\s\S]*?label: "My Approval Requests"[\s\S]*?5 · KNOWLEDGE MATRIX/);
 assert.match(repNav, /5 · KNOWLEDGE MATRIX[\s\S]*?label: "Documents"[\s\S]*?label: "Training"[\s\S]*?label: "Product Database"/);

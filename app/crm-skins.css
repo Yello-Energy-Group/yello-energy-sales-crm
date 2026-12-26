@@ -853,13 +853,14 @@ body:has(.crm-view-rep) aside:has(.crm-view-rep) {
 .crm-view-rep .crm-nav-group::-webkit-details-marker,
 .crm-view-management .crm-nav-group::-webkit-details-marker { display: none; }
 
-.crm-view-rep .crm-nav-group > span {
+.crm-view-rep .crm-nav-group > span,
+.crm-view-management .crm-nav-group > span {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.crm-view-rep .crm-nav-rectangle {
+.crm-nav-rectangle {
   display: block;
   flex: none;
   width: 10px;

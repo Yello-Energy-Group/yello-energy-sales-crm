@@ -44,9 +44,8 @@ type NavItem = {
   id: string;
   key?: CrmNavPage;
   href?: string;
-  icon?: string;
   label: string;
-  status?: "inside" | "planned" | "on-hold";
+  status?: "planned" | "on-hold";
 };
 
 type NavGroup = {
@@ -56,100 +55,56 @@ type NavGroup = {
 
 const managementItems: NavGroup[] = [
   {
-    label: "2 · CLIENT PROFILE",
+    label: "1 · CENTRAL VIEW",
     items: [
-      { id: "m-client", key: "client-profile", href: "/client-profile", icon: "◆", label: "Client Profile" },
-      { id: "m-client-steps", icon: "└", label: "Client · Site · Grid · Product", status: "inside" },
-      { id: "m-client-sale", icon: "└", label: "Price · Documents · Submit", status: "inside" },
-      { id: "m-client-log", key: "activity", href: "/client-activity", icon: "≡", label: "Client Activity Log" },
+      { id: "m-dashboard", key: "management", href: "/management-dashboard", label: "Dashboard" },
+      { id: "m-notifications", key: "rep-notifications", href: "/rep-notifications?view=management", label: "System Notifications" },
     ],
   },
   {
-    label: "3 · LEAD MANAGEMENT",
+    label: "2 · SALES MATRIX",
     items: [
-      { id: "m-lead-form", key: "lead-creation", href: "/lead-creation", icon: "+", label: "Lead Form" },
-      { id: "m-yeg-leads", key: "lead-management", href: "/lead-management", icon: "●", label: "YEG Lead Management" },
-      { id: "m-lead-reactivation", key: "reactivation", href: "/reactivation", icon: "↻", label: "Reactivation" },
-      { id: "m-rep-leads", key: "rep-leads", href: "/rep-leads", icon: "▶", label: "Rep Lead View" },
+      { id: "m-client", key: "client-profile", href: "/client-profile", label: "Client Profile" },
+      { id: "m-lead-form", key: "lead-creation", href: "/lead-creation", label: "Lead Form" },
+      { id: "m-yeg-leads", key: "lead-management", href: "/lead-management", label: "YEG Lead Management" },
+      { id: "m-rep-leads", key: "rep-leads", href: "/rep-leads", label: "Rep Lead View" },
+      { id: "m-proposal-templates", key: "proposal-templates", href: "/proposal-templates?view=management", label: "Proposal Templates" },
+      { id: "m-deals", key: "deals", href: "/deals?view=management", label: "Deal Management" },
+      { id: "m-lead-reactivation", key: "reactivation", href: "/reactivation", label: "Reactivation" },
+      { id: "m-submission", key: "sales-submission", href: "/sales-submission", label: "Sales Submission" },
+      { id: "m-client-log", key: "activity", href: "/client-activity", label: "Client Activity Log" },
     ],
   },
   {
-    label: "4 · DEAL MANAGEMENT",
+    label: "3 · PRICE MATRIX",
     items: [
-      { id: "m-proposal-templates", key: "proposal-templates", href: "/proposal-templates?view=management", icon: "▤", label: "Proposal Templates" },
-      { id: "m-deals", key: "deals", href: "/deals?view=management", icon: "◇", label: "Deal Management" },
-      { id: "m-deal-reactivation", key: "reactivation", href: "/reactivation", icon: "↻", label: "Reactivation" },
-      { id: "m-deal-proposal", icon: "└", label: "Signals · Proposal · Email", status: "inside" },
+      { id: "m-price-match", key: "price-match", href: "/price-match", label: "Price Match Calculator" },
+      { id: "m-quote-easy", key: "quick-price", href: "/quick-price", label: "Quote Custom — Easy" },
+      { id: "m-stc", key: "stc-calculator", href: "/stc-calculator", label: "STC Calculator" },
+      { id: "m-prc", key: "prc-calculator", href: "/prc-calculator", label: "PRC Calculator" },
+      { id: "m-vendor", key: "finance-calculator", href: "/finance-calculator", label: "Vendor Calculators" },
+      { id: "m-savings", label: "Savings Calculator", status: "planned" },
     ],
   },
   {
-    label: "6 · CALCULATORS",
+    label: "4 · CONTROL MATRIX",
     items: [
-      { id: "m-price-match", key: "price-match", href: "/price-match", icon: "≈", label: "Price Match Calculator" },
-      { id: "m-quote-easy", key: "quick-price", href: "/quick-price", icon: "+", label: "Quote Custom — Easy" },
-      { id: "m-quote-hard", key: "quick-price", href: "/quick-price", icon: "◆", label: "Quote Custom — Hard" },
-      { id: "m-stc", key: "stc-calculator", href: "/stc-calculator", icon: "S", label: "STC Calculator" },
-      { id: "m-prc", key: "prc-calculator", href: "/prc-calculator", icon: "P", label: "PRC Calculator" },
-      { id: "m-vendor", key: "finance-calculator", href: "/finance-calculator", icon: "$", label: "Vendor Calculators" },
-      { id: "m-finance-criteria", key: "finance-calculator", href: "/finance-calculator", icon: "✓", label: "Finance Approval Criteria" },
-      { id: "m-savings", icon: "↗", label: "Savings Calculator", status: "planned" },
+      { id: "m-approvals", key: "approvals", href: "/approvals", label: "Approval Centre" },
+      { id: "m-access", key: "my-access", href: "/my-access?role=Manager", label: "My Access" },
+      { id: "m-users", key: "access-control", href: "/access-control", label: "Users & Access" },
+      { id: "m-reports", key: "audit-reports", href: "/audit-reports", label: "Reports Centre" },
+      { id: "m-comms", key: "commissions", href: "/commissions", label: "Comms Management" },
+      { id: "m-my-comms", key: "commissions", href: "/rep-commissions", label: "My Comms & Rules" },
     ],
   },
   {
-    label: "7 · APPROVALS",
+    label: "5 · KNOWLEDGE MATRIX",
     items: [
-      { id: "m-approvals", key: "approvals", href: "/approvals", icon: "✓", label: "Approval Centre" },
-      { id: "m-approval-types", icon: "└", label: "Price · Product · Finance · Sale", status: "inside" },
-    ],
-  },
-  {
-    label: "8 · SALES SUBMISSION",
-    items: [
-      { id: "m-submission", key: "sales-submission", href: "/sales-submission", icon: "✓", label: "Sales Submission" },
-      { id: "m-submission-checks", icon: "└", label: "Client to Document Checks", status: "inside" },
-      { id: "m-submission-success", icon: "★", label: "Submission Success", status: "inside" },
-    ],
-  },
-  {
-    label: "9 · COMMUNICATION",
-    items: [
-      { id: "m-calendar", key: "rep-leads", href: "/rep-leads", icon: "▦", label: "Calendar" },
-      { id: "m-comms-integrations", icon: "↗", label: "SMS · Phone · Gmail", status: "planned" },
-      { id: "m-social-integrations", icon: "↗", label: "WhatsApp · Messenger · Zendesk", status: "planned" },
-      { id: "m-notifications", key: "rep-notifications", href: "/rep-notifications?view=management", icon: "●", label: "System Notifications" },
-    ],
-  },
-  {
-    label: "10 · DOCUMENTS & TRAINING",
-    items: [
-      { id: "m-database", key: "rep-database", href: "/rep-database", icon: "▦", label: "Product Database" },
-      { id: "m-documents", icon: "□", label: "Company & Product Documents", status: "planned" },
-      { id: "m-templates", icon: "◇", label: "Design · Email · SMS Templates", status: "planned" },
-      { id: "m-training", key: "rep-tools", href: "/rep-tools", icon: "↗", label: "Training & Assessments" },
-      { id: "m-ai-training", icon: "AI", label: "AI Agent Training", status: "planned" },
-    ],
-  },
-  {
-    label: "11 · REPORTS",
-    items: [
-      { id: "m-reports", key: "audit-reports", href: "/audit-reports", icon: "▤", label: "Reports Centre" },
-      { id: "m-report-types", icon: "└", label: "Sales · Leads · Deals · Reps", status: "inside" },
-      { id: "m-report-control", icon: "└", label: "Comms · Compliance · Audit", status: "inside" },
-    ],
-  },
-  {
-    label: "12 · COMMS MANAGEMENT",
-    items: [
-      { id: "m-comms", key: "commissions", href: "/commissions", icon: "%", label: "Comms Management" },
-      { id: "m-comms-steps", icon: "└", label: "Approval · Criteria · Approved", status: "inside" },
-      { id: "m-my-comms", key: "commissions", href: "/rep-commissions", icon: "%", label: "My Comms & Rules" },
-    ],
-  },
-  {
-    label: "SYSTEM CONTROL",
-    items: [
-      { id: "m-users", key: "access-control", href: "/access-control", icon: "♙", label: "Users & Access" },
-      { id: "m-access", key: "my-access", href: "/my-access?role=Manager", icon: "◉", label: "My Access" },
+      { id: "m-documents", label: "Company & Product Documents", status: "planned" },
+      { id: "m-training", key: "rep-tools", href: "/rep-tools", label: "Training & Assessments" },
+      { id: "m-database", key: "rep-database", href: "/rep-database", label: "Product Database" },
+      { id: "m-templates", label: "Design · Email · SMS Templates", status: "planned" },
+      { id: "m-ai-training", label: "AI Agent Training", status: "planned" },
     ],
   },
 ];
@@ -205,7 +160,7 @@ function withPreviewRep(href: string, rep?: string) {
 
 export function CrmSidebarNav({ active, activeClass = "active", view, previewRep }: CrmSidebarNavProps) {
   const items = view === "management" ? managementItems : repItems;
-  const repIcon = view === "rep" ? <span className="crm-nav-rectangle" aria-hidden="true" /> : null;
+  const navIcon = <span className="crm-nav-rectangle" aria-hidden="true" />;
   const calculatorActive = active === "stc-calculator" || active === "prc-calculator" || active === "finance-calculator";
   const classFor = (key: CrmNavPage) => key === active || (key === "finance-calculator" && calculatorActive) ? activeClass : undefined;
   const itemClass = (item: NavItem) => {
@@ -221,20 +176,19 @@ export function CrmSidebarNav({ active, activeClass = "active", view, previewRep
 
   return (
     <nav className={`crm-view-${view}`} aria-label={`${view === "management" ? "Management" : "Rep"} CRM navigation`}>
-      {view === "management" && <span className="crm-nav-label">1 · DASHBOARDS</span>}
-      <Link href="/management-dashboard" className={`crm-nav-pinned ${view === "management" ? "crm-nav-pinned-active" : ""}`} aria-current={active === "management" ? "page" : undefined}><span aria-hidden="true">{repIcon ?? "▣"}</span>Management View</Link>
-      <Link href={withPreviewRep("/rep-dashboard", previewRep)} className={`crm-nav-pinned ${view === "rep" ? "crm-nav-pinned-active" : ""}`}><span aria-hidden="true">{repIcon ?? "▶"}</span>Rep View</Link>
+      <Link href="/management-dashboard" className={`crm-nav-pinned ${view === "management" ? "crm-nav-pinned-active" : ""}`}><span aria-hidden="true">{navIcon}</span>Management View</Link>
+      <Link href={withPreviewRep("/rep-dashboard", previewRep)} className={`crm-nav-pinned ${view === "rep" ? "crm-nav-pinned-active" : ""}`}><span aria-hidden="true">{navIcon}</span>Rep View</Link>
       {items.map((group) => {
         return <details className="crm-nav-section" open={group.items.some((item) => Boolean(itemClass(item)))} key={`${view}-${group.label}`}>
-          <summary className="crm-nav-group"><span>{repIcon}{group.label}</span><b aria-hidden="true">⌄</b></summary>
+          <summary className="crm-nav-group"><span>{navIcon}{group.label}</span><b aria-hidden="true">⌄</b></summary>
           <div className="crm-nav-links">
             {group.items.map((item) => item.href && item.key ? (
               <Link href={itemHref(item, item.href)} className={`crm-nav-subitem ${itemClass(item) ?? ""}`} aria-current={itemClass(item) ? "page" : undefined} key={`${view}-${item.id}`}>
-                <span aria-hidden="true">{repIcon ?? item.icon}</span><em>{item.label}</em>
+                <span aria-hidden="true">{navIcon}</span><em>{item.label}</em>
               </Link>
             ) : (
               <span className={`crm-nav-static crm-nav-${item.status ?? "planned"}`} key={`${view}-${item.id}`}>
-                <i aria-hidden="true">{repIcon ?? item.icon}</i><em>{item.label}</em><b>{item.status === "inside" ? "IN PAGE" : item.status === "on-hold" ? "ON HOLD" : "PLANNED"}</b>
+                <i aria-hidden="true">{navIcon}</i><em>{item.label}</em><b>{item.status === "on-hold" ? "ON HOLD" : "PLANNED"}</b>
               </span>
             ))}
           </div>
