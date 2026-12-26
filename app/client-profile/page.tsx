@@ -3,16 +3,16 @@
 import { registerMonths, registerYears, sydneyRecordDate } from "@/lib/register-period";
 import { clientProfileStorageKey, defaultClientId, defaultLeadId, readClientProfileHistory, readSavedProfiles, recordClientProfile, type ClientProfileChange } from "@/lib/client-foundation";
 import Image from "next/image";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "@/components/review-link";
-import { applyLeadReactivation, loadReactivationEvents } from "@/lib/reactivation";
+import { applyLeadReactivation, loadPreviewDeals, loadReactivationEvents } from "@/lib/reactivation";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { ChangeEvent, ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { dealOutcomeStorageKey, type StoredDealOutcome } from "@/lib/deal-outcome";
 import { getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
 import { contractSystemTypes, type ContractSystemType } from "@/lib/product-system-groups.mjs";
-import { appendLeadWorkEntry, loadCreatedRepLeads, loadLeadWorkEntries, loadRepWorkspace, resolveProfileLead, updateStoredLead } from "@/lib/leads/rep-workspace-storage";
+import { appendLeadWorkEntry, loadCreatedRepLeads, loadQualifiedLeads, loadLeadWorkEntries, loadRepWorkspace, resolveProfileLead, updateStoredLead } from "@/lib/leads/rep-workspace-storage";
 import { CLIENT_TYPE_LABEL, clientTypes, type LeadSiteType, type LeadStatus } from "@/lib/leads/lead-management";
 import "./client-profile.css";
 import "./client-register.css";
@@ -308,7 +308,9 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const [selectionState, setSelectionState] = useState<"loading" | "ready" | "missing">(params.has("leadId") || mode === "sales-submission" ? "loading" : "ready");
   const { open: admitSelection, cancel: cancelSelection } = useReviewAdmission();
   const salesSubmissionMode = mode === "sales-submission";
+  const router = useRouter();
   const [registerOpen, setRegisterOpen] = useState(!salesSubmissionMode);
+  const [wonLeadIds, setWonLeadIds] = useState<Set<string>>(() => new Set());
   const [registerQuery, setRegisterQuery] = useState("");
   const [registerStage, setRegisterStage] = useState<ClientStage | "All">("All");
   const [currentMonth, setCurrentMonth] = useState(() => getSydneyMonthCycle().month.slice(5));
@@ -400,6 +402,16 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   }, []);
 
   useEffect(() => {
+    const profiles = loadSavedProfiles();
+    setSavedProfiles(profiles);
+    if (salesSubmissionMode && !params.has("leadId")) {
+      const wonDeals = loadPreviewDeals(loadQualifiedLeads()).filter(deal => deal.rep === "Jack" && deal.stage === "Sale Won");
+      setWonLeadIds(new Set(wonDeals.flatMap(deal => deal.leadId ? [deal.leadId] : [])));
+      setCreatedLeads(loadCreatedRepLeads());
+      setRegisterOpen(true);
+      setSelectionState("ready");
+      return;
+    }
     const leadId = params.get("leadId") ?? defaultLeadId;
     if (params.get("from") === "rep-leads") setReturnToLeadId(leadId);
     setRepActivityEntries(leadProfileActivity(leadId));
@@ -409,8 +421,6 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     const lead = resolveProfileLead(leadId, [], created, workspace);
     const registerLead = lead && "leadCreationDate" in lead ? lead : undefined;
     const selectedLead = registerLead ? applyLeadReactivation(registerLead, loadReactivationEvents()) : lead;
-    const profiles = loadSavedProfiles();
-    setSavedProfiles(profiles);
     const matchedProfile = profiles.find((profile) => profile.leadId === leadId);
     setPaymentMethod(matchedProfile?.finance?.method ?? "Bank");
     setFinanceProvider(matchedProfile?.finance?.provider ?? "Plenti");
@@ -563,7 +573,13 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     lastActivity: latestClientActivity,
     lastNote: repActivityEntries[0]?.detail ?? "No client note recorded",
   };
-  const registerProfiles = savedProfiles;
+  const registerProfiles = salesSubmissionMode
+    ? savedProfiles.flatMap(profile => {
+      if (!profile.leadId) return [];
+      if (wonLeadIds.has(profile.leadId)) return [{ ...profile, stage: "Sale" as const }];
+      return profile.stage === "Sale" || profile.submission ? [profile] : [];
+    })
+    : savedProfiles;
   const leadTypeById = useMemo(() => new Map(createdLeads.map(lead => [lead.id, lead.siteType])), [createdLeads]);
   const clientTypeFor = (profile: ClientProfileSummary) => profile.siteType ?? leadTypeById.get(profile.leadId ?? "");
   const normalizedRegisterQuery = registerQuery.trim().toLowerCase();
@@ -1115,25 +1131,25 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   }
 
   if (selectionState === "loading") return <main><p role="status">Opening client profile…</p></main>;
-  if (selectionState === "missing") return <main><h1>{salesSubmissionMode ? "Select a client to submit a sale" : "Client record unavailable"}</h1><Link href="/client-profile">Open Client Register</Link></main>;
+  if (selectionState === "missing") return <main><h1>{salesSubmissionMode ? "Select a client to submit a sale" : "Client record unavailable"}</h1><Link href={salesSubmissionMode ? "/sales-submission" : "/client-profile"}>{salesSubmissionMode ? "Open Sale Submission" : "Open Client Register"}</Link></main>;
 
   return (
-    registerOpen && !salesSubmissionMode ? <main className="cp-app cp-register-app cp-profile-theme">
+    registerOpen ? <main className="cp-app cp-register-app cp-profile-theme">
       <aside className="cp-sidebar">
         <div className="cp-logo"><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div>
-        <CrmSidebarNav active="client-profile" view="rep" />
+        <CrmSidebarNav active={salesSubmissionMode ? "sales-submission" : "client-profile"} view="rep" />
         <div className="cp-sidebar-message"><span>YOUR CLIENT. YOUR NEXT MOVE.</span><strong>We&apos;ll Keep the Path Clear.</strong></div>
         <div className="cp-user"><b>JR</b><div><strong>Jack</strong><span>Sales Representative</span></div></div>
       </aside>
       <section className="cp-workspace">
-        <header className="cp-topbar"><div><span>SALES MATRIX</span><strong>Client Profile</strong></div></header>
+        <header className="cp-topbar"><div><span>SALES MATRIX</span><strong>{salesSubmissionMode ? "Sale Submission" : "Client Profile"}</strong></div></header>
         <div className="cp-content cp-register-content">
-          <section data-crm-hero className="crm-workspace-hero cp-register-hero"><div><h1>Client Register</h1><p>Profiles are filed under Preferred Name.</p></div></section>
+          <section data-crm-hero className="crm-workspace-hero cp-register-hero"><div><h1>{salesSubmissionMode ? "Sale Submission" : "Client Register"}</h1><p>{salesSubmissionMode ? "Select a won sale to review its signed order and submission status." : "Profiles are filed under Preferred Name."}</p></div></section>
           <div className="cp-client-directory">
-            <section className="cp-client-summary" aria-labelledby="cp-my-clients">
+            {!salesSubmissionMode && <section className="cp-client-summary" aria-labelledby="cp-my-clients">
             <header><h2 id="cp-my-clients">MY CLIENTS</h2></header>
             <nav className="cp-register-statuses" aria-label="Filter clients by status"><div>{([['All', 'All Status'], ['Leads', 'Active Leads'], ['Deal', 'Active Deals'], ['Sale', 'Won Deals'], ['Nurture', 'Nurture'], ['Lost', 'Lost']] as const).map(([stage, label]) => <button key={stage} type="button" aria-pressed={registerStage === stage} className={registerStage === stage ? "active" : ""} onClick={() => { setRegisterStage(stage); setRegisterPage(1); }}><span>{label}</span><strong>{stage === "All" ? matchingProfiles.length : matchingProfiles.filter(profile => profile.stage === stage).length}</strong></button>)}</div></nav>
-            </section>
+            </section>}
             <form className="cp-register-search" aria-label="Search clients" onSubmit={event => {
               event.preventDefault();
               setRegisterQuery(draftQuery);
@@ -1194,7 +1210,13 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                   const recordLead = profile.leadId ? workspaceMeetings[profile.leadId] : undefined;
                   const lastUpdate = latestTimestamp(lastProfileUpdate.get(profile.clientId), recordLead?.lastUpdatedAt);
                   const clientType = clientTypeFor(profile);
-                  const openClient = () => void admitSelection(() => openSavedProfile(profile));
+                  const openClient = () => void admitSelection(() => {
+                    if (salesSubmissionMode && profile.leadId) {
+                      router.push("/sales-submission?" + new URLSearchParams({ leadId: profile.leadId }));
+                    } else {
+                      openSavedProfile(profile);
+                    }
+                  });
                   const contacts: ClientContact[] = [
                     { label: "Call", icon: "☎", value: phoneValue, href: hasPhone ? `tel:${phone}` : "", action: "Call number" },
                     { label: "SMS", icon: "▣", value: phoneValue, href: hasPhone ? `sms:${phone}` : "", action: "Open SMS" },
@@ -1218,9 +1240,9 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                     </span></td>
                     <td><time dateTime={profile.creationDate}>{formatAustralianDateTime(profile.creationDate)}</time></td>
                     <td>{lastUpdate ? <time dateTime={lastUpdate}>{formatAustralianDateTime(lastUpdate)}</time> : <span aria-label="No update recorded">—</span>}</td>
-                    <td><button className="cp-open-client" type="button" onClick={openClient} aria-label={`View Client Details · ${name}`}>View details →</button></td>
+                    <td><button className="cp-open-client" type="button" onClick={openClient} aria-label={`${salesSubmissionMode ? "Open Sale Submission" : "View Client Details"} · ${name}`}>{salesSubmissionMode ? "Open sale →" : "View details →"}</button></td>
                   </tr>;
-                })}{!filteredRegisterProfiles.length && <tr><td className="cp-register-empty" colSpan={8}>No client profile matches this search.</td></tr>}</tbody>
+                })}{!filteredRegisterProfiles.length && <tr><td className="cp-register-empty" colSpan={8}>{salesSubmissionMode ? "No won sales or submissions match this search." : "No client profile matches this search."}</td></tr>}</tbody>
               </table>
             </div>
             <footer className="cp-register-pagination"><span>Showing {filteredRegisterProfiles.length ? (currentRegisterPage - 1) * 20 + 1 : 0}–{Math.min(currentRegisterPage * 20, filteredRegisterProfiles.length)} of {filteredRegisterProfiles.length} clients</span><div><button type="button" aria-label="Previous clients" disabled={currentRegisterPage <= 1} onClick={() => setRegisterPage(currentRegisterPage - 1)}>← Previous</button><strong>Page {currentRegisterPage} of {registerPageCount}</strong><button type="button" aria-label="Next clients" disabled={currentRegisterPage >= registerPageCount} onClick={() => setRegisterPage(currentRegisterPage + 1)}>Next →</button></div></footer>

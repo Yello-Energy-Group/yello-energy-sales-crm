@@ -183,7 +183,7 @@ const repItems: NavGroup[] = [
   {
     label: "4 · CONTROL MATRIX",
     items: [
-      { id: "r-approvals", key: "approvals", href: "/approvals", label: "My Approval Requests" },
+      { id: "r-approvals", key: "approvals", href: "/rep-dashboard?workspace=notifications&section=approvals", label: "My Approval Requests" },
       { id: "r-access", key: "my-access", href: "/my-access?role=Sales%20Rep", label: "My Access" },
     ],
   },
@@ -215,7 +215,7 @@ export function CrmSidebarNav({ active, activeClass = "active", view, previewRep
   };
 
   const itemHref = (item: NavItem, href: string) =>
-    ["rep", "deals", "site-assessment", "lead-creation", "rep-leads"].includes(item.key ?? "")
+    ["rep", "deals", "site-assessment", "lead-creation", "rep-leads", "approvals"].includes(item.key ?? "")
       ? withPreviewRep(href, view === "rep" ? previewRep : undefined)
       : href;
 

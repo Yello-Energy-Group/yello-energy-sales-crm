@@ -95,7 +95,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
     const nextDeal = requested ?? current.find((deal) => initialView === "management" || deal.rep === repName);
     setDealRows(current);
     setSelected(nextDeal);
-    if (requestedWorkspace === "assessment" && nextDeal) setPage("assessment");
+    if (requestedWorkspace === "assessment") setPage("assessment");
     else setPage(requestedWorkspace === "performance" || !requested ? "summary" : "space");
   }, [initialView, repName, requestedDealId, requestedWorkspace]);
   const [proposalReview, setProposalReview] = useState<ProposalReviewData | null>(null);
@@ -199,8 +199,9 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
             <aside><b>Next action</b><strong>{selected.next}</strong><small>{selected.due}</small></aside>
           </header>
         ) : page === "assessment" && selected ? null : (
-          <section data-crm-hero className={`crm-workspace-hero ${styles.hero}`}><div><span>SELL WITH CLARITY</span><h1>{page === "summary" ? "Know who needs you next." : page === "pipeline" ? "Deal Kanban" : selected?.client ?? "No assigned deals"}</h1><p>{page === "summary" ? "One warm, practical view of every deal, conversation and next action." : page === "pipeline" ? "" : selected && `${selected.id} · ${selected.system} · ${selected.stage}${selected.relatedDealId ? ` · Previous deal ${selected.relatedDealId}` : ""}`}</p></div></section>
+          <section data-crm-hero className={`crm-workspace-hero ${styles.hero}`}><div><span>SELL WITH CLARITY</span><h1>{page === "summary" ? "Know who needs you next." : page === "pipeline" ? "Deal Kanban" : page === "assessment" ? "Site Assessment" : selected?.client ?? "No assigned deals"}</h1><p>{page === "summary" ? "One warm, practical view of every deal, conversation and next action." : page === "pipeline" ? "" : selected && `${selected.id} · ${selected.system} · ${selected.stage}${selected.relatedDealId ? ` · Previous deal ${selected.relatedDealId}` : ""}`}</p></div></section>
         )}
+        {page === "assessment" && !selected && <p role="status">No deals are assigned to this rep yet. A deal must be assigned before you can start a site assessment.</p>}
         {page === "summary" && <section id="sales-performance" className={styles.salesMetrics} aria-label="Sales performance">
           <header><h2>{view === "management" ? "Team sales" : repName + "’s sales"}</h2><span>Target month · {monthLabel}</span></header>
           <div className={styles.metricGrid}>{kpis.map(card => <button type="button" key={card.label} data-target-state={card.rows === monthlyWins ? (targetKnown ? (sales >= target ? "reached" : "below") : "unset") : undefined} aria-pressed={metric === card.label}

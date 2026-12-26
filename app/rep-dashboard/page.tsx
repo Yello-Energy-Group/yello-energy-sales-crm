@@ -18,12 +18,13 @@ export default function RepDashboardPage() {
 function RepDashboard() {
   const params = useSearchParams();
   const rep = previewRepName(params.get("rep"));
+  const approvalsOpen = params.get("workspace") === "notifications" && params.get("section") === "approvals";
   const theme = useCrmTheme();
 
   return <main className="db-app db-rep">
     <aside className="db-sidebar">
       <div className="db-logo"><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div>
-      <CrmSidebarNav active="rep" view="rep" previewRep={rep} />
+      <CrmSidebarNav active={approvalsOpen ? "approvals" : "rep"} view="rep" previewRep={rep} />
       <div className="crm-sidebar-identity"><b aria-hidden="true">{rep.slice(0, 1)}</b><div><strong>{rep}</strong><small>Sales Representative</small></div></div>
     </aside>
     <section className="db-workspace">
