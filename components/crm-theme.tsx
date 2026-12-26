@@ -46,15 +46,16 @@ export function CrmThemeProvider({ children, toolbar = true }: { children: React
 
   useEffect(() => {
     const body = document.body;
+    const rootStyle = document.documentElement.style;
     if (!theme) return;
     body.dataset.crmTheme = theme.id;
-    body.style.setProperty("--team-primary", theme.primary);
-    body.style.setProperty("--team-deep", theme.deep);
-    body.style.setProperty("--team-bright", theme.bright);
-    body.style.setProperty("--team-canvas", theme.canvas);
+    rootStyle.setProperty("--team-primary", theme.primary);
+    rootStyle.setProperty("--team-deep", theme.deep);
+    rootStyle.setProperty("--team-bright", theme.bright);
+    rootStyle.setProperty("--team-canvas", theme.canvas);
     return () => {
       delete body.dataset.crmTheme;
-      for (const property of ["--team-primary", "--team-deep", "--team-bright", "--team-canvas"]) body.style.removeProperty(property);
+      for (const property of ["--team-primary", "--team-deep", "--team-bright", "--team-canvas"]) rootStyle.removeProperty(property);
     };
   }, [theme]);
 

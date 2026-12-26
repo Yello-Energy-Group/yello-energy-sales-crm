@@ -33,9 +33,16 @@ body[data-hosted-review] .crm-theme-toolbar { padding-inline-end: 84px; }
 }
 .crm-theme-picker > button:disabled { opacity: .75; cursor: default; }
 
-body[data-crm-theme] {
+html:has(> body[data-crm-theme]) {
   --team-soft: color-mix(in srgb, var(--team-primary) 8%, white);
   --team-line: color-mix(in srgb, var(--team-primary) 26%, white);
+  --team-scroll-thumb: var(--team-primary);
+  --team-scroll-track: var(--team-soft);
+  scrollbar-color: var(--team-scroll-thumb) var(--team-scroll-track);
+  accent-color: var(--team-primary);
+}
+
+body[data-crm-theme] {
   --team-banner: linear-gradient(115deg, var(--team-deep), var(--team-primary));
   --team-banner-ink: #fff;
 }
@@ -43,9 +50,13 @@ body[data-crm-theme="original-orange"] {
   --team-banner: linear-gradient(112deg, #ff7200, #ff9d34);
   --team-banner-ink: #301400;
 }
-body[data-crm-theme="rich-red"] {
-  --team-banner: linear-gradient(112deg, #ff2800, #ff542a);
-  --team-banner-ink: #281100;
+:is(body[data-crm-theme], body:not([data-crm-theme]) :is(.cp-profile-theme, .db-rep)) {
+  --team-nav-deep: var(--team-deep, #64250e);
+  --team-nav-primary: var(--team-primary, #a9420b);
+  --team-nav-accent: var(--team-bright, #ffc58c);
+  --team-nav-background: linear-gradient(165deg, color-mix(in srgb, var(--team-nav-primary) 65%, var(--team-nav-deep)), var(--team-nav-deep) 76%);
+  --team-nav-active: color-mix(in srgb, var(--team-nav-deep) 78%, var(--team-nav-accent));
+  --team-nav-line: color-mix(in srgb, var(--team-nav-accent) 26%, transparent);
 }
 
 body[data-crm-theme]:has(.crm-view-rep, .crm-view-management) {
@@ -64,16 +75,59 @@ body[data-crm-theme]:has(.crm-view-rep, .crm-view-management) {
   background: var(--team-canvas) !important;
 }
 
-body[data-crm-theme]:has(.crm-view-rep, .crm-view-management) :is(aside:has(> .crm-view-rep, > .crm-view-management), .sidebar:has(> .crm-view-rep, > .crm-view-management)) {
-  background: linear-gradient(165deg, var(--team-deep), color-mix(in srgb, var(--team-deep) 78%, #101722)) !important;
+:is(body[data-crm-theme], body:not([data-crm-theme]) :is(.cp-profile-theme, .db-rep)) :is(aside, .sidebar):has(> :is(.crm-view-rep, .crm-view-management)) {
+  color: #fff !important;
+  background: var(--team-nav-background) !important;
+  scrollbar-color: var(--team-nav-accent) var(--team-nav-deep);
 }
 
-body[data-crm-theme] :is(.crm-view-rep, .crm-view-management) .crm-nav-group { color: var(--team-bright) !important; }
-body[data-crm-theme] :is(.crm-view-rep, .crm-view-management) :is(.crm-nav-pinned-active, .crm-nav-subitem.active, .crm-nav-subitem[aria-current="page"]) {
+:is(body[data-crm-theme], body:not([data-crm-theme]) :is(.cp-profile-theme, .db-rep)) :is(.crm-view-rep, .crm-view-management) {
+  & :is(.crm-nav-label, .crm-nav-group) {
+    color: color-mix(in srgb, white 80%, var(--team-nav-accent)) !important;
+  }
+
+  & :is(.crm-nav-pinned > span, .crm-nav-subitem > span, .crm-nav-rectangle) {
+    color: var(--team-nav-accent) !important;
+  }
+
+  & :is(.crm-nav-section, .crm-nav-pinned) {
+    border-color: var(--team-nav-line) !important;
+  }
+
+  & :is(.crm-nav-pinned, .crm-nav-subitem) {
+    color: #fff !important;
+    background: transparent !important;
+  }
+
+  & :is(.crm-nav-pinned, .crm-nav-subitem, .crm-nav-group):hover {
+    background: color-mix(in srgb, var(--team-nav-deep) 60%, transparent) !important;
+  }
+
+  & :is(.crm-nav-pinned, .crm-nav-subitem, .crm-nav-group):focus-visible {
+    outline: 2px solid var(--team-nav-accent) !important;
+    outline-offset: -2px;
+  }
+
+  & :is(.crm-nav-pinned-active, .crm-nav-subitem[aria-current="page"]):is(a, a:hover) {
+    background: var(--team-nav-active) !important;
+    border-left-color: var(--team-nav-accent) !important;
+    box-shadow: inset 3px 0 var(--team-nav-accent) !important;
+  }
+}
+
+:is(body[data-crm-theme], body:not([data-crm-theme]) .cp-profile-theme) .cp-sidebar-message {
   color: #fff !important;
-  background: var(--crm-active) !important;
-  border-left-color: var(--team-bright) !important;
-  box-shadow: inset 3px 0 var(--team-bright) !important;
+  background: var(--team-nav-active) !important;
+  border-left-color: var(--team-nav-accent) !important;
+}
+
+:is(body[data-crm-theme], body:not([data-crm-theme]) .cp-profile-theme) :is(.cp-sidebar-message > span, .cp-user span) {
+  color: var(--team-nav-accent) !important;
+}
+
+:is(body[data-crm-theme], body:not([data-crm-theme]) .cp-profile-theme) .cp-user > b {
+  color: var(--team-nav-deep) !important;
+  background: var(--team-nav-accent) !important;
 }
 
 body[data-crm-theme]:has(.crm-view-rep, .crm-view-management) :is(main:has(> aside > .crm-view-rep, > aside > .crm-view-management), aside:has(> .crm-view-rep, > .crm-view-management) + section) {
@@ -107,17 +161,25 @@ body[data-crm-theme]:has(.crm-view-rep, .crm-view-management) :is(thead th, [cla
 body[data-crm-theme]:has(.crm-view-rep, .crm-view-management) :is(thead th, [class*="tableHead"]) :is(span, b, strong, a) { color: var(--team-deep) !important; }
 body[data-crm-theme]:has(.crm-view-rep, .crm-view-management) :is(input, select, textarea):focus { border-color: var(--team-primary) !important; }
 
+body[data-crm-theme] .db-topbar aside a { color: var(--team-deep); background: var(--team-soft); }
+body[data-crm-theme] .db-topbar aside b { color: #fff; background: var(--team-primary); }
+
 body[data-crm-theme] .cp-profile-theme {
   --cp-accent: var(--team-primary);
   --cp-accent-deep: var(--team-deep);
   --cp-accent-tint: var(--team-soft);
+  --cp-navy: var(--team-deep);
+  --cp-bg: var(--team-canvas);
   --cp-line: var(--team-line) !important;
   --cp-blue: var(--team-primary) !important;
   --cp-orange: var(--team-primary) !important;
   --cp-gold: var(--team-bright) !important;
 }
 body[data-crm-theme]:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-hero, .cp-register-hero) {
-  background: var(--team-banner) !important;
+  background: linear-gradient(115deg, var(--team-deep), var(--team-primary)) !important;
+}
+body[data-crm-theme]:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-hero, .cp-register-hero) :is(h1, p) {
+  color: #fff !important;
 }
 body[data-crm-theme]:has(.crm-view-rep) .cp-profile-theme .cp-register-table thead th {
   color: var(--team-deep) !important;

@@ -113,7 +113,7 @@
   box-shadow: 0 3px 12px rgba(20, 44, 69, .045);
 }
 .targetCard { border-top: 3px solid var(--rep-dashboard-accent); }
-.targetCard:nth-child(2) { border-top-color: #7c92ae; }
+.targetCard:nth-child(2) { border-top-color: var(--work-primary); }
 .commsCard { border-top: 3px solid var(--work-primary); background: var(--work-soft); }
 .sectionLink { font-size: var(--crm-compact-text-size); }
 .targetCard h3, .commsCard h3, .ratePanel h3 { margin: 0; color: var(--overview-ink); font-size: 14px; }
@@ -143,7 +143,7 @@
 .overallMetrics :is(span, p) { color: var(--overview-muted); font-size: 14px; margin: 0; }
 
 .periodControls, .segmented { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.segmented { padding: 3px; background: #edf3f7; border-radius: 8px; }
+.segmented { padding: 3px; background: var(--work-soft); border-radius: 8px; }
 .periodControls button, .periodControls select {
   min-height: 32px;
   padding: 5px 10px;
@@ -154,11 +154,11 @@
   font-size: 13px;
 }
 .periodControls button { cursor: pointer; border-color: transparent; background: transparent; }
-.periodControls button[aria-pressed=true] { color: #fff; background: var(--overview-ink); font-weight: 700; }
+.periodControls button[aria-pressed=true] { color: #fff; background: var(--work-primary); font-weight: 700; }
 .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 16px 0 6px; color: var(--overview-muted); font-size: 13px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend span::before { content: ""; width: 10px; height: 9px; border-radius: 2px; background: var(--rep-dashboard-accent); }
-.legend span:nth-child(2)::before { background: #abc6df; }
+.legend span:nth-child(2)::before { background: var(--work-primary); }
 .chartScroll { overflow-x: auto; }
 .chart { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .chart button {
@@ -183,12 +183,12 @@
   gap: 3px;
   height: 125px;
   padding: 8px 3px 0;
-  border-bottom: 1px solid #bbcddd;
-  background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), #e5edf4 calc(25% - 1px) 25%);
+  border-bottom: 1px solid var(--work-line);
+  background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--work-line) calc(25% - 1px) 25%);
 }
 .barTrack i { width: 30%; max-width: 20px; border-radius: 4px 4px 0 0; }
 .actualBar { background: var(--rep-dashboard-accent); }
-.targetBar { background: #abc6df; }
+.targetBar { background: var(--work-primary); }
 .periodResult {
   display: flex;
   justify-content: space-between;
@@ -197,7 +197,7 @@
   gap: 8px 14px;
   margin-top: 10px;
   padding: 10px 12px;
-  background: #f2f6fa;
+  background: var(--work-soft);
   border-radius: 7px;
   font-size: 13px;
 }
@@ -207,7 +207,7 @@
 .previewPanel { padding: 14px 16px; }
 .previewPanel > header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
 .previewPanel h3 { font-size: 15px; }
-.previewPanel > header a { color: #0b6656; font-size: var(--crm-compact-text-size); font-weight: 700; white-space: nowrap; }
+.previewPanel > header a { color: var(--work-primary); font-size: var(--crm-compact-text-size); font-weight: 700; white-space: nowrap; }
 .previewRows { margin: 10px 0 0; padding: 0; list-style: none; }
 .previewRows li { display: flex; align-items: start; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid #e7edf3; }
 .rowText { display: grid; min-width: 0; gap: 2px; color: var(--overview-ink); line-height: 1.35; text-decoration: none; }
@@ -217,21 +217,21 @@
 .previewRows small { color: var(--overview-muted); text-align: right; font-size: var(--crm-compact-text-size); }
 .count { color: var(--overview-teal); font-variant-numeric: tabular-nums; }
 .empty { margin: 12px 0 0; color: var(--overview-muted); font-size: 14px; }
-.ratePanel { background: #f2f7fb; }
+.ratePanel { background: var(--work-soft); }
 .rateChart { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .rateChart li { display: grid; gap: 5px; }
 .rateLabel { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 13px; }
 .rateLabel strong { color: var(--work-primary); font-size: 21px; font-variant-numeric: tabular-nums; }
-.rateChart progress, .rateTrack { display: block; width: 100%; height: 9px; border: 0; border-radius: 5px; overflow: hidden; background: #dce6ee; }
+.rateChart progress, .rateTrack { display: block; width: 100%; height: 9px; border: 0; border-radius: 5px; overflow: hidden; background: var(--work-line); }
 .rateChart progress { appearance: none; --rate-fill: var(--work-primary); }
 .rateChart li:last-child progress { --rate-fill: var(--work-bright); }
-.rateChart progress::-webkit-progress-bar { background: #dce6ee; }
+.rateChart progress::-webkit-progress-bar { background: var(--work-line); }
 .rateChart progress::-webkit-progress-value { background: var(--rate-fill); border-radius: 5px; }
 .rateChart progress::-moz-progress-bar { background: var(--rate-fill); border-radius: 5px; }
 .rateChart small { color: var(--overview-muted); font-size: var(--crm-compact-text-size); }
 .ratePanel p { overflow-wrap: anywhere; }
 .overview button:focus-visible, .overview a:focus-visible, .overview select:focus-visible {
-  outline: 2px solid var(--overview-teal);
+  outline: 2px solid var(--work-primary);
   outline-offset: 2px;
 }
 

@@ -23,7 +23,22 @@ body[data-crm-theme] {
 }
 body[data-crm-theme] .workspace-heading { background: var(--team-banner); color: var(--team-banner-ink); }
 body[data-crm-theme] .workspace-heading p { color: var(--team-banner-ink); }
-body[data-crm-theme] .sales-layout nav a { background: var(--team-soft); }
+body[data-crm-theme] .sales-layout nav {
+  background: var(--team-nav-background);
+  border-color: var(--team-nav-line);
+}
+body[data-crm-theme] .sales-layout nav a {
+  color: #fff;
+  background: var(--team-nav-active);
+  box-shadow: inset 3px 0 var(--team-nav-accent);
+}
+body[data-crm-theme] .sales-layout nav a:hover {
+  background: color-mix(in srgb, var(--team-nav-active) 89%, var(--team-nav-deep));
+}
+body[data-crm-theme] .sales-layout nav a:focus-visible {
+  outline: 2px solid var(--team-nav-accent);
+  outline-offset: -2px;
+}
 body[data-crm-theme] .register thead { background: var(--team-deep); }
 h1, h2 { margin: 0; font-family: "Segoe UI", Arial, sans-serif; }
 p { margin: 0; }

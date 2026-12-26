@@ -10,7 +10,7 @@ export const crmThemes = [
   { id: "ocean", label: "Flow", primary: "#11688b", deep: "#093b54", bright: "#a2def4", canvas: "#edf7fb" },
   { id: "graphite", label: "Balance", primary: "#4d5864", deep: "#252e38", bright: "#c7d2df", canvas: "#f1f3f5" },
   { id: "original-orange", label: "Awakening", primary: "#a63d00", deep: "#6c2607", bright: "#ffad56", canvas: "#fff4e6" },
-  { id: "rich-red", label: "Courage", primary: "#b51f06", deep: "#681705", bright: "#ff896b", canvas: "#fff4f0" },
+  { id: "rich-red", label: "Courage", primary: "#db363a", deep: "#ad2925", bright: "#ffc4b8", canvas: "#fff4f2" },
 ] as const;
 
 export type CrmTheme = typeof crmThemes[number];
