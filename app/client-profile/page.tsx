@@ -685,6 +685,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const defaultRegisterProfile = useRef(currentProfileSummary);
   const registerProfiles = [...savedProfiles, ...(!savedProfiles.some(profile => profile.clientId === defaultClientId) ? [defaultRegisterProfile.current] : []), ...sampleProfiles];
   const leadTypeById = useMemo(() => new Map([...previewLeads, ...createdLeads].map(lead => [lead.id, lead.siteType])), [createdLeads]);
+  const clientTypeFor = (profile: ClientProfileSummary) => profile.siteType ?? leadTypeById.get(profile.leadId ?? "");
   const normalizedRegisterQuery = registerQuery.trim().toLowerCase();
   const selectedRegisterMonths = appliedMonths ?? [currentMonth];
   const selectedDraftMonths = draftMonths ?? [currentMonth];
@@ -693,7 +694,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     ? [{ profile, month: sydneyDateAndTime(new Date(profile.creationDate)).day.slice(5, 7) }]
     : []);
   const matchingProfiles = profilesWithMonth.filter(({ month }) => selectedRegisterMonths.includes(month)).map(({ profile }) => profile)
-    .filter(profile => (!registerClientType || (profile.siteType ?? leadTypeById.get(profile.leadId ?? "")) === registerClientType) &&
+    .filter(profile => (!registerClientType || clientTypeFor(profile) === registerClientType) &&
     (registerYear === "All" || (profile.stage === "Sale" && profile.wonAt?.slice(0, 4) === registerYear)) && (!normalizedRegisterQuery || [
     profile.preferredName,
     profile.clientId,
@@ -1070,7 +1071,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     setRepActivityEntries(!profile.isSample && profile.leadId ? leadProfileActivity(profile.leadId) : []);
     setLeadBookedAt(lead?.bookDateTime);
     setLeadStatus(lead?.leadStatus ?? (profile.stage === "Nurture" ? "Nurture" : profile.stage === "Lost" ? "Rejected" : profile.stage === "Deal" ? "Approved" : "New Lead"));
-    setSiteType(profile.siteType ?? leadTypeById.get(profile.leadId ?? "") ?? "");
+    setSiteType(clientTypeFor(profile) ?? "");
     setBookingOpen(false);
     setRegisterOpen(false);
     setActiveSection("client");
@@ -1414,7 +1415,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
             <div className="cp-register-table" role="region" aria-label="Scrollable client register" tabIndex={0}>
               <table aria-label="Client profiles">
                 <colgroup><col className="cp-client-column" /><col span={7} /></colgroup>
-                <thead><tr>{["Client Name", "Client ID", "Status", "System Type", "Last Activity", "Creation Log", "Last Update", "View Details"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                <thead><tr>{["Client Name", "Client ID", "Status", "System Type", CLIENT_TYPE_LABEL, "Creation Log", "Last Update", "View Details"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
                 <tbody>{visibleRegisterProfiles.map((profile) => {
                   const name = profile.preferredName || "New Client";
                   const phoneValue = profile.phone?.trim() ?? "";
@@ -1424,7 +1425,6 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                   const emailHref = /^[^@\s]+@[^@\s]+$/.test(email) ? "mailto:" + email.split("@").map(encodeURIComponent).join("@") : "";
                   const fullAddress = [profile.address, profile.suburb, profile.postcode].map(part => part?.trim()).filter(Boolean).join(" ");
                   const recordLead = profile.leadId ? workspaceMeetings[profile.leadId] : undefined;
-                  const lastActivity = latestTimestamp(profile.lastActivity, recordLead?.lastContactAt);
                   const lastUpdate = latestTimestamp(lastProfileUpdate.get(profile.clientId), recordLead?.lastUpdatedAt);
                   const openClient = () => void admitSelection(() => openSavedProfile(profile));
                   const contacts: ClientContact[] = [
@@ -1445,7 +1445,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                     <td>{profile.isSample ? <span title="No Client ID assigned" aria-label="No Client ID assigned">—</span> : profile.clientId}</td>
                     <td><span className={`cp-value-badge cp-stage ${profile.stage.toLowerCase()}`}>{profile.stage === "Sale" ? "Won" : profile.stage}</span></td>
                     <td><span className="cp-value-badge cp-system-badge" title={profile.systemType}><span>{profile.systemType}</span></span></td>
-                    <td>{lastActivity ? <time dateTime={lastActivity}>{formatAustralianDateTime(lastActivity)}</time> : <span aria-label="No activity recorded">—</span>}</td>
+                    <td>{clientTypeFor(profile) ?? <span aria-label="Client Type not recorded">—</span>}</td>
                     <td><time dateTime={profile.creationDate}>{formatAustralianDateTime(profile.creationDate)}</time></td>
                     <td>{lastUpdate ? <time dateTime={lastUpdate}>{formatAustralianDateTime(lastUpdate)}</time> : <span aria-label="No update recorded">—</span>}</td>
                     <td><button className="cp-open-client" type="button" onClick={openClient} aria-label={`View Client Details · ${name}`}>View details →</button></td>

@@ -27,7 +27,7 @@ for (const label of ["Client", "Project", "Grid", "Documents", "Product", "Price
   assert.ok(source.includes(`short: "${label}"`), `Missing Client Profile tab: ${label}`);
 }
 
-assert.ok(source.includes('["Client Name", "Client ID", "Status", "System Type", "Last Activity", "Creation Log", "Last Update", "View Details"]'), "Client register columns must follow the approved order.");
+assert.ok(source.includes('["Client Name", "Client ID", "Status", "System Type", CLIENT_TYPE_LABEL, "Creation Log", "Last Update", "View Details"]'), "Client register columns must follow the approved order.");
 
 assert.ok(source.includes("Profiles are filed under Preferred Name"), "Preferred Name must be the operational profile identity.");
 assert.ok(source.includes("Legal Name from the source document"), "Sales Submission must identify the client by verified Legal Name.");
