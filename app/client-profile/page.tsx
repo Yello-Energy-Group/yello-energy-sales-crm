@@ -13,6 +13,7 @@ import { ChangeEvent, ReactNode, Suspense, useEffect, useMemo, useRef, useState 
 import { calculateBatteryUnitCount } from "@/lib/battery-calculations.mjs";
 import { calculateContractExtraSummary } from "@/lib/extra-calculations.mjs";
 import { dealOutcomeStorageKey, type StoredDealOutcome } from "@/lib/deal-outcome";
+import { getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
 import { contractSystemTypes, type ContractSystemType } from "@/lib/product-system-groups.mjs";
 import { calculateRackingKitCount, calculateRailCount } from "@/lib/racking-calculations.mjs";
 import { appendLeadWorkEntry, loadCreatedRepLeads, loadLeadWorkEntries, loadRepWorkspace, resolveProfileLead, updateStoredLead } from "@/lib/leads/rep-workspace-storage";
@@ -235,6 +236,7 @@ const sydneyClock = new Intl.DateTimeFormat("en-AU", {
   minute: "2-digit",
   hourCycle: "h23",
 });
+const registerMonthLabel = new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric", timeZone: "Australia/Sydney" });
 
 function sydneyDateAndTime(date: Date) {
   const parts = Object.fromEntries(sydneyClock.formatToParts(date).map(part => [part.type, part.value]));
@@ -370,6 +372,9 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const [registerOpen, setRegisterOpen] = useState(!salesSubmissionMode);
   const [registerQuery, setRegisterQuery] = useState("");
   const [registerStage, setRegisterStage] = useState<ClientStage | "All">("All");
+  const [currentMonth, setCurrentMonth] = useState(() => getSydneyMonthCycle().month);
+  const [registerMonth, setRegisterMonth] = useState<string | null>(null);
+  const [draftMonth, setDraftMonth] = useState<string | null>(null);
   const [registerYear, setRegisterYear] = useState("All");
   const [draftYear, setDraftYear] = useState("All");
   const [draftQuery, setDraftQuery] = useState("");
@@ -447,6 +452,16 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     updatedAt: null,
   });
   const todaySydneyLabel = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", day: "2-digit", month: "short", year: "numeric" }).format(new Date()).toUpperCase();
+
+  useEffect(() => {
+    const refreshMonth = () => setCurrentMonth(getSydneyMonthCycle().month);
+    const timer = window.setInterval(refreshMonth, 30000);
+    window.addEventListener("focus", refreshMonth);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshMonth);
+    };
+  }, []);
 
   useEffect(() => {
     const leadId = params.get("leadId") ?? defaultLeadId;
@@ -655,7 +670,15 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const defaultRegisterProfile = useRef(currentProfileSummary);
   const registerProfiles = [...savedProfiles, ...(!savedProfiles.some(profile => profile.clientId === defaultClientId) ? [defaultRegisterProfile.current] : []), ...sampleProfiles];
   const normalizedRegisterQuery = registerQuery.trim().toLowerCase();
-  const matchingProfiles = registerProfiles.filter((profile) => (registerYear === "All" || (profile.stage === "Sale" && profile.wonAt?.slice(0, 4) === registerYear)) && (!normalizedRegisterQuery || [
+  const selectedRegisterMonth = registerMonth ?? currentMonth;
+  const profilesWithMonth = registerProfiles.flatMap(profile => Number.isFinite(Date.parse(profile.creationDate))
+    ? [{ profile, month: sydneyDateAndTime(new Date(profile.creationDate)).day.slice(0, 7) }]
+    : []);
+  const historicalMonths = new Set(profilesWithMonth.map(({ month }) => month));
+  historicalMonths.delete(currentMonth);
+  const registerMonths = [currentMonth, ...[...historicalMonths].sort().reverse()];
+  const matchingProfiles = profilesWithMonth.filter(({ month }) => month === selectedRegisterMonth).map(({ profile }) => profile)
+    .filter(profile => (registerYear === "All" || (profile.stage === "Sale" && profile.wonAt?.slice(0, 4) === registerYear)) && (!normalizedRegisterQuery || [
     profile.preferredName,
     profile.clientId,
     profile.leadId,
@@ -1329,10 +1352,14 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
             <form className="cp-register-search" onSubmit={event => {
               event.preventDefault();
               setRegisterQuery(draftQuery);
+              setRegisterMonth(draftMonth === currentMonth ? null : draftMonth);
               setRegisterYear(draftYear);
               setRegisterPage(1);
             }}>
               <label><span>Search clients</span><input type="search" value={draftQuery} onChange={event => setDraftQuery(event.target.value)} placeholder="Search by Client Name, Phone No, Address or Suburb" /></label>
+              <label><span>Month</span><select value={draftMonth ?? currentMonth} onChange={event => setDraftMonth(event.target.value === currentMonth ? null : event.target.value)}>
+                {registerMonths.map(month => <option key={month} value={month}>{registerMonthLabel.format(new Date(`${month}-01T12:00:00Z`))}</option>)}
+              </select></label>
               <label className="cp-search-year"><span>YEAR WON</span><select value={draftYear} onChange={event => setDraftYear(event.target.value)}>
                 <option value="All">All Years</option>
                 {Array.from(new Set(["2026", "2027", "2028", "2029", "2030", ...registerProfiles.flatMap(profile => profile.wonAt ? [profile.wonAt.slice(0, 4)] : [])])).sort().map(year => <option key={year}>{year}</option>)}
@@ -1340,6 +1367,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
               <button className="primary" type="submit">Submit</button>
               <button className="secondary" type="button" onClick={() => {
                 setDraftQuery(""); setRegisterQuery("");
+                setDraftMonth(null); setRegisterMonth(null);
                 setDraftYear("All"); setRegisterYear("All");
                 setRegisterStage("All"); setRegisterPage(1);
               }}>Clear</button>

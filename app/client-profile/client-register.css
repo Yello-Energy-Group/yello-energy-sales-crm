@@ -83,7 +83,7 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-flow button.acti
 .cp-register-search {
   padding: 10px 16px 12px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(114px, auto) repeat(2, minmax(72px, auto));
+  grid-template-columns: minmax(0, 1fr) minmax(132px, auto) minmax(108px, auto) repeat(2, minmax(72px, auto));
   align-items: end;
   gap: 8px;
   border-top: 1px solid var(--cp-line);
@@ -305,11 +305,12 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(input, select, texta
 @media (max-width: 820px) {
   .cp-register-hero { flex-wrap: wrap; }
   .cp-register-statuses > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .cp-register-search { grid-template-columns: minmax(0, 1fr) repeat(2, minmax(64px, auto)); }
+  .cp-register-search { grid-template-columns: minmax(130px, 1fr) minmax(100px, 1fr) repeat(2, minmax(64px, auto)); }
   .cp-register-search > label:first-child { grid-column: 1 / -1; }
 }
 @media (max-width: 580px) {
   .cp-register-hero, .cp-register-panel > header { padding-inline: 12px; }
   .cp-register-statuses, .cp-register-search, .cp-register-pagination { padding-inline: 9px; }
+  .cp-register-search { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cp-profile-theme .cp-register-table { max-height: 62vh; }
 }
