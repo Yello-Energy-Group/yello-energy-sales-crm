@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "@/components/review-link";
 import { readDealDraft, workLink, writeDealWork, type DealDashboardDraft } from "@/lib/deal-reminders";
-import { repNoteLink, repPersonalWorkChanged, setRepNoteDone } from "@/lib/rep-personal-work";
+import { noteSections, parseNoteSection, repNoteLink, repPersonalWorkChanged, setRepNoteDone, setRepNoteImportant, type NoteSection } from "@/lib/rep-personal-work";
 import { RepCommissionsPanel } from "../rep-commissions/rep-commissions-panel";
 import { DealAction } from "./deal-action";
 import { RepCalendar } from "./rep-calendar";
@@ -29,7 +29,6 @@ const displayDate = (value: string) => Number.isFinite(Date.parse(value))
 const dayKey = (date: Date) => date.toLocaleDateString("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Australia/Sydney" });
 const taskDate = new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", timeZone: "Australia/Sydney" });
 const taskFilters = ["My Day", "Overdue", "Upcoming", "Assigned to me", "Completed"];
-const noteFilters = ["All notes", "Private notes"];
 
 function taskMatches(task: DashboardTask, filter: string, now: number) {
   if (filter === "Completed") return task.done;
@@ -42,15 +41,17 @@ function taskMatches(task: DashboardTask, filter: string, now: number) {
   return true;
 }
 
-function noteMatches(note: DashboardNote, filter: string) {
-  return filter !== "Private notes" || note.private;
+function noteMatches(note: DashboardNote, section: NoteSection) {
+  if (section === "deals") return Boolean(note.dealId);
+  if (section === "important") return !note.dealId && Boolean(note.important);
+  return section === "random" && !note.dealId && !note.important;
 }
 
 export function RepWorkspace({rep, query}: {rep: string; query: string}) {
   const params = new URLSearchParams(query);
   const tab = tabFor(query);
   const calendarDate = params.get("date") ?? undefined;
-  const [filter, setFilter] = useState(tab === "Notes" ? "All notes" : "Assigned to me");
+  const [filter, setFilter] = useState("Assigned to me");
   const [search, setSearch] = useState("");
   const [searchDraft, setSearchDraft] = useState("");
   const [snapshot, setSnapshot] = useState<RepDashboardData>();
@@ -65,7 +66,7 @@ export function RepWorkspace({rep, query}: {rep: string; query: string}) {
     const nextOrigin = token && draft?.rep === rep && draft.dealId === params.get("dealId") && draftMode && ["calendar","notes","reminders"].includes(draftMode) ? {draft,token,mode:draftMode} : null;
     const noteSearch = tab === "Notes" ? params.get("client") || "" : "";
     setOrigin(nextOrigin);
-    setFilter(tab === "Notes" ? "All notes" : "Assigned to me");
+    setFilter("Assigned to me");
     setSearch(noteSearch);
     setSearchDraft(noteSearch);
     setTaskError("");
@@ -91,11 +92,23 @@ export function RepWorkspace({rep, query}: {rep: string; query: string}) {
   const openedFromDeal = origin?.mode === params.get("workspace");
   const now = snapshot?.now ?? 0;
   const tasks = snapshot?.tasks ?? [];
-  const notes = (snapshot?.notes ?? []).filter(note => !openedFromDeal || note.dealId === origin?.draft.dealId);
+  const notes = snapshot?.notes ?? [];
+  const noteSection = parseNoteSection(params.get("noteSection")) ?? (params.has("dealId") || params.has("client") ? "deals" : "random");
+  const activeNoteSection = noteSections.find(section => section.id === noteSection)!;
+  const notesView = tab === "Notes";
+  const taskView = !notesView || noteSection === "planner" || noteSection === "reminders";
+  const inNoteTaskSection = (task: DashboardTask, section: NoteSection) => section === "reminders" ? task.reminder : section === "planner" && !task.reminder;
   const inbox = "/rep-notifications?rep=" + encodeURIComponent(rep);
   const matches = (text: string) => text.toLowerCase().includes(search.trim().toLowerCase());
-  const visibleTasks = tasks.filter(task => taskMatches(task, filter, now) && matches(task.title + " " + task.subtitle));
-  const visibleNotes = notes.filter(note => noteMatches(note, filter) && matches(note.title + " " + note.subtitle));
+  const visibleTasks = tasks.filter(task => (notesView ? inNoteTaskSection(task, noteSection) : taskMatches(task, filter, now)) && matches(task.title + " " + task.subtitle));
+  const visibleNotes = notes.filter(note => noteMatches(note, noteSection) && (!openedFromDeal || note.dealId === origin?.draft.dealId) && matches(note.title + " " + note.subtitle));
+  const noteAction = noteSection === "deals"
+    ? { href: "/deals?" + new URLSearchParams({ rep }), label: "Open Deals" }
+    : noteSection === "reminders"
+      ? { href: repNoteLink(rep, undefined, "Reminder", noteSection), label: "Add a reminder" }
+      : noteSection === "planner"
+        ? { href: repNoteLink(rep, undefined, "Task", noteSection), label: "Add a task" }
+        : { href: repNoteLink(rep, undefined, "Note", noteSection), label: "Add a note" };
   const upcoming = (snapshot?.work ?? []).filter(r => r.reminder && !r.done).sort((a,b) => a.reminder!.localeCompare(b.reminder!));
   function select(next: typeof tabs[number]) {
     if (tab === next.view) return;
@@ -103,9 +116,23 @@ export function RepWorkspace({rep, query}: {rep: string; query: string}) {
     if (origin) nextParams.set("draftWorkspace", origin.mode);
     if (next.key === "dashboard") nextParams.delete("workspace");
     else nextParams.set("workspace", next.key);
-    for (const key of ["section", "date", "client"]) nextParams.delete(key);
+    for (const key of ["section", "date", "client", "noteSection"]) nextParams.delete(key);
     const searchParams = nextParams.toString();
     window.history.pushState(null, "", "/rep-dashboard" + (searchParams ? "?" + searchParams : ""));
+  }
+  function selectNoteSection(section: NoteSection) {
+    if (section === noteSection) return;
+    const next = new URLSearchParams(query);
+    next.set("noteSection", section);
+    next.delete("client");
+    window.history.pushState(null, "", "/rep-dashboard?" + next);
+  }
+
+  function toggleImportant(note: DashboardNote) {
+    if (!note.personalId) return;
+    setTaskError("");
+    try { setRepNoteImportant(rep, note.personalId, !note.important); }
+    catch { setTaskError("Could not update the note."); }
   }
   function toggleTask(task: DashboardTask) {
     const completion = task.completion;
@@ -141,14 +168,18 @@ export function RepWorkspace({rep, query}: {rep: string; query: string}) {
     <div className={styles.desk} id={tab === "Notes" ? "rep-notes" : undefined}>
       <aside className={styles.deskRail} aria-label={tab + " filters"}>
         <strong>{tab === "Notes" ? "Notebook" : "Planner"}</strong>
-        {(tab === "Notes" ? noteFilters : taskFilters).map(name => {
-          const total = tab === "Notes" ? notes.filter(note => noteMatches(note, name)).length : tasks.filter(task => taskMatches(task, name, now)).length;
+        {notesView ? noteSections.map(section => {
+          const total = tasks.filter(task => !task.done && inNoteTaskSection(task, section.id)).length +
+            notes.filter(note => noteMatches(note, section.id)).length;
+          return <button key={section.id} type="button" aria-pressed={noteSection === section.id} onClick={() => selectNoteSection(section.id)}><span>{section.label}</span><small>{total}</small></button>;
+        }) : taskFilters.map(name => {
+          const total = tasks.filter(task => taskMatches(task, name, now)).length;
           return <button key={name} type="button" aria-pressed={filter === name} onClick={() => setFilter(name)}><span>{name}</span><small>{total}</small></button>;
         })}
       </aside>
       <div className={styles.deskCanvas}>
-        <header className={styles.deskHeading}><div><h3>{filter}</h3>{tab === "Tasks" && now > 0 && <span>{taskDate.format(now)}</span>}</div>
-          <Link href={repNoteLink(rep, undefined, tab === "Tasks" ? "Task" : undefined)}>{tab === "Notes" ? "Add a note" : "Add a task or reminder"} →</Link>
+        <header className={styles.deskHeading}><div><h3>{notesView ? activeNoteSection.label : filter}</h3>{(tab === "Tasks" || noteSection === "planner") && now > 0 && <span>{taskDate.format(now)}</span>}</div>
+          <Link href={notesView ? noteAction.href : repNoteLink(rep, undefined, "Task")}>{notesView ? noteAction.label : "Add a task or reminder"} →</Link>
         </header>
         <div className={styles.deskBody}>
           <form className={styles.deskSearch} onSubmit={event => { event.preventDefault(); setSearch(searchDraft); }}>
@@ -157,15 +188,16 @@ export function RepWorkspace({rep, query}: {rep: string; query: string}) {
             <button type="button" onClick={() => { setSearchDraft(""); setSearch(""); }}>Clear</button>
           </form>
           {taskError && <p role="alert">{taskError}</p>}
-          {tab === "Notes" ? visibleNotes.length ? <ul className={styles.noteCards}>{visibleNotes.map(note => <li key={note.id} data-private={note.private || undefined}>
+          {!taskView ? visibleNotes.length ? <ul className={styles.noteCards}>{visibleNotes.map(note => <li key={note.id} data-private={note.private || undefined}>
             <Link href={note.href}><strong>{note.title}</strong></Link>
             <p>{note.subtitle}</p><footer>{note.private ? "Private · " : ""}{displayDate(note.at)}</footer>
+            {note.personalId && <button type="button" className={styles.noteImportance} onClick={() => toggleImportant(note)}>{note.important ? "Move to Random Notes" : "Mark important"}</button>}
           </li>)}</ul> : <p className={styles.emptyDesk}>No matching notes.</p> :
           visibleTasks.length ? <ul className={styles.taskList}>{visibleTasks.map(task => <li key={task.id} data-done={task.done || undefined}>
             {task.completion ? <input type="checkbox" checked={task.done} aria-label={(task.done ? "Reopen " : "Complete ") + task.title} onChange={() => toggleTask(task)} /> : <span aria-hidden="true" />}
             <Link href={task.href}><strong>{task.title}</strong><span>{task.subtitle}</span></Link>
             {task.due && <time dateTime={task.due}>{displayDate(task.due)}</time>}
-          </li>)}</ul> : <p className={styles.emptyDesk}>No matching tasks.</p>}
+          </li>)}</ul> : <p className={styles.emptyDesk}>{noteSection === "reminders" && notesView ? "No matching reminders." : "No matching tasks."}</p>}
         </div>
       </div>
     </div>}

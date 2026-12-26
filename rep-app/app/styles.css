@@ -14,6 +14,17 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; }
+body[data-crm-theme] {
+  --navy: var(--team-deep);
+  --blue: var(--team-primary);
+  --gold: var(--team-bright);
+  --line: var(--team-line);
+  background: var(--team-canvas);
+}
+body[data-crm-theme] .workspace-heading { background: var(--team-banner); color: var(--team-banner-ink); }
+body[data-crm-theme] .workspace-heading p { color: var(--team-banner-ink); }
+body[data-crm-theme] .sales-layout nav a { background: var(--team-soft); }
+body[data-crm-theme] .register thead { background: var(--team-deep); }
 h1, h2 { margin: 0; font-family: "Segoe UI", Arial, sans-serif; }
 p { margin: 0; }
 a { color: var(--blue); }

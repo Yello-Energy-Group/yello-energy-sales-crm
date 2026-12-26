@@ -142,6 +142,8 @@ Use the Work Management [shared visual rules](https://github.com/Yello-Energy-Gr
 8. Record confirmed changes as append-only history with record identity, previous value, new value, actor and timestamp. Derive the current state from the latest applicable change. Correct it with another entry and retain the submitted record and earlier history.
 9. Use one colour theme across each page. Carry the same accent family through banners, tabs, controls and cards. Keep text readable and reserve semantic colours for meaning.
 
+Offer the shared twelve Colour Theme palettes by their meaning-based names. Palette selection previews the choice. Set as default saves it for this browser without changing other users' preferences.
+
 ### Deals and Assessment decisions · 18 December 2026
 
 - Front register order: Client Name, Location, Status, Deal Type, No. of Proposals, Average Price, Creation Log, Last Update Log. Deal Type uses the selected system. Count a generated proposal once. Average the recorded option prices; show a dash for unknown figures and dates.

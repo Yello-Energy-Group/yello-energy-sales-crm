@@ -24,6 +24,13 @@
 }
 .dashboardPage[data-dashboard-theme="accounts"] { --work-primary: #075039; --work-bright: #78ff9c; }
 
+:global(body[data-crm-theme]) .dashboardPage[data-dashboard-theme] {
+  --work-primary: var(--team-primary);
+  --work-bright: var(--team-bright);
+  --work-banner: var(--team-banner);
+  --work-banner-ink: var(--team-banner-ink);
+}
+
 .dashboardPage[data-dashboard-theme] > section:global(.db-hero) {
   background: var(--work-banner) !important;
   border-color: var(--work-line) !important;
@@ -35,8 +42,9 @@
 }
 
 .heroActions { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
-.themePicker { display: grid; gap: 4px; font-size: 12px; font-weight: 750; }
-.themePicker select, .heroActions a {
+.themePicker { align-items: end; gap: 8px; font-size: 12px; font-weight: 750; }
+.themePicker > label { display: grid; gap: 4px; }
+.themePicker :is(select, button), .heroActions a {
   min-height: 42px;
   border: 1px solid var(--work-line);
   border-radius: 6px;

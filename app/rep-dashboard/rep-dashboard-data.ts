@@ -10,9 +10,10 @@ export type DashboardItem = { id: string; title: string; subtitle: string; href:
 export type DashboardTask = DashboardItem & {
   due?: string;
   done: boolean;
+  reminder?: boolean;
   completion?: { kind: "deal"; item: DealWorkItem } | { kind: "personal"; id: string };
 };
-export type DashboardNote = DashboardItem & { at: string; private: boolean; dealId?: string };
+export type DashboardNote = DashboardItem & { at: string; private: boolean; dealId?: string; personalId?: string; important?: boolean };
 export type DashboardMeeting = DashboardItem & { at: string; done: boolean };
 
 export function readRepDashboard(rep: string) {
@@ -37,6 +38,7 @@ export function readRepDashboard(rep: string) {
     ...work.filter(item => item.action).map(item => ({
       id: "deal:" + item.id, title: item.action, subtitle: item.client, href: workLink(item),
       due: item.reminder || item.calendar, done: Boolean(item.done), completion: { kind: "deal" as const, item },
+      reminder: Boolean(item.reminder),
     })),
     ...prospects.flatMap(lead => {
       const flag = getLeadActionFlag(lead, new Date(now));
@@ -46,8 +48,9 @@ export function readRepDashboard(rep: string) {
       }] : [];
     }),
     ...personalTasks.map(note => ({
-      id: "personal:" + note.id, title: note.title, subtitle: note.detail, href: repNoteLink(rep, note.id),
+      id: "personal:" + note.id, title: note.title, subtitle: note.detail, href: repNoteLink(rep, note.id, note.kind, note.kind === "Reminder" ? "reminders" : "planner"),
       due: note.dueAt, done: note.done, completion: { kind: "personal" as const, id: note.id },
+      reminder: note.kind === "Reminder",
     })),
   ];
   const dueTime = (item: DashboardTask) => {
@@ -63,7 +66,8 @@ export function readRepDashboard(rep: string) {
     })),
     ...personal.filter(note => note.kind === "Note").map(note => ({
       id: "personal:" + note.id, title: note.title, subtitle: note.detail,
-      href: repNoteLink(rep, note.id), at: note.createdAt, private: true,
+      href: repNoteLink(rep, note.id, "Note", note.important ? "important" : "random"),
+      at: note.createdAt, private: true, personalId: note.id, important: note.important,
     })),
   ];
   notes.sort((a, b) => b.at.localeCompare(a.at));

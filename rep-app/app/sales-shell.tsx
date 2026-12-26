@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { CrmThemePicker, CrmThemeProvider } from "../../components/crm-theme";
 import type { Lead, SalesIdentity } from "../lib/supabase";
 
 // Keep a restored Sales page hidden until its server-rendered replacement arrives.
@@ -41,7 +42,7 @@ export function SalesShell({
 }) {
   const isRep = role === "rep";
   return (
-    <>
+    <CrmThemeProvider toolbar={false}>
       <style>{"html[data-sales-pending] body { visibility: hidden; }"}</style>
       <script dangerouslySetInnerHTML={{ __html: historyGuard }} />
       <header className="masthead">
@@ -53,13 +54,14 @@ export function SalesShell({
           </div>
         )}
       </header>
+      <div className="crm-theme-toolbar"><CrmThemePicker /></div>
       <div className="sales-layout">
         <nav aria-label="Sales">
           <a href={isRep ? "/rep-leads" : "/lead-management"} aria-current="location">{isRep ? "My Leads" : "Lead Management"}</a>
         </nav>
         <main className="workspace">{children}</main>
       </div>
-    </>
+    </CrmThemeProvider>
   );
 }
 

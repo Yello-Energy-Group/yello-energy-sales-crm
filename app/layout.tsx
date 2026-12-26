@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { DropdownOutsideClose } from "@/components/dropdown-outside-close";
+import { CrmThemeProvider } from "@/components/crm-theme";
 import { ReviewShellHead, ReviewSignOut } from "@/components/review-shell";
 import { hostedReview } from "@/lib/hosting/profile";
 import "./globals.css";
 import "./crm-skins.css";
+import "./crm-theme.css";
 
 export const metadata: Metadata = {
   title: "Yello Energy | Sales Pricing",
@@ -16,7 +18,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="en" data-review-pending={hostedReview ? "" : undefined} suppressHydrationWarning={hostedReview}>
       {hostedReview && <head><ReviewShellHead /></head>}
-      <body>{hostedReview && <ReviewSignOut />}<DropdownOutsideClose />{children}</body>
+      <body data-hosted-review={hostedReview ? "" : undefined}>{hostedReview && <ReviewSignOut />}<DropdownOutsideClose /><CrmThemeProvider>{children}</CrmThemeProvider></body>
     </html>
   );
 }

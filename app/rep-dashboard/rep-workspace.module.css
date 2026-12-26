@@ -89,11 +89,11 @@
 .taskList a span, .agendaList a span, .taskList time, .agendaList time { color: #53677b; font-size: var(--crm-compact-text-size); }
 .taskList [data-done] a strong { text-decoration: line-through; }
 .noteCards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 205px), 1fr)); gap: 10px; }
-.noteCards li { padding: 14px; background: #fff1ab; border: 1px solid #d9ca86; border-radius: 10px; overflow-wrap: anywhere; }
-.noteCards li[data-private] { background: #eae0ff; border-color: #d1c0ee; }
+.noteCards li { padding: 14px; background: #fff; border: 1px solid var(--work-line); border-radius: 10px; overflow-wrap: anywhere; }
 .noteCards a { color: #162c49; }
 .noteCards p { margin: 8px 0; white-space: pre-wrap; }
 .noteCards footer { color: #53677b; font-size: var(--crm-compact-text-size); }
+.workspace .noteImportance { margin-top: 8px; padding: 4px 8px; color: var(--work-primary); border-color: var(--work-line); }
 .emptyDesk { margin: 0; padding: 28px 12px; color: #53677b; text-align: center; }
 .calendarLayout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 12px; align-items: start; }
 .calendarPanel, .agendaPanel { border: 1px solid var(--work-line); border-radius: 10px; overflow: hidden; background: white; }

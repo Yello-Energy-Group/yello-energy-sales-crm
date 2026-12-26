@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./styles.css";
+import "../../app/crm-theme.css";
 
 export const metadata: Metadata = {
   title: "Yello Sales",
