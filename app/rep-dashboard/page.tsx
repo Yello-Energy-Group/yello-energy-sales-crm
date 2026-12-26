@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import Link from "@/components/review-link";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
-import { CrmSectionThemeSettings, CrmThemePicker, useCrmTheme } from "@/components/crm-theme";
+import { CrmSectionThemeSettings, useCrmTheme } from "@/components/crm-theme";
 import { previewRepName } from "@/lib/reactivation";
 import "../management-dashboard/dashboard.css";
 import { RepWorkspace } from "./rep-workspace";
@@ -34,7 +34,6 @@ function RepDashboard() {
         <section className="db-hero">
           <div><span>SALES DASHBOARD</span><h1>{rep}’s Sales Dashboard</h1></div>
           <div className={styles.heroActions}>
-            <CrmThemePicker defaultTheme="projects" className={styles.themePicker} />
             <Link href={`/lead-creation?${new URLSearchParams({ mode: "rep", rep })}`}>Create Lead</Link>
           </div>
         </section>

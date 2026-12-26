@@ -36,22 +36,17 @@
   border-color: var(--work-line) !important;
   color: var(--work-banner-ink) !important;
 }
-.dashboardPage[data-dashboard-theme] > section:global(.db-hero) :is(h1, label > span),
+.dashboardPage[data-dashboard-theme] > section:global(.db-hero) h1,
 .dashboardPage[data-dashboard-theme] > section:global(.db-hero) > div:first-child > span {
   color: var(--work-banner-ink) !important;
 }
 
 .heroActions { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
-.themePicker { align-items: end; gap: 8px; font-size: 12px; font-weight: 750; }
-.themePicker > label { display: grid; gap: 4px; }
-.themePicker :is(select, button), .heroActions a {
+.heroActions a {
   min-height: 42px;
   border: 1px solid var(--work-line);
   border-radius: 6px;
   font-size: 13px;
-}
-.themePicker select { padding: 6px 9px; color: #142c45; background: #fff; }
-.heroActions a {
   display: grid;
   align-items: center;
   padding: 0 12px;
@@ -244,26 +239,20 @@
   .barTrack { height: 96px; }
 }
 .repTopbar { flex-wrap: wrap; gap: 12px 24px; }
-.sectionThemeSettings { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; max-width: 100%; }
-.sectionThemeSettings fieldset {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.sectionThemeSettings {
+  display: grid;
+  flex: 1 1 670px;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 8px;
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
-.sectionThemeSettings fieldset label {
+.sectionThemeSettings label {
   display: grid;
-  grid-template-columns: auto auto;
-  align-items: center;
-  gap: 2px 6px;
-  padding: 5px 8px;
-  border: 1px solid var(--team-line, #dbe3ed);
-  border-radius: 6px;
-  background: var(--team-soft, #f7f9fc);
-  cursor: pointer;
+  min-width: 0;
+  gap: 4px;
 }
 .repTopbar .sectionThemeSettings label > span {
   color: var(--team-deep, #24354b);
@@ -271,25 +260,21 @@
   font-weight: 750;
   letter-spacing: normal;
 }
-.sectionThemeSettings small { grid-column: 1 / -1; color: var(--team-deep, #24354b); font-size: 11px; }
-.sectionThemeSettings input { margin: 0; }
-.sectionThemeSettings > div { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; }
-.sectionThemeSettings > div label { display: grid; gap: 3px; }
-.sectionThemeSettings :is(select, button) {
-  min-height: 34px;
-  padding: 4px 8px;
+.sectionThemeSettings select {
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 6px;
   border: 1px solid var(--team-line, #bccbd8);
+  border-inline-start-width: 4px;
   border-radius: 6px;
   color: var(--team-deep, #24354b);
   background: #fff;
   font: inherit;
   font-size: 12px;
+  cursor: pointer;
 }
-.sectionThemeSettings button { font-weight: 750; }
-.sectionThemeSettings button:not(:disabled) { cursor: pointer; }
-.sectionThemeSettings button:disabled { opacity: .65; }
-.repTopbar .sectionThemeSettings > [role="status"] {
-  flex-basis: 100%;
+.repTopbar .sectionThemeSettings > [role="alert"] {
+  grid-column: 1 / -1;
   color: var(--team-deep, #24354b);
   letter-spacing: normal;
 }

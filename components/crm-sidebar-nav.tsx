@@ -1,5 +1,5 @@
 import Link from "@/components/review-link";
-import { CrmThemeSection } from "@/components/crm-theme";
+import { CrmSectionNavHeading, CrmThemeSection } from "@/components/crm-theme";
 import type { CrmSection } from "@/lib/crm-themes";
 
 export type CrmNavPage =
@@ -54,6 +54,7 @@ type NavItem = {
 type NavGroup = {
   label: string;
   items: NavItem[];
+  section?: CrmSection;
 };
 
 const managementItems: NavGroup[] = [
@@ -234,9 +235,10 @@ export function CrmSidebarNav({ active, activeClass = "active", view, previewRep
       {view === "management" && <span className="crm-nav-label">1 · DASHBOARDS</span>}
       <Link href="/management-dashboard" className={`crm-nav-pinned ${view === "management" ? "crm-nav-pinned-active" : ""}`} aria-current={active === "management" ? "page" : undefined}><span aria-hidden="true">{repIcon ?? "▣"}</span>Management View</Link>
       <Link href={withPreviewRep("/rep-dashboard", previewRep)} className={`crm-nav-pinned ${view === "rep" ? "crm-nav-pinned-active" : ""}`}><span aria-hidden="true">{repIcon ?? "▶"}</span>Rep View</Link>
-      {items.map((group) => (
-        <details className="crm-nav-section" open={group.items.some((item) => Boolean(itemClass(item)))} key={`${view}-${group.label}`}>
-          <summary className="crm-nav-group"><span>{repIcon}{group.label}</span><b aria-hidden="true">⌄</b></summary>
+      {items.map((group) => {
+        const heading = <><span>{repIcon}{group.label}</span><b aria-hidden="true">⌄</b></>;
+        return <details className="crm-nav-section" open={group.items.some((item) => Boolean(itemClass(item)))} key={`${view}-${group.label}`}>
+          {group.section ? <CrmSectionNavHeading section={group.section}>{heading}</CrmSectionNavHeading> : <summary className="crm-nav-group">{heading}</summary>}
           <div className="crm-nav-links">
             {group.items.map((item) => item.href && item.key ? (
               <Link href={itemHref(item, item.href)} className={`crm-nav-subitem ${itemClass(item) ?? ""}`} aria-current={itemClass(item) ? "page" : undefined} key={`${view}-${item.id}`}>
@@ -248,8 +250,8 @@ export function CrmSidebarNav({ active, activeClass = "active", view, previewRep
               </span>
             ))}
           </div>
-        </details>
-      ))}
+        </details>;
+      })}
     </nav>
   );
 }

@@ -115,6 +115,20 @@ body[data-crm-theme]:has(.crm-view-rep, .crm-view-management) {
   }
 }
 
+body .crm-view-rep .crm-nav-section > .crm-nav-group[data-section-palette] {
+  border-radius: 4px;
+  color: #fff !important;
+  background: var(--section-primary) !important;
+}
+
+body .crm-view-rep .crm-nav-section > .crm-nav-group[data-section-palette]:hover {
+  background: var(--section-deep) !important;
+}
+
+body .crm-view-rep .crm-nav-section > .crm-nav-group[data-section-palette] .crm-nav-rectangle {
+  color: var(--section-bright) !important;
+}
+
 :is(body[data-crm-theme], body:not([data-crm-theme]) .cp-profile-theme) .cp-sidebar-message {
   color: #fff !important;
   background: var(--team-nav-active) !important;
