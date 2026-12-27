@@ -149,6 +149,9 @@ Use the Work Management [shared visual rules](https://github.com/Yello-Energy-Gr
 15. Show rep initials or identity icons only at the bottom of the sidebar.
 16. Provide Month and Year filters on date-based register searches with All Months and All Years. Offer calendar years through five years ahead in Australia/Sydney and retain years already present in the data.
 17. Give register columns and dashboard columns consistent breathing room using the shared spacing.
+18. Arrange equivalent boxes in equal-sized pairs with consistent spacing and an even total per group. If a group would leave one box on its own, combine that content with a related box or present it as part of the section.
+19. Show only information and controls needed for the user's role and current workflow. Remove redundant labels, shortcuts, and boxes.
+20. Order fields and information in the sequence the user needs them. Put prerequisite fields before fields that depend on them, keep related inputs together, and make the visual and keyboard order follow the same workflow.
 
 Give wide CRM registers and boards synchronised top and bottom horizontal scrollbars. Keep the right-hand scrollbar visible when a page or register overflows vertically.
 
