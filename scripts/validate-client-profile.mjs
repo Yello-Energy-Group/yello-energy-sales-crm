@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { calculateContractExtraSummary, calculateDealDiscount } from "../lib/extra-calculations.mjs";
+import { locateReturnedClient } from "../lib/client-register-return.ts";
 import { buildClientRegister, clientPipelineStatuses } from "../lib/client-register.ts";
 import { resolveProfileLead } from "../lib/leads/rep-workspace-storage.ts";
 
@@ -75,6 +76,14 @@ assert.equal(connectedDeal.clientStage, "Deal");
 assert.equal(register.sales[0].clientStage, "Sale");
 assert.equal(register.sales.length, 1, "A win goes to Sale Submission even before a profile is saved");
 assert.equal(register.sales[0].href, "/sales-submission?leadId=PL-308&rep=Jack");
+const returnedDeal = { leadId: "PL-308", clientStage: "Deal", stageTab: "Deal", saleView: "Won" };
+const returnAfterWin = locateReturnedClient(returnedDeal, register);
+assert.equal(returnAfterWin.stageTab, "Sale", "A newly won deal returns under Sale Won");
+assert.equal(returnAfterWin.saleView, "Won");
+assert.equal(returnAfterWin.profile.leadId, returnedDeal.leadId);
+const returnFromLostCard = locateReturnedClient({ ...returnedDeal, leadId: "PL-307", stageTab: "Sale", saleView: "Pipeline" }, register);
+assert.equal(returnFromLostCard.stageTab, "Sale", "A deal opened from the Sale board returns to that board");
+assert.equal(returnFromLostCard.saleView, "Lost", "A newly lost deal shows under the lost KPI");
 assert.equal(buildClientRegister({ leads, deals, profiles, account: "Jay" }).rows[0].leadId, "PL-309", "Use the current deal owner after a transfer");
 assert.equal(buildClientRegister({ leads, deals, profiles, account: "Jack", management: true }).rows.length, 10, "Management can see non-won clients, including unassigned leads");
 

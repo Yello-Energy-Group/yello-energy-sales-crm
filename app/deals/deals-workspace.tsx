@@ -1,5 +1,6 @@
 "use client";
 
+import { ClientRegisterBack } from "@/components/client-register-back";
 import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { RegisterPeriodSelects } from "@/components/register-period-selects";
 import { fitsRegisterPeriod, sydneyRecordDate } from "@/lib/register-period";
@@ -68,7 +69,7 @@ function period(date?: string) {
   return { year, month };
 }
 
-export default function DealsWorkspace({ initialView, requestedRep, requestedDealId, requestedWorkspace }: { initialView:"rep"|"management"; requestedRep?: string; requestedDealId?: string; requestedWorkspace?: "assessment" | "performance" }) {
+export default function DealsWorkspace({ initialView, requestedRep, requestedDealId, requestedWorkspace, registerReturn }: { initialView:"rep"|"management"; requestedRep?: string; requestedDealId?: string; requestedWorkspace?: "assessment" | "performance"; registerReturn?: string }) {
   const { open: admitSelection, cancel: cancelSelection } = useReviewAdmission();
   const repName = previewRepName(requestedRep);
   const [view, setView] = useState(initialView);
@@ -189,6 +190,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
       <header className={styles.topbar}><div><span>{page === "space" ? "Deal Space" : "DEAL COMMAND"}</span><strong>{view === "rep" ? `My Deals · ${repName}` : "Pipeline control tower"}</strong></div><div className={styles.switch}><button className={view === "rep" ? styles.active : ""} onClick={() => changeView("rep")}>Rep view</button><button className={view === "management" ? styles.active : ""} onClick={() => changeView("management")}>Management</button></div></header>
       <nav className={styles.dealTabs} aria-label="Deal workspace pages">{tabs.map((tab) => <button key={tab.key} disabled={!selected && tab.key !== "summary" && tab.key !== "pipeline"} className={page === tab.key ? styles.activeTab : ""} onClick={() => changePage(tab.key)}><i>{tab.number}</i><span>{tab.label}</span></button>)}</nav>
       <div className={styles.content}>
+        <ClientRegisterBack token={registerReturn} />
         {selected && (page === "space" || page === "workspace" || page === "conversation") ? (
           <header data-crm-hero className={`crm-workspace-hero ${styles.hero} ${styles.clientHero}`}>
             <div>

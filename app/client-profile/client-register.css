@@ -215,6 +215,8 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-register-table thead th {
 .cp-register-table tbody tr { --cp-row: #fff; height: 42px; }
 .cp-register-table tbody tr:nth-child(even) { --cp-row: var(--cp-surface); }
 .cp-register-table tbody tr:hover { --cp-row: var(--cp-accent-tint); }
+.cp-register-table tbody tr[data-returned-client] { --cp-row: var(--cp-accent-tint); }
+.cp-register-table tbody tr[data-returned-client] th { background: var(--cp-accent-tint); box-shadow: inset 3px 0 var(--cp-accent); }
 .cp-register-table tbody :is(th, td) { background: var(--cp-row); }
 .cp-register-table tr > th:first-child { position: sticky; left: 0; }
 .cp-register-table thead th:first-child { z-index: 3; }

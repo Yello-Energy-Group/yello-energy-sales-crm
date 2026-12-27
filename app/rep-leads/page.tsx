@@ -1,5 +1,7 @@
 "use client";
 
+import { ClientRegisterBack } from "@/components/client-register-back";
+
 import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { RegisterPeriodSelects } from "@/components/register-period-selects";
 import { fitsRegisterPeriod, sydneyRecordDate } from "@/lib/register-period";
@@ -81,6 +83,7 @@ export default function RepLeadViewPage() {
   const [draftMonth, setDraftMonth] = useState("");
   const [year, setYear] = useState("");
   const [draftYear, setDraftYear] = useState("");
+  const [registerReturn, setRegisterReturn] = useState<string | null>(null);
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [workEntries, setWorkEntries] = useState<LeadWorkEntry[]>([]);
   const [noteDraft, setNoteDraft] = useState("");
@@ -105,7 +108,9 @@ export default function RepLeadViewPage() {
   const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
 
   useEffect(() => {
-    const requestedView = new URLSearchParams(window.location.search).get("view");
+    const locationParams = new URLSearchParams(window.location.search);
+    const requestedView = locationParams.get("view");
+    setRegisterReturn(locationParams.get("registerReturn"));
     if (["list", "kanban", "calendar", "meetings", "book"].includes(requestedView ?? "")) setOrganizerView(requestedView as OrganizerView);
     const requestedLeadId = new URLSearchParams(window.location.search).get("leadId");
     if (requestedLeadId && requestedView === "book") setBookingLeadId(requestedLeadId);
@@ -447,6 +452,7 @@ export default function RepLeadViewPage() {
           </section>
 
           <section className={`${base.registerCard} ${styles.workCard}`}>
+            <ClientRegisterBack token={registerReturn} />
             {selectedLead ? <LeadWorkView lead={selectedLead} entries={selectedEntries} missedReview={selectedMissedReview} missReasonDraft={missReasonDraft} callDraft={callDraft} callOutcome={callOutcome} noteDraft={noteDraft} nextActionDraft={nextActionDraft} followUpDraft={followUpDraft} message={workMessage} onMissReasonChange={setMissReasonDraft} onSaveMissReason={saveMissedReason} onCallChange={setCallDraft} onCallOutcomeChange={setCallOutcome} onSaveCall={saveCall} onNoteChange={setNoteDraft} onNextActionChange={setNextActionDraft} onFollowUpChange={setFollowUpDraft} onSave={saveLeadWork} onStatusChange={(next) => moveLead(selectedLead.id, next)} onBack={closeLead} onBook={() => openBooking(selectedLead)} /> : <>
             <div className={base.registerHeading}>
               <div><span>My Lead View</span><h2>Clients Ready for Your Attention</h2></div>

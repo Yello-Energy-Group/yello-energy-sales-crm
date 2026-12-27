@@ -1,5 +1,7 @@
 "use client";
 
+import { ClientRegisterBack } from "@/components/client-register-back";
+
 import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { RegisterPeriodSelects } from "@/components/register-period-selects";
 import { fitsRegisterPeriod } from "@/lib/register-period";
@@ -75,6 +77,7 @@ export default function ReactivationPage() {
   const [period, setPeriod] = useState({ month: "", year: "" });
   const [draft, setDraft] = useState(emptyFilters);
   const [selection, setSelection] = useState("");
+  const [registerReturn, setRegisterReturn] = useState<string | null>(null);
   const [detailAdmitted, setDetailAdmitted] = useState(true);
   const pendingReview = useRef<AssignmentReview | undefined>(undefined);
   const [rep, setRep] = useState("");
@@ -96,7 +99,9 @@ export default function ReactivationPage() {
       setEvents(current);
     };
     refresh();
-    const leadId = new URLSearchParams(window.location.search).get("leadId");
+    const locationParams = new URLSearchParams(window.location.search);
+    const leadId = locationParams.get("leadId");
+    setRegisterReturn(locationParams.get("registerReturn"));
     if (leadId) { setQuery(leadId); setDraft({ ...emptyFilters, query: leadId }); setSelection(`Lead:${leadId}`); }
     window.addEventListener("storage", refresh);
     return () => window.removeEventListener("storage", refresh);
@@ -196,6 +201,7 @@ export default function ReactivationPage() {
         <CrmSidebarNav active="reactivation" view="management" />
       </aside>
       <section className={styles.workspace}>
+        <ClientRegisterBack token={registerReturn} />
         <header className={styles.header}>
           <div><h1>Reactivation</h1><p>Find an old lead or deal and give it to a rep to follow up.</p></div>
 

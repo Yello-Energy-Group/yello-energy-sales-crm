@@ -1,5 +1,7 @@
 "use client";
 
+import { ClientRegisterBack } from "@/components/client-register-back";
+import { locateReturnedClient, readClientRegisterReturn, rememberClientRegister, type ClientRegisterReturn, type RegisterStageTab, type SaleRegisterView } from "@/lib/client-register-return";
 import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { registerMonths, registerYears, sydneyRecordDate } from "@/lib/register-period";
 import { clientProfileStorageKey, defaultClientId, defaultLeadId, readClientProfileHistory, readSavedProfiles, recordClientProfile, type ClientProfileChange } from "@/lib/client-foundation";
@@ -57,8 +59,6 @@ type RepActivityEntry = {
 
 type ClientStage = "Leads" | "Deal" | "Sale" | "Nurture" | "Lost";
 const registerStageTabs = ["All", ...clientRegisterStages] as const;
-type RegisterStageTab = typeof registerStageTabs[number];
-type SaleRegisterView = "All" | "Won" | "Pipeline" | "Lost";
 const registerStageLabels: Record<RegisterStageTab, string> = {
   All: "All Clients",
   Prospect: "Prospects",
@@ -317,37 +317,49 @@ export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" 
 }
 
 function ProfileFromUrl({ mode }: { mode: "profile" | "sales-submission" }) {
-  const query = useSearchParams().toString();
-  return <ProfileDetails key={query} query={query} mode={mode} />;
+  const params = useSearchParams();
+  const query = params.toString();
+  const token = mode === "profile" ? params.get("registerReturn") : null;
+  const [restored, setRestored] = useState<{ token: string; context: ClientRegisterReturn | null }>();
+  useEffect(() => {
+    if (token) setRestored({ token, context: readClientRegisterReturn(token) });
+  }, [token]);
+  if (token && restored?.token !== token) return null;
+  return <ProfileDetails key={query} query={query} mode={mode} returnContext={token ? restored?.context : undefined} />;
 }
 
-function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sales-submission" }) {
+function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "profile" | "sales-submission"; returnContext?: ClientRegisterReturn | null }) {
   const params = useMemo(() => new URLSearchParams(query), [query]);
   const [selectionState, setSelectionState] = useState<"loading" | "ready" | "missing">(params.has("leadId") || mode === "sales-submission" ? "loading" : "ready");
   const { open: admitSelection, cancel: cancelSelection } = useReviewAdmission();
   const salesSubmissionMode = mode === "sales-submission";
   const router = useRouter();
-  const account = previewRepName(params.get("rep"));
-  const management = !salesSubmissionMode && params.get("view") === "management";
-  const hasRecordSelection = params.has("leadId") || params.get("activity") === "open" || params.get("view") === "details";
+  const account = previewRepName(returnContext?.rep ?? params.get("rep"));
+  const management = !salesSubmissionMode && (returnContext?.management ?? (params.get("view") === "management"));
+  const hasRecordSelection = (salesSubmissionMode || !params.has("registerReturn")) &&
+    (params.has("leadId") || params.get("activity") === "open" || params.get("view") === "details");
   const [registerOpen, setRegisterOpen] = useState(!hasRecordSelection);
   const [clientRegister, setClientRegister] = useState<ReturnType<typeof buildClientRegister>>({ rows: [], sales: [] });
-  const [stageTab, setStageTab] = useState<RegisterStageTab>("All");
-  const [draftStageTab, setDraftStageTab] = useState<RegisterStageTab>("All");
-  const [saleRegisterView, setSaleRegisterView] = useState<SaleRegisterView>("Won");
+  const [stageTab, setStageTab] = useState<RegisterStageTab>(returnContext?.stageTab ?? "All");
+  const [draftStageTab, setDraftStageTab] = useState<RegisterStageTab>(returnContext?.stageTab ?? "All");
+  const [saleRegisterView, setSaleRegisterView] = useState<SaleRegisterView>(returnContext?.saleView ?? "Won");
+  const [returnedProfile, setReturnedProfile] = useState<ClientRegisterRow>();
+  const [locateReturnedProfile, setLocateReturnedProfile] = useState(false);
+  const restoreRegisterView = useRef(Boolean(returnContext));
+  const returnedRow = useRef<HTMLTableRowElement>(null);
   const [linkedDealWon, setLinkedDealWon] = useState(false);
-  const [registerQuery, setRegisterQuery] = useState("");
-  const [registerStage, setRegisterStage] = useState<ClientRegisterStatus | "All">("All");
+  const [registerQuery, setRegisterQuery] = useState(returnContext?.query ?? "");
+  const [registerStage, setRegisterStage] = useState<ClientRegisterStatus | "All">(returnContext?.status ?? "All");
   const [currentMonth, setCurrentMonth] = useState(() => getSydneyMonthCycle().month.slice(5));
-  const [appliedMonths, setAppliedMonths] = useState<string[] | null>(null);
-  const [draftMonths, setDraftMonths] = useState<string[] | null>(null);
+  const [appliedMonths, setAppliedMonths] = useState<string[] | null>(returnContext?.months ?? null);
+  const [draftMonths, setDraftMonths] = useState<string[] | null>(returnContext?.months ?? null);
   const monthDropdown = useRef<HTMLFieldSetElement>(null);
-  const [registerClientType, setRegisterClientType] = useState<SiteType | "">("");
-  const [draftClientType, setDraftClientType] = useState<SiteType | "">("");
-  const [registerYear, setRegisterYear] = useState("All");
-  const [draftYear, setDraftYear] = useState("All");
-  const [draftQuery, setDraftQuery] = useState("");
-  const [registerPage, setRegisterPage] = useState(1);
+  const [registerClientType, setRegisterClientType] = useState<SiteType | "">(returnContext?.clientType ?? "");
+  const [draftClientType, setDraftClientType] = useState<SiteType | "">(returnContext?.clientType ?? "");
+  const [registerYear, setRegisterYear] = useState(returnContext?.year ?? "All");
+  const [draftYear, setDraftYear] = useState(returnContext?.year ?? "All");
+  const [draftQuery, setDraftQuery] = useState(returnContext?.query ?? "");
+  const [registerPage, setRegisterPage] = useState(returnContext?.page ?? 1);
   const [savedProfiles, setSavedProfiles] = useState<ClientProfileSummary[]>([]);
   const [clientRecordId, setClientRecordId] = useState(defaultClientId);
   const [profileCreatedAt, setProfileCreatedAt] = useState("2026-10-18T09:00:00+11:00");
@@ -512,7 +524,21 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
           if (!item.done && item.action && !dealActions.has(item.dealId)) dealActions.set(item.dealId, item.action);
         }
       }
-      setClientRegister(buildClientRegister({ leads, deals, profiles, account, management, profileUpdates: updates, dealActions }));
+      const register = buildClientRegister({ leads, deals, profiles, account, management, profileUpdates: updates, dealActions });
+      setClientRegister(register);
+      if (returnContext && restoreRegisterView.current) {
+        restoreRegisterView.current = false;
+        const destination = locateReturnedClient(returnContext, register);
+        if (destination) {
+          const { profile, stageTab: nextTab, saleView } = destination;
+          setStageTab(nextTab);
+          setDraftStageTab(nextTab);
+          setSaleRegisterView(saleView);
+          if (returnContext.status !== profile.status) setRegisterStage("All");
+          setReturnedProfile(profile);
+          setLocateReturnedProfile(true);
+        }
+      }
     }
     refreshRegister();
     window.addEventListener("focus", refreshRegister);
@@ -521,7 +547,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
       window.removeEventListener("focus", refreshRegister);
       window.removeEventListener("storage", refreshRegister);
     };
-  }, [account, management, registerOpen]);
+  }, [account, management, registerOpen, returnContext]);
 
   useEffect(() => {
     if (selectionState !== "ready") return;
@@ -651,23 +677,26 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const draftMonthLabels = registerMonths.filter(({ value }) => selectedDraftMonths.includes(value)).map(({ label }) => label);
   const monthLabel = draftMonthLabels.length === registerMonths.length ? "All Months"
     : draftMonthLabels.map(label => label.slice(0, 3)).join(", ") || "Select months";
+  function matchesRegisterQuery(profile: ClientRegisterRow) {
+    return !normalizedRegisterQuery || [
+      profile.preferredName,
+      profile.clientId,
+      profile.leadId,
+      profile.systemType,
+      profile.status,
+      profile.clientStage,
+      profile.owner,
+      profile.phone,
+      profile.email,
+      profile.address,
+      profile.suburb,
+    ].some(value => value?.toLowerCase().includes(normalizedRegisterQuery));
+  }
   function matchesRegisterSearch(profile: ClientRegisterRow) {
-    const created = sydneyRecordDate(profile.creationDate);
-    return (selectedRegisterMonths.length === registerMonths.length || selectedRegisterMonths.includes(created.slice(5, 7))) &&
-      (registerYear === "All" || created.slice(0, 4) === registerYear) &&
-      (!registerClientType || profile.siteType === registerClientType) && (!normalizedRegisterQuery || [
-    profile.preferredName,
-    profile.clientId,
-    profile.leadId,
-    profile.systemType,
-    profile.status,
-    profile.clientStage,
-    profile.owner,
-    profile.phone,
-    profile.email,
-    profile.address,
-    profile.suburb,
-  ].some((value) => value?.toLowerCase().includes(normalizedRegisterQuery)));
+    const [year, month] = sydneyRecordDate(profile.creationDate).split("-");
+    return (selectedRegisterMonths.length === registerMonths.length || selectedRegisterMonths.includes(month)) &&
+      (registerYear === "All" || year === registerYear) &&
+      (!registerClientType || profile.siteType === registerClientType) && matchesRegisterQuery(profile);
   }
   const matchingProfiles = registerProfiles.filter(matchesRegisterSearch);
   const saleOverview = saleTabOpen ? buildSaleOverview() : null;
@@ -688,8 +717,33 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const filteredRegisterProfiles = saleOverview ? saleOverview[saleRegisterView].rows
     : matchingProfiles.filter(profile => registerStage === "All" || profile.status === registerStage);
   const registerPageCount = Math.max(1, Math.ceil(filteredRegisterProfiles.length / 20));
-  const currentRegisterPage = Math.min(registerPage, registerPageCount);
+  const [returnedYear, returnedMonth] = sydneyRecordDate(returnedProfile?.creationDate).split("-");
+  const resetReturnedQuery = Boolean(returnedProfile && !matchesRegisterQuery(returnedProfile));
+  const resetReturnedType = Boolean(returnedProfile && registerClientType && returnedProfile.siteType !== registerClientType);
+  const resetReturnedYear = Boolean(returnedProfile && registerYear !== "All" && returnedYear !== registerYear);
+  const resetReturnedMonths = Boolean(returnedProfile && selectedRegisterMonths.length !== registerMonths.length && !selectedRegisterMonths.includes(returnedMonth));
+  const returnedRowIndex = locateReturnedProfile ? filteredRegisterProfiles.findIndex(profile =>
+    profile.leadId === returnedProfile?.leadId && profile.clientStage === returnedProfile?.clientStage) : -1;
+  const currentRegisterPage = returnedRowIndex >= 0 ? Math.floor(returnedRowIndex / 20) + 1 : Math.min(registerPage, registerPageCount);
   const visibleRegisterProfiles = filteredRegisterProfiles.slice((currentRegisterPage - 1) * 20, currentRegisterPage * 20);
+  useEffect(() => {
+    if (!locateReturnedProfile) return;
+    if (returnedRowIndex >= 0) {
+      returnedRow.current?.querySelector("th")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      setRegisterPage(currentRegisterPage);
+    }
+    if (returnedRowIndex < 0 && (resetReturnedQuery || resetReturnedType || resetReturnedYear || resetReturnedMonths)) {
+      if (resetReturnedQuery) { setRegisterQuery(""); setDraftQuery(""); }
+      if (resetReturnedType) { setRegisterClientType(""); setDraftClientType(""); }
+      if (resetReturnedYear) { setRegisterYear("All"); setDraftYear("All"); }
+      if (resetReturnedMonths) {
+        const allMonths = registerMonths.map(({ value }) => value);
+        setAppliedMonths(allMonths); setDraftMonths(allMonths);
+      }
+      return;
+    }
+    setLocateReturnedProfile(false);
+  }, [currentRegisterPage, locateReturnedProfile, resetReturnedMonths, resetReturnedQuery, resetReturnedType, resetReturnedYear, returnedRowIndex]);
   const uploadedDocumentTypes = new Set(documents.map((document) => document.label));
   const requiredDocumentTypes: DocumentType[] = [...mandatoryDocumentTypes, ...(strataManaged ? ["Strata Approval" as DocumentType] : [])];
   const mandatoryDocumentCount = requiredDocumentTypes.filter((type) => uploadedDocumentTypes.has(type)).length;
@@ -1177,7 +1231,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   }
 
   if (selectionState === "loading") return <main><p role="status">Opening client profile…</p></main>;
-  if (selectionState === "missing") return <main><h1>{salesSubmissionMode ? "Select a client to submit a sale" : "Client record unavailable"}</h1><Link href={salesSubmissionMode ? "/sales-submission" : "/client-profile"}>{salesSubmissionMode ? "Open Sale Submission" : "Open Client Register"}</Link></main>;
+  if (selectionState === "missing") return <main><h1>{salesSubmissionMode ? "Select a client to submit a sale" : "Client record unavailable"}</h1>{salesSubmissionMode && <ClientRegisterBack token={params.get("registerReturn")} />}<Link href={salesSubmissionMode ? "/sales-submission" : "/client-profile"}>{salesSubmissionMode ? "Open Sale Submission" : "Open Client Register"}</Link></main>;
 
   return (
     registerOpen ? <main className="cp-app cp-register-app cp-profile-theme">
@@ -1304,10 +1358,16 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                   const clientType = profile.siteType;
                   const href = profile.href;
                   const openClient = () => {
-                    if (!href) return;
+                    if (!href || !profile.leadId) return;
+                    const leadId = profile.leadId;
                     void admitSelection(() => {
-                      if (hostedReview) window.location.assign(href);
-                      else router.push(href);
+                      const target = rememberClientRegister(href, {
+                        leadId, clientStage: profile.clientStage, stageTab, saleView: saleRegisterView,
+                        status: registerStage, query: registerQuery, months: appliedMonths, year: registerYear,
+                        clientType: registerClientType, page: currentRegisterPage, rep: account, management,
+                      });
+                      if (hostedReview) window.location.assign(target);
+                      else router.push(target);
                     });
                   };
                   const contacts: ClientContact[] = [
@@ -1315,7 +1375,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                     { label: "Email", value: email, href: emailHref, action: "Open email app" },
                     { label: "Location", value: fullAddress, href: fullAddress ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}` : "", action: "Open in Maps" },
                   ];
-                  return <tr key={profile.clientStage + ":" + profile.clientId}>
+                  const highlighted = profile.leadId === returnedProfile?.leadId && profile.clientStage === returnedProfile?.clientStage;
+                  return <tr key={profile.clientStage + ":" + profile.clientId} data-returned-client={highlighted ? "" : undefined} ref={highlighted ? returnedRow : undefined}>
                     <th scope="row"><div className="cp-client-identity">
                       {href ? <button type="button" className="cp-client-name crm-record-name" onClick={openClient} title={name}>{name}</button> : <strong title={name}>{name}</strong>}
                       <div className="cp-client-icons" role="group" aria-label={`Contact ${name}`}>
@@ -1360,6 +1421,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
       <section className="cp-workspace">
         <header className={`cp-topbar ${bookingOpen ? "focused" : ""}`}><div><span>{salesSubmissionMode ? "SALE SUBMISSION" : "CLIENT PROFILE"}</span><strong>{salesSubmissionMode ? "Review and submit the signed order." : `Preferred Name · ${clientName || "New Client"}`}</strong></div></header>
         <div className="cp-content">
+          {salesSubmissionMode && <ClientRegisterBack token={params.get("registerReturn")} />}
           <section data-crm-hero className="crm-workspace-hero cp-hero">
             <div><span>{leadStatus.toUpperCase()} · {salesSubmissionMode ? "SIGNED ORDER REVIEW" : leadBookedAt ? "MEETING BOOKED" : "CLIENT RECORD"}</span><h1>{salesSubmissionMode ? legalClientName || "Sale Submission" : clientName}</h1><p>{salesSubmissionMode ? "Legal Name from the source document · check the signed sale information before handover." : `${clientRecordId} · ${selectedLeadId}`}</p></div>
           </section>
