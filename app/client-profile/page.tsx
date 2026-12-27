@@ -611,6 +611,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     lastNote: repActivityEntries[0]?.detail ?? "No client note recorded",
   };
   const showingSales = salesSubmissionMode || stageTab === "Sale";
+  const allStatusLabel = stageTab === "Prospect" ? "All Prospects" : stageTab === "Deal" ? "All Deals" : "All Statuses";
   const registerProfiles = showingSales ? clientRegister.sales
     : stageTab === "Pipeline" ? clientRegister.rows
     : clientRegister.rows.filter(profile => profile.clientStage === stageTab);
@@ -1170,7 +1171,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
           </div>}
           <div className="cp-client-directory" id="cp-client-stage-panel" role={salesSubmissionMode ? undefined : "tabpanel"} aria-labelledby={salesSubmissionMode ? undefined : "cp-stage-" + stageTab}>
             {!showingSales && <section className="cp-client-summary" aria-labelledby="cp-my-clients">
-              <header><h2 id="cp-my-clients">{management ? "Team Clients" : "My Clients"}</h2><button type="button" aria-pressed={registerStage === "All"} onClick={() => { setRegisterStage("All"); setRegisterPage(1); }}>All Statuses <strong>{matchingProfiles.length}</strong></button></header>
+              <header><h2 id="cp-my-clients">{management ? "Team Clients" : "My Clients"}</h2><button type="button" aria-pressed={registerStage === "All"} onClick={() => { setRegisterStage("All"); setRegisterPage(1); }}>{allStatusLabel} <strong>{matchingProfiles.length}</strong></button></header>
               <nav className="cp-register-statuses" aria-label="Filter clients by status"><div>{visibleStatuses.map(status => (
                 <button key={status} type="button" aria-pressed={registerStage === status} className={registerStage === status ? "active" : ""} onClick={() => { setRegisterStage(current => current === status ? "All" : status); setRegisterPage(1); }}>
                   <span>{status}</span><strong>{matchingProfiles.filter(profile => profile.status === status).length}</strong>
