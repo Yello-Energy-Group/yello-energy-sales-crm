@@ -4,26 +4,15 @@ import Image from "next/image";
 import Link from "@/components/review-link";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { CLIENT_TYPE_LABEL, clientTypes, type LeadSummary } from "@/lib/leads/lead-management";
-import { formatLeadReference } from "@/lib/leads/lead-reference";
+import { CLIENT_TYPE_LABEL, clientTypes, preferredContactMethods, type LeadSummary } from "@/lib/leads/lead-management";
+import { contractSystemTypes } from "@/lib/product-system-groups.mjs";
+import { LocationField } from "./location-field";
 import { appendCreatedRepLead, appendLeadWorkEntry } from "@/lib/leads/rep-workspace-storage";
 import { previewRepName } from "@/lib/reactivation";
 import styles from "./lead-creation.module.css";
 
 const leadTypes = ["New Site", "Existing PV", "ADD PV", "New Construction", "Not Given"];
-const systemTypes = [
-  "PV System",
-  "PV + Battery System",
-  "PV + Battery + EV",
-  "PV + Cabinet Storage",
-  "Battery System",
-  "Battery + EV System",
-  "Cabinet Storage",
-  "Cabinet + PV System",
-  "Cabinet + PV + EV",
-  "EV Charger",
-];
-const appointmentTypes = ["Phone Consulation", "Site Consulatation", "Both Phone + Visit", "Not Given"];
+const appointmentTypes = ["Phone Consultation", "Site Consultation", "Both Phone + Visit", "Not Given"];
 const leadSources = [
   "Internet - Solar Choice",
   "Internet - Energy Smart",
@@ -48,7 +37,6 @@ type FormState = {
   clientName: string;
   companyName: string;
   businessName: string;
-  industry: string;
   position: string;
   abn: string;
   location: string;
@@ -59,6 +47,8 @@ type FormState = {
   email1: string;
   email2: string;
   leadSource: string;
+  billAmount: string;
+  preferredContactMethod: string;
 };
 
 const initialForm: FormState = {
@@ -71,7 +61,6 @@ const initialForm: FormState = {
   clientName: "",
   companyName: "",
   businessName: "",
-  industry: "",
   position: "",
   abn: "",
   location: "",
@@ -82,6 +71,8 @@ const initialForm: FormState = {
   email1: "",
   email2: "",
   leadSource: "",
+  billAmount: "",
+  preferredContactMethod: "",
 };
 
 function SelectField({
@@ -117,7 +108,6 @@ export default function LeadCreationPage() {
   const [repMode, setRepMode] = useState(false);
   const [rep, setRep] = useState("Jack");
   const [createdLeadId, setCreatedLeadId] = useState("");
-  const previewLeadReference = formatLeadReference("PL", 1000);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -148,7 +138,9 @@ export default function LeadCreationPage() {
   const email2Valid = !form.email2 || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email2);
   const contact1Valid = !form.contact1 || form.contact1.replace(/\D/g, "").length >= 8;
   const contact2Valid = !form.contact2 || form.contact2.replace(/\D/g, "").length >= 8;
-  const formReady = requiredReady && email1Valid && email2Valid && contact1Valid && contact2Valid;
+  const billAmountValid = !form.billAmount || /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(form.billAmount) && Number.isFinite(Number(form.billAmount));
+  const preferredContactReady = form.preferredContactMethod !== "Email" || Boolean(form.email1.trim() || form.email2.trim());
+  const formReady = preferredContactReady && requiredReady && email1Valid && email2Valid && contact1Valid && contact2Valid && billAmountValid;
 
   const updateClientName = (value: string) => {
     if (value !== form.clientName && files.length) {
@@ -198,7 +190,14 @@ export default function LeadCreationPage() {
       leadSource: form.leadSource,
       clientName: form.clientName.trim(),
       location: [form.location.trim(), form.suburb.trim(), form.postcode.trim()].filter(Boolean).join(", "),
-      companyName: form.companyName.trim() || undefined,
+      ...(form.siteType === "Commercial" && {
+        companyName: form.companyName.trim() || undefined,
+        businessName: form.businessName.trim() || undefined,
+        position: form.position || undefined,
+        abn: form.abn.trim() || undefined,
+      }),
+      systemType: form.systemType,
+      appointmentType: form.appointmentType,
       siteType: form.siteType as LeadSummary["siteType"],
       leadCreationDate: createdAt.toISOString(),
       bookDateTime: form.appointmentTimeDate ? new Date(form.appointmentTimeDate).toISOString() : undefined,
@@ -210,6 +209,10 @@ export default function LeadCreationPage() {
       nextAction: "Contact the client",
       contact: form.contact1.trim(),
       email: form.email1.trim() || undefined,
+      contact2: form.contact2.trim() || undefined,
+      email2: form.email2.trim() || undefined,
+      preferredContactMethod: preferredContactMethods.find(method => method === form.preferredContactMethod),
+      billAmount: form.billAmount ? Number(form.billAmount) : undefined,
       documentsGiven: files.length,
     };
     appendCreatedRepLead(lead);
@@ -224,113 +227,118 @@ export default function LeadCreationPage() {
         <div className={styles.logoWrap}>
           <Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority />
         </div>
-        <CrmSidebarNav active="lead-creation" activeClass={styles.active} view={repMode ? "rep" : "management"} previewRep={repMode ? rep : undefined} />
-        <section className={styles.supportCard}>
-          <span>Need a hand?</span>
-          <strong>We&apos;re here to help.</strong>
-          <p>Keep the conversation moving. Your team can help when you need them.</p>
-          <button type="button">Open Sales Support</button>
-        </section>
+        <CrmSidebarNav active="lead-creation" view={repMode ? "rep" : "management"} previewRep={repMode ? rep : undefined} />
         <div className={styles.userCard}>
           <b>{repMode ? rep.slice(0, 1) : "M"}</b><div><strong>{repMode ? rep : "Management"}</strong><span>{repMode ? "Sales Representative" : "Company View"}</span></div>
         </div>
       </aside>
 
       <section className={styles.workspace}>
-        <header className={styles.topbar}>
-          <div><span>Leads</span><strong>Own the Day.</strong></div>
-          <label className={styles.globalSearch}><span>⌕</span><input placeholder="Search your clients or deals" /></label>
-          <Link href={repMode ? "/rep-notifications?" + new URLSearchParams({ rep }) : "/rep-notifications?view=management"} className={styles.notification} aria-label="Notifications">●</Link>
-        </header>
+        <header className={styles.topbar}><div><span>Sales Matrix</span><strong>Lead Form</strong></div></header>
 
         <div className={styles.content}>
-          <div className={styles.breadcrumb}>Leads <b>›</b> Create Lead</div>
           <section data-crm-hero className={`crm-workspace-hero ${styles.hero}`}>
-            <div>
-              <span className={styles.kicker}>Create a New Lead</span>
-              <h1>Start Strong. Keep the Next Move Clear.</h1>
-              <p>Capture the essentials now, then your client and activity history can follow the deal from the first conversation.</p>
-            </div>
-            <div className={styles.stageBadge}><span>Step 1</span><strong>Lead Creation</strong><small>Required fields are marked *</small></div>
+            <div><h1>Lead Form</h1><p>Required fields are marked *</p></div>
           </section>
 
-          <div className={styles.layoutGrid}>
-            <form className={styles.formCard} onSubmit={submit} noValidate>
-              <div className={styles.cardHeading}>
-                <div><span>Lead Details</span><h2>Tell Us About the Opportunity</h2></div>
-                <i>01</i>
-              </div>
-
+          <form className={styles.formLayout} onSubmit={submit} noValidate>
+            <section className={styles.formSection} aria-labelledby="lead-details-heading">
+              <h2 id="lead-details-heading">Lead Details</h2>
               <div className={styles.fieldGrid}>
+                <SelectField label="Lead Source" value={form.leadSource} options={repMode ? repLeadSources : leadSources} onChange={(value) => update("leadSource", value)} />
                 <SelectField label="Lead Type" value={form.leadType} options={leadTypes} onChange={(value) => update("leadType", value)} />
                 <SelectField label={CLIENT_TYPE_LABEL} value={form.siteType} options={clientTypes} onChange={(value) => update("siteType", value)} />
-                <SelectField label="System Type" value={form.systemType} options={systemTypes} onChange={(value) => update("systemType", value)} />
                 <SelectField label="Appointment Type" value={form.appointmentType} options={appointmentTypes} onChange={(value) => update("appointmentType", value)} />
-
                 <label className={styles.field}>
-                  <span>Appointment Time/Date <em>Optional</em></span>
+                  <span>Appointment Date <em>Optional</em></span>
                   <input type="datetime-local" value={form.appointmentTimeDate} onChange={(event) => update("appointmentTimeDate", event.target.value)} />
                 </label>
-                <label className={`${styles.field} ${styles.wide}`}>
-                  <span>Lead Notes<b aria-label="required">*</b></span>
-                  <textarea value={form.leadNotes} onChange={(event) => update("leadNotes", event.target.value)} placeholder="What matters to this client? Add the context the next person will need." required />
+                <label className={styles.field}>
+                  <span>Bill Amount <em>Optional</em></span>
+                  <input type="number" min="0" step="0.01" inputMode="decimal" placeholder="AUD" value={form.billAmount} onChange={event => update("billAmount", event.target.value)} aria-invalid={!billAmountValid} />
+                  {!billAmountValid && <small className={styles.error}>Enter a non-negative amount with up to two decimal places.</small>}
                 </label>
               </div>
+            </section>
 
-              <div className={styles.sectionBreak}>
-                <div><span>{form.siteType ? `${form.siteType} Client Details` : "Client Details"}</span><small>Keep the client easy to reach</small></div>
-              </div>
+            {form.siteType && <>
+              <section className={styles.formSection} aria-labelledby="client-details-heading">
+                <h2 id="client-details-heading">Client Details</h2>
+                <div className={styles.fieldGrid}>
+                  <label className={`${styles.field} ${styles.wide}`}>
+                    <span>Client Name<b aria-label="required">*</b></span>
+                    <input value={form.clientName} onChange={(event) => updateClientName(event.target.value)} autoComplete="name" placeholder="Preferred client name" required />
+                  </label>
+                  <label className={styles.field}>
+                    <span>Contact 1<b aria-label="required">*</b></span>
+                    <input type="tel" value={form.contact1} onChange={(event) => update("contact1", event.target.value)} placeholder="Primary phone number" required aria-invalid={!contact1Valid} />
+                    {!contact1Valid && <small className={styles.error}>Enter at least 8 digits.</small>}
+                  </label>
+                  <label className={styles.field}>
+                    <span>Contact 2 <em>Optional</em></span>
+                    <input type="tel" value={form.contact2} onChange={(event) => update("contact2", event.target.value)} placeholder="Second phone number" aria-invalid={!contact2Valid} />
+                    {!contact2Valid && <small className={styles.error}>Enter at least 8 digits.</small>}
+                  </label>
+                  <label className={styles.field}>
+                    <span>Email 1 <em>Optional</em></span>
+                    <input type="email" value={form.email1} onChange={(event) => update("email1", event.target.value)} placeholder="Primary email address" aria-invalid={!email1Valid} />
+                    {!email1Valid && <small className={styles.error}>Enter a valid email address.</small>}
+                  </label>
+                  <label className={styles.field}>
+                    <span>Email 2 <em>Optional</em></span>
+                    <input type="email" value={form.email2} onChange={(event) => update("email2", event.target.value)} placeholder="Second email address" aria-invalid={!email2Valid} />
+                    {!email2Valid && <small className={styles.error}>Enter a valid email address.</small>}
+                  </label>
+                  <div className={styles.wide}><SelectField label="Preferred Contact Method" value={form.preferredContactMethod} options={preferredContactMethods} onChange={(value) => update("preferredContactMethod", value)} required={false} />
+                    {!preferredContactReady && <small className={styles.error}>Enter an email address for the preferred contact method.</small>}
+                  </div>
+                </div>
+              </section>
 
-              {!form.siteType && <div className={styles.contactPrompt}><b>Choose {CLIENT_TYPE_LABEL} above.</b><span>We&apos;ll open the correct Residential or Commercial client fields for you.</span></div>}
+              {form.siteType === "Commercial" && <section className={styles.formSection} aria-labelledby="business-details-heading">
+                <h2 id="business-details-heading">Business Details</h2>
+                <div className={styles.fieldGrid}>
+                  <label className={styles.field}><span>Company Name <em>Optional</em></span><input value={form.companyName} onChange={(event) => update("companyName", event.target.value)} placeholder="Registered company name" /></label>
+                  <label className={styles.field}><span>Business Name <em>Optional</em></span><input value={form.businessName} onChange={(event) => update("businessName", event.target.value)} placeholder="Trading or business name" /></label>
+                  <label className={styles.field}><span>ABN <em>Optional</em></span><input value={form.abn} onChange={(event) => update("abn", event.target.value)} inputMode="numeric" placeholder="Enter ABN" /></label>
+                  <label className={styles.field}>
+                    <span>Position <em>Optional</em></span>
+                    <select value={form.position} onChange={(event) => update("position", event.target.value)}>
+                      <option value="">Select position</option><option>Director</option><option>Owner</option><option>Partner</option><option>CEO</option><option>Sole Trader</option><option>Other</option>
+                    </select>
+                  </label>
+                </div>
+              </section>}
 
-              {form.siteType === "Commercial" && <div className={styles.fieldGrid}>
-                <label className={styles.field}><span>Company Name <em>Optional</em></span><input value={form.companyName} onChange={(event) => update("companyName", event.target.value)} placeholder="Search the registered company name" /></label>
-                <label className={styles.field}><span>Business Name <em>Optional</em></span><input value={form.businessName} onChange={(event) => update("businessName", event.target.value)} placeholder="Trading or business name" /></label>
-                <label className={styles.field}><span>Industry <em>Optional</em></span><input value={form.industry} onChange={(event) => update("industry", event.target.value)} placeholder="Enter industry" /></label>
-                <label className={styles.field}>
-                  <span>Position <em>Optional</em></span>
-                  <select value={form.position} onChange={(event) => update("position", event.target.value)}>
-                    <option value="">Select position</option><option>Director</option><option>Owner</option><option>Partner</option><option>CEO</option><option>Sole Trader</option><option>Other</option>
-                  </select>
-                </label>
-                <label className={`${styles.field} ${styles.wide}`}><span>ABN <em>Optional</em></span><input value={form.abn} onChange={(event) => update("abn", event.target.value)} placeholder="ABN autofill will connect to the approved business source" /></label>
-              </div>}
+              <section className={styles.formSection} aria-labelledby="site-details-heading">
+                <h2 id="site-details-heading">Site Details</h2>
+                <div className={styles.fieldGrid}>
+                  <LocationField value={form.location} onChange={(value) => update("location", value)} onSelect={address => {
+                    setSubmitted(false);
+                    setForm(current => ({ ...current, location: address.street, suburb: address.suburb, postcode: address.postcode }));
+                  }} />
+                  <label className={styles.field}><span>Suburb <em>Optional</em></span><input value={form.suburb} onChange={(event) => update("suburb", event.target.value)} placeholder="Suburb" /></label>
+                  <label className={styles.field}><span>Postcode <em>Optional</em></span><input inputMode="numeric" value={form.postcode} onChange={(event) => update("postcode", event.target.value)} placeholder="Postcode" /></label>
+                  <div className={styles.wide}>
+                    <SelectField label="System Type" value={form.systemType} options={contractSystemTypes} onChange={(value) => update("systemType", value)} />
+                  </div>
+                </div>
+              </section>
 
-              {form.siteType && <div className={styles.contactFields}>
-                <label className={`${styles.field} ${styles.wide}`}>
-                  <span>Client Name<b aria-label="required">*</b></span>
-                  <input type="search" value={form.clientName} onChange={(event) => updateClientName(event.target.value)} placeholder="Start typing the client name" required />
-                  <small>We&apos;ll check existing client records before creating a new one.</small>
-                </label>
-                <label className={`${styles.field} ${styles.wide}`}>
-                  <span>Location <em>Optional</em></span>
-                  <input value={form.location} onChange={(event) => update("location", event.target.value)} placeholder="Search the site address" />
-                </label>
-                <label className={styles.field}><span>Suburb <em>Optional</em></span><input value={form.suburb} onChange={(event) => update("suburb", event.target.value)} placeholder="Suburb" /></label>
-                <label className={styles.field}><span>Postcode <em>Optional</em></span><input inputMode="numeric" value={form.postcode} onChange={(event) => update("postcode", event.target.value)} placeholder="Postcode" /></label>
-                <label className={styles.field}>
-                  <span>Contact 1<b aria-label="required">*</b></span>
-                  <input type="tel" value={form.contact1} onChange={(event) => update("contact1", event.target.value)} placeholder="Primary phone number" required aria-invalid={!contact1Valid} />
-                  {!contact1Valid && <small className={styles.error}>Enter at least 8 digits.</small>}
-                </label>
-                <label className={styles.field}>
-                  <span>Contact 2 <em>Optional</em></span>
-                  <input type="tel" value={form.contact2} onChange={(event) => update("contact2", event.target.value)} placeholder="Second phone number" aria-invalid={!contact2Valid} />
-                  {!contact2Valid && <small className={styles.error}>Enter at least 8 digits.</small>}
-                </label>
-                <label className={styles.field}>
-                  <span>Email 1 <em>Optional</em></span>
-                  <input type="email" value={form.email1} onChange={(event) => update("email1", event.target.value)} placeholder="Primary email address" aria-invalid={!email1Valid} />
-                  {!email1Valid && <small className={styles.error}>Enter a valid email address.</small>}
-                </label>
-                <label className={styles.field}>
-                  <span>Email 2 <em>Optional</em></span>
-                  <input type="email" value={form.email2} onChange={(event) => update("email2", event.target.value)} placeholder="Second email address" aria-invalid={!email2Valid} />
-                  {!email2Valid && <small className={styles.error}>Enter a valid email address.</small>}
-                </label>
-                <section className={`${styles.fileSection} ${styles.wide}`} aria-labelledby="upload-files-heading">
+              <section className={styles.formSection} aria-labelledby="notes-heading">
+                <h2 id="notes-heading">Lead Notes</h2>
+                <div className={styles.fieldGrid}>
+                  <div className={styles.field + " " + styles.wide}>
+                    <textarea aria-labelledby="notes-heading" value={form.leadNotes} onChange={(event) => update("leadNotes", event.target.value)} placeholder="What matters to this client? Add the context the next person will need." required />
+                  </div>
+                </div>
+              </section>
+
+              <section className={styles.formSection} aria-labelledby="documents-heading">
+                <h2 id="documents-heading">Documents</h2>
+                <div className={styles.fileSection}>
                   <div>
-                    <span id="upload-files-heading">Upload Files <em>Optional</em></span>
+                    <span>Upload Files <em>Optional</em></span>
                     <small>Filename must include the client&apos;s first name plus <b>bill</b> or <b>meter</b>.</small>
                   </div>
                   <label className={`${styles.fileDrop} ${!form.clientName.trim() ? styles.fileDropDisabled : ""}`}>
@@ -346,41 +354,24 @@ export default function LeadCreationPage() {
                   </label>
                   {files.length > 0 && <div className={styles.fileList}>{files.map((file) => <button key={`${file.name}-${file.size}`} type="button" onClick={() => setFiles((current) => current.filter((item) => item !== file))}><span>✓</span>{file.name}<b>×</b></button>)}</div>}
                   {fileError && <p className={styles.fileError}>{fileError}</p>}
-                </section>
-              </div>}
+                </div>
+              </section>
 
-              {repMode && <div className={styles.success}><b>✓</b><div><strong>This lead will be allocated to {rep} automatically.</strong><span>Reps can create only their own Self Generated or Referral leads. Lead Owner is assigned by the system and cannot be changed here.</span></div></div>}
-              <div className={styles.fieldGrid}><SelectField label="Lead Source" value={form.leadSource} options={repMode ? repLeadSources : leadSources} onChange={(value) => update("leadSource", value)} /></div>
+              <div className={styles.formSection}>
+                {repMode && <div className={styles.success}><b>✓</b><div><strong>This lead will be allocated to {rep} automatically.</strong><span>Reps can create only their own Self Generated or Referral leads. Lead Owner is assigned by the system and cannot be changed here.</span></div></div>}
 
-              {attempted && !formReady && <div className={styles.formError}>Complete the required fields and fix the highlighted contact details.</div>}
-              {submitted && <div className={styles.success}><b>✓</b><div><strong>{`Lead created for review · ${createdLeadId}`}</strong><span>{repMode ? <>This lead now appears in My Lead Management on this device. <Link href={`/rep-leads?${new URLSearchParams({ rep, leadId: createdLeadId })}`}>Open the lead →</Link> Shared CRM saving and file uploads are still pending connection.</> : <>Saved on this device. The Admin and Manager inboxes show this lead. Saving to the live CRM will be connected after approval. In the live CRM, the number stays fixed while PL changes to NL, AL, DEAL or DC. <Link href={`/reactivation?leadId=${encodeURIComponent(createdLeadId)}`}>Allocate the lead →</Link></>}</span></div></div>}
+                {attempted && !formReady && <div className={styles.formError}>Complete the required fields and fix any errors.</div>}
+                {submitted && <div className={styles.success}><b>✓</b><div><strong>{`Lead created for review · ${createdLeadId}`}</strong><span>{repMode ? <>This lead now appears in your Prospect Source on this device. <Link href={`/rep-leads?${new URLSearchParams({ rep, leadId: createdLeadId })}`}>Open in Prospect Source →</Link> Shared CRM saving and file uploads are still pending connection.</> : <>Saved on this device. The Admin and Manager inboxes show this lead. Saving to the live CRM will be connected after approval. In the live CRM, the number stays fixed while PL changes to NL, AL, DEAL or DC. <Link href={`/reactivation?leadId=${encodeURIComponent(createdLeadId)}`}>Allocate the lead →</Link></>}</span></div></div>}
 
-              <div className={styles.actions}>
-                <button type="button" className={styles.secondary} onClick={() => { setForm(initialForm); setAttempted(false); setSubmitted(false); setCreatedLeadId(""); setFiles([]); setFileError(""); }}>Clear</button>
-                <div className={styles.leadId} aria-label={repMode ? "Lead ID assigned on creation" : `Lead ID ${previewLeadReference}`}><span>Lead ID</span><strong>{createdLeadId || (repMode ? "Assigned on creation" : previewLeadReference)}</strong></div>
-                <button type="submit" className={styles.primary} disabled={Boolean(createdLeadId) || submitted}>Create Lead <b>→</b></button>
+                <div className={styles.actions}>
+                  <div className={styles.leadId}><span>Lead ID</span><strong>{createdLeadId || "Assigned on creation"}</strong></div>
+                  <button type="button" className={styles.secondary} onClick={() => { setForm({ ...initialForm, leadSource: repMode ? "Yello - Self Generated" : "" }); setAttempted(false); setSubmitted(false); setCreatedLeadId(""); setFiles([]); setFileError(""); }}>Clear</button>
+                  <button type="submit" className={styles.primary} disabled={Boolean(createdLeadId) || submitted}>Create Lead <b>→</b></button>
+                </div>
               </div>
-            </form>
+            </>}
+          </form>
 
-            <aside className={styles.sideColumn}>
-              <section className={styles.nextCard}>
-                <span>Your Next Move</span>
-                <h2>Make the First Contact Count.</h2>
-                <p>Once the lead is created, you&apos;ll have a clean starting point for appointments, follow-ups and the customer journey.</p>
-                <ul>
-                  <li className={form.clientName ? styles.done : ""}><i>{form.clientName ? "✓" : "1"}</i>Client identified</li>
-                  <li className={form.systemType ? styles.done : ""}><i>{form.systemType ? "✓" : "2"}</i>Opportunity understood</li>
-                  <li className={form.contact1 ? styles.done : ""}><i>{form.contact1 ? "✓" : "3"}</i>Contact path ready</li>
-                </ul>
-              </section>
-
-              <section className={styles.activityCard}>
-                <div className={styles.activityTitle}><i>↗</i><div><span>Activity Log</span><h2>Every Contact, One Timeline.</h2></div></div>
-                <p>Calls and contact activity will appear here automatically when the approved PABX or SIP connection is switched on.</p>
-                <div className={styles.integrationStatus}><i /><span><strong>Integration prepared</strong><small>Connection details still to be confirmed</small></span></div>
-              </section>
-            </aside>
-          </div>
         </div>
       </section>
     </main>

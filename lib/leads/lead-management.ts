@@ -28,6 +28,9 @@ export type LeadStatus =
   | "Nurture"
   | "Rejected";
 
+export const preferredContactMethods = ["Phone", "Email", "SMS"] as const;
+export type PreferredContactMethod = typeof preferredContactMethods[number];
+
 export type LeadSummary = {
   id: string;
   leadCost: number;
@@ -38,6 +41,11 @@ export type LeadSummary = {
   clientName: string;
   location?: string;
   companyName?: string;
+  businessName?: string;
+  position?: string;
+  abn?: string;
+  systemType?: string;
+  appointmentType?: string;
   siteType: LeadSiteType;
   leadCreationDate: string;
   bookDateTime?: string;
@@ -54,6 +62,9 @@ export type LeadSummary = {
   callAttempt?: number;
   contact: string;
   email?: string;
+  contact2?: string;
+  email2?: string;
+  preferredContactMethod?: PreferredContactMethod;
   billAmount?: number;
   documentsGiven?: number;
 };
