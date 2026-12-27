@@ -1,0 +1,154 @@
+import type { FoundationProfile } from "./client-foundation";
+import type { LeadSiteType, LeadSummary } from "./leads/lead-management";
+import type { Deal } from "./preview-deals";
+
+export const clientPipelineStatuses = [
+  "New Prospect", "Lead Follow Up", "Lead Nurture", "Lead Rejected",
+  "Deal", "Deal Follow Up", "Deal Nurture", "Deal Lost",
+] as const;
+
+export type ClientRegisterStatus = typeof clientPipelineStatuses[number] | "Deal Won";
+
+type SavedClient = FoundationProfile & {
+  preferredName: string;
+  siteType?: LeadSiteType;
+  systemType?: string;
+  stage: "Leads" | "Deal" | "Sale" | "Nurture" | "Lost";
+  creationDate: string;
+  wonAt?: string;
+  lastActivity?: string | null;
+  submission?: { at: string; path: "approved" | "management"; repName?: string };
+};
+
+export type ClientRegisterRow = FoundationProfile & {
+  preferredName: string;
+  siteType?: LeadSiteType;
+  systemType?: string;
+  status: ClientRegisterStatus;
+  owner?: string;
+  nextAction?: string;
+  creationDate: string;
+  lastUpdate?: string;
+  href?: string;
+};
+
+export function clientIdForLead(leadId: string) {
+  return "CID-" + (leadId.match(/^PL-(\d+)$/)?.[1] ?? leadId);
+}
+
+function statusFor(lead: LeadSummary | undefined, deal: Deal | undefined, profile: SavedClient | undefined): ClientRegisterStatus {
+  if (deal) {
+    switch (deal.stage) {
+      case "Sale Won": return "Deal Won";
+      case "Sale Lost": return "Deal Lost";
+      case "No Response":
+      case "Timeframe": return "Deal Nurture";
+      case "Proposal Sent":
+      case "Follow Up":
+      case "Negotiation": return "Deal Follow Up";
+      default: return "Deal";
+    }
+  }
+
+  if (profile?.stage === "Sale" || profile?.submission) return "Deal Won";
+  if (lead?.leadStatus === "Rejected" || (!lead && profile?.stage === "Lost")) return "Lead Rejected";
+  if (lead?.leadStatus === "Nurture" || (!lead && profile?.stage === "Nurture")) return "Lead Nurture";
+  if (!lead || lead.leadStatus === "New Lead" || lead.leadStatus === "Assigned") return "New Prospect";
+  return "Lead Follow Up";
+}
+
+function time(value?: string) {
+  const timestamp = Date.parse(value ?? "");
+  return Number.isNaN(timestamp) ? 0 : timestamp;
+}
+
+export function buildClientRegister({
+  leads,
+  deals,
+  profiles,
+  account,
+  management = false,
+  profileUpdates = new Map<string, string>(),
+  dealActions = new Map<string, string>(),
+}: {
+  leads: LeadSummary[];
+  deals: Deal[];
+  profiles: SavedClient[];
+  account: string;
+  management?: boolean;
+  profileUpdates?: ReadonlyMap<string, string>;
+  dealActions?: ReadonlyMap<string, string>;
+}) {
+  const leadsById = new Map(leads.map(lead => [lead.id, lead]));
+  const profilesByLead = new Map(profiles.filter(profile => profile.leadId).map(profile => [profile.leadId!, profile]));
+  const orderedDeals = [...deals].sort((a, b) => time(b.createdAt) - time(a.createdAt));
+  const latestDeals = new Map<string, Deal>();
+  const wonDeals = new Map<string, Deal>();
+  for (const deal of orderedDeals) {
+    if (!deal.leadId) continue;
+    if (!latestDeals.has(deal.leadId)) latestDeals.set(deal.leadId, deal);
+    if (deal.stage === "Sale Won" && !wonDeals.has(deal.leadId)) wonDeals.set(deal.leadId, deal);
+  }
+
+  const rows: ClientRegisterRow[] = [];
+  const sales: ClientRegisterRow[] = [];
+  const leadIds = new Set([...leadsById.keys(), ...profilesByLead.keys(), ...latestDeals.keys()]);
+
+  for (const leadId of leadIds) {
+    const lead = leadsById.get(leadId);
+    const profile = profilesByLead.get(leadId);
+    const currentDeal = latestDeals.get(leadId);
+    const owner = currentDeal?.rep ?? lead?.leadOwner ?? profile?.submission?.repName;
+    const status = statusFor(lead, currentDeal, profile);
+    const clientId = profile?.clientId ?? clientIdForLead(leadId);
+    const lastUpdate = [profileUpdates.get(clientId), profile?.lastActivity, lead?.lastUpdatedAt, currentDeal?.updatedAt]
+      .filter((value): value is string => Boolean(value)).sort((a, b) => time(b) - time(a))[0];
+    const systemType = profile?.systemType || (currentDeal?.system === "To be selected" ? undefined : currentDeal?.system);
+    const base = {
+      clientId, leadId, owner, status, lastUpdate, systemType,
+      preferredName: profile?.preferredName || lead?.clientName || currentDeal?.client || clientId,
+      siteType: profile?.siteType ?? lead?.siteType,
+      phone: profile?.phone || lead?.contact || currentDeal?.phone,
+      email: profile?.email || lead?.email || currentDeal?.email,
+      address: profile?.address || (!profile?.suburb ? lead?.location || currentDeal?.location || "" : ""),
+      suburb: profile?.suburb,
+      postcode: profile?.postcode,
+      creationDate: lead?.leadCreationDate || profile?.creationDate || currentDeal?.createdAt || "",
+    } satisfies ClientRegisterRow;
+
+    if ((management || owner === account) && status !== "Deal Won") {
+      let href: string | undefined;
+      if (currentDeal) {
+        href = "/deals?" + new URLSearchParams(management
+          ? { dealId: currentDeal.id, view: "management" }
+          : { dealId: currentDeal.id, rep: account });
+      } else if (lead && owner && owner !== "Unassigned") {
+        href = "/rep-leads?" + new URLSearchParams({ leadId, rep: owner });
+      } else if (lead && management) {
+        href = "/reactivation?" + new URLSearchParams({ leadId });
+      }
+      const nextAction = status === "Lead Rejected" || status === "Deal Lost"
+        ? undefined
+        : currentDeal ? dealActions.get(currentDeal.id) : lead?.nextAction;
+      rows.push({ ...base, href, nextAction });
+    }
+
+    const won = wonDeals.get(leadId);
+    const historicalSale = profile?.stage === "Sale" || Boolean(profile?.submission);
+    const saleOwner = profile?.submission?.repName || won?.rep || lead?.leadOwner;
+    if ((won || historicalSale) && (management || saleOwner === account)) {
+      const submission = profile?.submission?.path;
+      sales.push({
+        ...base,
+        owner: saleOwner,
+        status: "Deal Won",
+        nextAction: submission === "approved" ? "Submitted" : submission === "management" ? "Awaiting Management Review" : "Review signed order",
+        lastUpdate: profile?.submission?.at || won?.updatedAt || lastUpdate,
+        href: "/sales-submission?" + new URLSearchParams({ leadId, rep: saleOwner || account }),
+      });
+    }
+  }
+
+  const byDate = (a: ClientRegisterRow, b: ClientRegisterRow) => time(b.creationDate) - time(a.creationDate) || a.preferredName.localeCompare(b.preferredName);
+  return { rows: rows.sort(byDate), sales: sales.sort(byDate) };
+}

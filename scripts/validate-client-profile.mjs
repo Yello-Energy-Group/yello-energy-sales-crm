@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { calculateContractExtraSummary, calculateDealDiscount } from "../lib/extra-calculations.mjs";
+import { buildClientRegister, clientPipelineStatuses } from "../lib/client-register.ts";
 import { resolveProfileLead } from "../lib/leads/rep-workspace-storage.ts";
 
 const demoLeads = [
@@ -27,13 +28,13 @@ for (const label of ["Client", "Project", "Grid", "Documents", "Product", "Price
   assert.ok(source.includes(`short: "${label}"`), `Missing Client Profile tab: ${label}`);
 }
 
-assert.ok(source.includes('["Client Name", "Client ID", "Status", "System Type", CLIENT_TYPE_LABEL, "Creation Log", "Last Update"]'), "Client register columns must follow the approved order.");
+assert.ok(source.includes('["Client Name", "Client ID", "Status", "Rep Name", "System Type", CLIENT_TYPE_LABEL, salesSubmissionMode ? "Submission Status" : "Next Action", "Creation Log", "Last Update"]'), "Client register columns must follow the approved order.");
 assert.match(source, /crm-record-name" onClick={openClient}/, "The client name must open the record");
 assert.doesNotMatch(source, /className="cp-open-client"/, "Duplicate record-opening buttons must stay out of the register");
 
-assert.ok(source.includes("Profiles are filed under Preferred Name"), "Preferred Name must be the operational profile identity.");
+assert.ok(source.includes("buildClientRegister"), "Use the connected register projection.");
 assert.ok(source.includes("Legal Name from the source document"), "Sales Submission must identify the client by verified Legal Name.");
-assert.ok(source.includes("clientProfileStorageKey") && source.includes("saveCurrentProfile"), "Review profiles must persist and reopen from the Client register.");
+assert.ok(source.includes("clientProfileStorageKey") && source.includes("saveCurrentProfile"), "Profile data must persist for the linked workspaces.");
 assert.ok(source.includes("registerQuery") && source.includes("filteredRegisterProfiles"), "Client register search must filter profiles.");
 assert.ok(!source.includes("Create Client Profile") && !source.includes("beginClientProfile"), "Client Register must not allow direct Client Profile creation.");
 assert.ok(!source.includes("+ Create New Lead"), "The Client Register banner should leave lead creation to the sidebar.");
@@ -42,9 +43,37 @@ assert.ok(source.includes("Search by Client Name, Phone No, Address or Suburb"),
 assert.ok(!source.includes('placeholder="Search client, lead or deal"'), "Client search must not be repeated inside an individual profile.");
 assert.ok(!source.includes('aria-label="Notifications"'), "Notifications remain deferred until the connected workflow is finalised.");
 
-for (const stage of ["Leads", "Deal", "Sale", "Nurture", "Lost"]) {
-  assert.ok(source.includes(`"${stage}"`), `Client register is missing stage ${stage}`);
-}
+const testLead = (id, leadStatus, leadOwner = "Jack") => ({ id, leadStatus, leadOwner,
+  clientName: "Client " + id, siteType: "Residential", leadCreationDate: "2026-12-18T00:00:00Z" });
+const testDeal = (leadId, stage, rep = "Jack", createdAt = "2026-12-19T00:00:00Z") => ({
+  id: "DEAL-" + leadId, leadId, stage, rep, createdAt,
+});
+const leads = [
+  testLead("PL-300", "New Lead"), testLead("PL-301", "Working On It"), testLead("PL-302", "Nurture"),
+  testLead("PL-303", "Rejected"), testLead("PL-304", "Qualified"), testLead("PL-305", "Qualified"),
+  testLead("PL-306", "Qualified"), testLead("PL-307", "Qualified"), testLead("PL-308", "Qualified"),
+  testLead("PL-309", "Qualified"), testLead("PL-310", "New Lead", "Unassigned"),
+];
+const deals = [
+  testDeal("PL-304", "Project Assessment"), testDeal("PL-305", "Proposal Sent"),
+  testDeal("PL-306", "No Response"), testDeal("PL-307", "Sale Lost"),
+  testDeal("PL-308", "Sale Won"), testDeal("PL-309", "New Deal", "Jay"),
+];
+const profiles = [{
+  clientId: "CID-LEGACY", leadId: "PL-304", preferredName: "Preferred name",
+  address: "Saved address", stage: "Lost", creationDate: "2026-12-19T00:00:00Z",
+}];
+const register = buildClientRegister({ leads, deals, profiles, account: "Jack" });
+assert.deepEqual(new Set(register.rows.map(row => row.status)), new Set(clientPipelineStatuses), "A client's status must reflect its current lead or deal");
+assert.equal(register.rows.find(row => row.leadId === "PL-300").href, "/rep-leads?leadId=PL-300&rep=Jack", "A new lead appears immediately and opens Prospect Source");
+const connectedDeal = register.rows.find(row => row.leadId === "PL-304");
+assert.equal(connectedDeal.preferredName, "Preferred name", "A saved Preferred Name survives progression");
+assert.equal(connectedDeal.clientId, "CID-LEGACY", "A saved Client ID survives progression");
+assert.equal(connectedDeal.href, "/deals?dealId=DEAL-PL-304&rep=Jack");
+assert.equal(register.sales.length, 1, "A win goes to Sale Submission even before a profile is saved");
+assert.equal(register.sales[0].href, "/sales-submission?leadId=PL-308&rep=Jack");
+assert.equal(buildClientRegister({ leads, deals, profiles, account: "Jay" }).rows[0].leadId, "PL-309", "Use the current deal owner after a transfer");
+assert.equal(buildClientRegister({ leads, deals, profiles, account: "Jack", management: true }).rows.length, 10, "Management can see non-won clients, including unassigned leads");
 
 for (const rule of [
   "Product visibility comes from the exact products recorded in the signed sale snapshot",

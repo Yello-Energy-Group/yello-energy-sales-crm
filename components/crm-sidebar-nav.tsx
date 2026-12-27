@@ -64,7 +64,7 @@ const managementItems: NavGroup[] = [
   {
     label: "2 · SALES MATRIX",
     items: [
-      { id: "m-client", key: "client-profile", href: "/client-profile", label: "Client Profile" },
+      { id: "m-client", key: "client-profile", href: "/client-profile?view=management", label: "Client Profile" },
       { id: "m-lead-form", key: "lead-creation", href: "/lead-creation", label: "Lead Form" },
       { id: "m-yeg-leads", key: "lead-management", href: "/lead-management", label: "YEG Lead Management" },
       { id: "m-rep-leads", key: "rep-leads", href: "/rep-leads", label: "Rep Lead View" },
@@ -170,7 +170,7 @@ export function CrmSidebarNav({ active, activeClass = "active", view, previewRep
   };
 
   const itemHref = (item: NavItem, href: string) =>
-    ["rep", "deals", "site-assessment", "lead-creation", "rep-leads", "approvals"].includes(item.key ?? "")
+    ["rep", "deals", "site-assessment", "lead-creation", "rep-leads", "approvals", "client-profile", "sales-submission"].includes(item.key ?? "")
       ? withPreviewRep(href, view === "rep" ? previewRep : undefined)
       : href;
 

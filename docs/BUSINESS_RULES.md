@@ -123,11 +123,11 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 
 | Rule | Status |
 | --- | --- |
-| The Client Profile landing page is the client register. It searches and lists Preferred Name, Client ID, System Type, Stage, five quick-contact actions, Creation Date, Last Activity and Last Notes; opening a row shows the complete client record. | Approved |
-| Lead creation is the only permitted entry point for a new Client Profile. A Client Profile is created automatically only after the Lead is successfully generated and must appear in the rep's My Lead Management. The Client Register cannot create a profile directly; it links reps to `Create New Lead` and their `Calendar View`. | Approved |
+| Client Profile is the client register for assigned prospects and deals. List Client Name, Client ID, Status, Rep Name, System Type, Client Type, Next Action, Creation Log and Last Update. Selecting Client Name opens Prospect Source or Deal Source. Won records appear in Sale Submission. | Approved |
+| A successfully created lead appears in Client Profile and Prospect Source without a separate profile save. Lead Creation remains the entry point for new records. | Approved |
 | Client Register search matches Client Name, Phone Number, Address and Suburb. Quick-contact actions sit with Preferred Name, while Client ID has a dedicated column so its full value remains visible as records progress. | Approved |
 | Client records are filed and displayed under Preferred Name. Legal Name is verified from a source document and is the name used for the Sales Contract and signed-order review. | Approved |
-| Client Profile stages are `Leads`, `Deal`, `Sale`, `Nurture` and `Lost`. Production stages must come from the connected Lead and Deal records, not a duplicate editable Client Profile field. | Approved |
+| Client Profile reads its status and owner from the origin Lead or Deal. Lead statuses are New Prospect, Lead Follow Up, Lead Nurture and Lead Rejected. Deal statuses are Deal, Deal Follow Up, Deal Nurture, Deal Lost and Deal Won. Deal Won opens Sale Submission. Lead Rejected is ineligible intake. Lead Nurture and Deal Nurture are valid records routed to management for rebooking, reassignment or takeover. Keep the last owner responsible until handover is recorded. | Approved |
 | Client search belongs on the Client Profile register. Notifications and the complete Client Journey are deferred until the connected workflows are finalised. | Approved |
 | Product visibility comes from the exact products recorded in the signed sale snapshot. System Type is descriptive and must not, by itself, create unrelated product rows. Deals will supply the signed product snapshot in the connected implementation. | Approved |
 | The current browser register is review persistence only. Production Client Profile records, permissions and history must use Supabase/server-side persistence. | Approved |
