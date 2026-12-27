@@ -324,6 +324,8 @@ body { background: radial-gradient(circle at 86% 8%, rgba(245,184,32,.1) 0, tran
 .pricing-workspace > .rep-pricing-categories legend { color: #17345a; font-size: var(--crm-type-subheading); }
 .pricing-workspace > .rep-pricing-categories button { min-height: 40px; font-weight: 650; }
 
-.crm-register-back { margin-block: 0 12px; }
-.crm-register-back a { display: inline-flex; align-items: center; min-height: 38px; padding-inline: 12px; border: 1px solid currentColor; border-radius: 6px; background: #fff; color: var(--team-accent-deep, #142e48); font-size: var(--crm-compact-text-size); font-weight: 750; text-decoration: none; }
-.crm-register-back a:hover { text-decoration: underline; }
+.crm-register-back { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 0 12px; }
+.crm-register-back > :is(a, button) { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 5px 14px; border: 1px solid var(--team-accent-deep, #142e48); border-radius: 7px; background: #fff; color: var(--team-accent-deep, #142e48); font-family: inherit; font-size: var(--crm-compact-text-size); font-weight: 750; text-decoration: none; text-align: center; cursor: pointer; }
+.crm-register-back > .crm-register-back-link { border-width: 2px; }
+.crm-register-back > :not(.crm-register-back-link) { margin-inline-start: auto; }
+.crm-register-back > :is(a, button):hover { background: var(--team-accent-tint, #edf3f7); text-decoration: underline; }

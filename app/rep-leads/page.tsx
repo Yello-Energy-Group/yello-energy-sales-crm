@@ -452,10 +452,9 @@ export default function RepLeadViewPage() {
           </section>
 
           <section className={`${base.registerCard} ${styles.workCard}`}>
-            {(registerReturn || selectedLead) && <nav className={styles.leadReturnActions} aria-label="Return navigation">
-              <ClientRegisterBack token={registerReturn} />
+            <ClientRegisterBack token={registerReturn} className={styles.leadReturnActions}>
               {selectedLead && <button type="button" onClick={closeLead}>← Back to Lead Management</button>}
-            </nav>}
+            </ClientRegisterBack>
             {selectedLead ? <LeadWorkView lead={selectedLead} entries={selectedEntries} missedReview={selectedMissedReview} missReasonDraft={missReasonDraft} callDraft={callDraft} callOutcome={callOutcome} noteDraft={noteDraft} nextActionDraft={nextActionDraft} followUpDraft={followUpDraft} message={workMessage} onMissReasonChange={setMissReasonDraft} onSaveMissReason={saveMissedReason} onCallChange={setCallDraft} onCallOutcomeChange={setCallOutcome} onSaveCall={saveCall} onNoteChange={setNoteDraft} onNextActionChange={setNextActionDraft} onFollowUpChange={setFollowUpDraft} onSave={saveLeadWork} onStatusChange={(next) => moveLead(selectedLead.id, next)} onBook={() => openBooking(selectedLead)} /> : <>
             <div className={base.registerHeading}>
               <div><span>My Lead View</span><h2>Clients Ready for Your Attention</h2></div>

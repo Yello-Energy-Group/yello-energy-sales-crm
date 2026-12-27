@@ -335,6 +335,10 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
   const salesSubmissionMode = mode === "sales-submission";
   const router = useRouter();
   const account = previewRepName(returnContext?.rep ?? params.get("rep"));
+  const registerReturnToken = salesSubmissionMode ? params.get("registerReturn") : null;
+  const saleBoardParams = new URLSearchParams({ rep: account });
+  if (registerReturnToken) saleBoardParams.set("registerReturn", registerReturnToken);
+  const saleBoardHref = "/sales-submission?" + saleBoardParams;
   const management = !salesSubmissionMode && (returnContext?.management ?? (params.get("view") === "management"));
   const hasRecordSelection = (salesSubmissionMode || !params.has("registerReturn")) &&
     (params.has("leadId") || params.get("activity") === "open" || params.get("view") === "details");
@@ -1243,6 +1247,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
       <section className="cp-workspace">
         <header className="cp-topbar"><div><span>SALES MATRIX</span><strong>{salesSubmissionMode ? "Sale Submission" : "Client Profile"}</strong></div></header>
         <div className="cp-content cp-register-content">
+          {salesSubmissionMode && <ClientRegisterBack token={registerReturnToken} />}
           <section data-crm-hero className="crm-workspace-hero cp-register-hero"><div><h1>{salesSubmissionMode ? "Sale Submission" : "Client Register"}</h1></div></section>
           {!salesSubmissionMode && <div role="tablist" aria-label="Client stage" className="cp-stage-tabs">
             {registerStageTabs.map((tab, index) => (
@@ -1361,7 +1366,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
                     if (!href || !profile.leadId) return;
                     const leadId = profile.leadId;
                     void admitSelection(() => {
-                      const target = rememberClientRegister(href, {
+                      const target = salesSubmissionMode ? href + (registerReturnToken ? "&" + new URLSearchParams({ registerReturn: registerReturnToken }) : "") : rememberClientRegister(href, {
                         leadId, clientStage: profile.clientStage, stageTab, saleView: saleRegisterView,
                         status: registerStage, query: registerQuery, months: appliedMonths, year: registerYear,
                         clientType: registerClientType, page: currentRegisterPage, rep: account, management,
@@ -1421,7 +1426,9 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
       <section className="cp-workspace">
         <header className={`cp-topbar ${bookingOpen ? "focused" : ""}`}><div><span>{salesSubmissionMode ? "SALE SUBMISSION" : "CLIENT PROFILE"}</span><strong>{salesSubmissionMode ? "Review and submit the signed order." : `Preferred Name · ${clientName || "New Client"}`}</strong></div></header>
         <div className="cp-content">
-          {salesSubmissionMode && <ClientRegisterBack token={params.get("registerReturn")} />}
+          {salesSubmissionMode && <ClientRegisterBack token={registerReturnToken}>
+            <Link href={saleBoardHref}>← Back to Sale Submission</Link>
+          </ClientRegisterBack>}
           <section data-crm-hero className="crm-workspace-hero cp-hero">
             <div><span>{leadStatus.toUpperCase()} · {salesSubmissionMode ? "SIGNED ORDER REVIEW" : leadBookedAt ? "MEETING BOOKED" : "CLIENT RECORD"}</span><h1>{salesSubmissionMode ? legalClientName || "Sale Submission" : clientName}</h1><p>{salesSubmissionMode ? "Legal Name from the source document · check the signed sale information before handover." : `${clientRecordId} · ${selectedLeadId}`}</p></div>
           </section>

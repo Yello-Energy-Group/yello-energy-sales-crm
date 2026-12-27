@@ -49,10 +49,7 @@
 .leadRegister.leadRegister>article .latestMissed { color:#ae342e; white-space:normal; }
 .leadWork { padding:22px; background:#f5f8fa; }
 .leadWorkHeader { display:flex; align-items:center; gap:20px; padding:16px 18px; border:1px solid #d0dde5; border-radius:9px; background:#fff; }
-.leadReturnActions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 22px; }
-.leadReturnActions > :global(.crm-register-back) { margin:0; }
-.leadReturnActions > button { margin-inline-start:auto; min-height:38px; padding:0 12px; border:1px solid currentColor; border-radius:6px; color:var(--team-accent-deep, #142e48); background:#fff; font-size:var(--crm-compact-text-size); font-weight:750; cursor:pointer; }
-.leadReturnActions > button:hover { text-decoration:underline; }
+.leadReturnActions { padding:10px 22px; margin-block:0; }
 .leadWorkHeader>div { flex:1; }
 .leadWorkHeader span,.leadWorkMain>header span,.leadWorkAside>span,.leadWorkAside>div span,.leadHistory>header span { color:#45708a; font-size:var(--crm-compact-text-size); font-weight:900; letter-spacing:.08em; }
 .leadWorkHeader h2 { margin:2px 0; color:#102e43; font-size:var(--crm-type-emphasis); }

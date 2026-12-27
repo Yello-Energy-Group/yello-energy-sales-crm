@@ -190,7 +190,9 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
       <header className={styles.topbar}><div><span>{page === "space" ? "Deal Space" : "DEAL COMMAND"}</span><strong>{view === "rep" ? `My Deals · ${repName}` : "Pipeline control tower"}</strong></div><div className={styles.switch}><button className={view === "rep" ? styles.active : ""} onClick={() => changeView("rep")}>Rep view</button><button className={view === "management" ? styles.active : ""} onClick={() => changeView("management")}>Management</button></div></header>
       <nav className={styles.dealTabs} aria-label="Deal workspace pages">{tabs.map((tab) => <button key={tab.key} disabled={!selected && tab.key !== "summary" && tab.key !== "pipeline"} className={page === tab.key ? styles.activeTab : ""} onClick={() => changePage(tab.key)}><i>{tab.number}</i><span>{tab.label}</span></button>)}</nav>
       <div className={styles.content}>
-        <ClientRegisterBack token={registerReturn} />
+        <ClientRegisterBack token={registerReturn}>
+          {selected && page !== "summary" && page !== "pipeline" && <button type="button" onClick={() => changePage("summary")}>← Back to Deal Management</button>}
+        </ClientRegisterBack>
         {selected && (page === "space" || page === "workspace" || page === "conversation") ? (
           <header data-crm-hero className={`crm-workspace-hero ${styles.hero} ${styles.clientHero}`}>
             <div>
