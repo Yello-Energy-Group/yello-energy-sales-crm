@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Yello Energy project rules
 
-For the rep Client Profile, follow the 16 December 2026 entry in `docs/DECISIONS.md` for register filters, navigation and tab visibility. Apply the won-and-submitted gate to the rep's Product, Price and Client Recap views. Installation Progress is read-only for won deals and uses Work Management as its intended source.
+The Client Register layout and workspace navigation are approved and locked. Follow the 27 December 2026 entry in `docs/DECISIONS.md` for the overview, filters and navigation, and the 16 December 2026 entry for Client Profile record tabs. Change the locked register only when the user reopens its scope. Apply the won-and-submitted gate to the rep's Product, Price and Client Recap views. Installation Progress is read-only for won deals and uses Work Management as its intended source.
 
 ## After a feature is approved and locked
 
