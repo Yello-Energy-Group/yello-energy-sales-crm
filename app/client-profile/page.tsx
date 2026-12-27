@@ -7,7 +7,7 @@ import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "@/components/review-link";
 import { applyLeadReactivation, loadPreviewDeals, loadReactivationEvents, previewRepName } from "@/lib/reactivation";
-import { buildClientRegister, clientIdForLead, clientPipelineStatuses, type ClientRegisterRow, type ClientRegisterStatus } from "@/lib/client-register";
+import { buildClientRegister, clientIdForLead, clientPipelineStatuses, clientRegisterStages, type ClientRegisterStage, type ClientRegisterStatus } from "@/lib/client-register";
 import { dealWork } from "@/lib/deal-reminders";
 import { hostedReview } from "@/lib/hosting/profile";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
@@ -56,6 +56,8 @@ type RepActivityEntry = {
 };
 
 type ClientStage = "Leads" | "Deal" | "Sale" | "Nurture" | "Lost";
+const registerStageTabs = ["Pipeline", ...clientRegisterStages] as const;
+type RegisterStageTab = typeof registerStageTabs[number];
 type ClientProfileSummary = {
   siteType?: SiteType;
   nmi?: string;
@@ -317,14 +319,16 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const management = !salesSubmissionMode && params.get("view") === "management";
   const hasRecordSelection = params.has("leadId") || params.get("activity") === "open" || params.get("view") === "details";
   const [registerOpen, setRegisterOpen] = useState(!hasRecordSelection);
-  const [registerProfiles, setRegisterProfiles] = useState<ClientRegisterRow[]>([]);
+  const [clientRegister, setClientRegister] = useState<ReturnType<typeof buildClientRegister>>({ rows: [], sales: [] });
+  const [stageTab, setStageTab] = useState<RegisterStageTab>("Pipeline");
+  const [draftStageTab, setDraftStageTab] = useState<RegisterStageTab>("Pipeline");
   const [linkedDealWon, setLinkedDealWon] = useState(false);
   const [registerQuery, setRegisterQuery] = useState("");
   const [registerStage, setRegisterStage] = useState<ClientRegisterStatus | "All">("All");
   const [currentMonth, setCurrentMonth] = useState(() => getSydneyMonthCycle().month.slice(5));
   const [appliedMonths, setAppliedMonths] = useState<string[] | null>(null);
   const [draftMonths, setDraftMonths] = useState<string[] | null>(null);
-  const monthFilter = useRef<HTMLDetailsElement>(null);
+  const periodFilter = useRef<HTMLDetailsElement>(null);
   const [registerClientType, setRegisterClientType] = useState<SiteType | "">("");
   const [draftClientType, setDraftClientType] = useState<SiteType | "">("");
   const [registerYear, setRegisterYear] = useState("All");
@@ -495,8 +499,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
           if (!item.done && item.action && !dealActions.has(item.dealId)) dealActions.set(item.dealId, item.action);
         }
       }
-      const { rows, sales } = buildClientRegister({ leads, deals, profiles, account, management, profileUpdates: updates, dealActions });
-      setRegisterProfiles(salesSubmissionMode ? sales : rows);
+      setClientRegister(buildClientRegister({ leads, deals, profiles, account, management, profileUpdates: updates, dealActions }));
     }
     refreshRegister();
     window.addEventListener("focus", refreshRegister);
@@ -505,7 +508,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
       window.removeEventListener("focus", refreshRegister);
       window.removeEventListener("storage", refreshRegister);
     };
-  }, [account, management, registerOpen, salesSubmissionMode]);
+  }, [account, management, registerOpen]);
 
   useEffect(() => {
     if (selectionState !== "ready") return;
@@ -607,10 +610,25 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     lastActivity: latestClientActivity,
     lastNote: repActivityEntries[0]?.detail ?? "No client note recorded",
   };
+  const showingSales = salesSubmissionMode || stageTab === "Sale";
+  const registerProfiles = showingSales ? clientRegister.sales
+    : stageTab === "Pipeline" ? clientRegister.rows
+    : clientRegister.rows.filter(profile => profile.clientStage === stageTab);
+  const visibleStatuses = stageTab === "Pipeline" ? clientPipelineStatuses
+    : clientPipelineStatuses.filter(status => status.startsWith("Deal") === (stageTab === "Deal"));
+  const availableYears = registerYears([...clientRegister.rows, ...clientRegister.sales].map(profile => profile.creationDate));
+  function selectRegisterStage(tab: RegisterStageTab) {
+    setStageTab(tab);
+    setDraftStageTab(tab);
+    setRegisterStage("All");
+    setRegisterPage(1);
+  }
   const normalizedRegisterQuery = registerQuery.trim().toLowerCase();
   const selectedRegisterMonths = appliedMonths ?? [currentMonth];
   const selectedDraftMonths = draftMonths ?? [currentMonth];
   const selectedMonthLabels = registerMonths.filter(({ value }) => selectedDraftMonths.includes(value)).map(({ label }) => label);
+  const monthSelection = selectedMonthLabels.length === registerMonths.length ? "All Months"
+    : selectedMonthLabels.length > 1 ? selectedMonthLabels.length + " months" : selectedMonthLabels[0] ?? "Select months";
   const matchingProfiles = registerProfiles.filter(profile => {
     const created = sydneyRecordDate(profile.creationDate);
     return (selectedRegisterMonths.length === registerMonths.length || selectedRegisterMonths.includes(created.slice(5, 7))) &&
@@ -621,6 +639,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     profile.leadId,
     profile.systemType,
     profile.status,
+    profile.clientStage,
     profile.owner,
     profile.phone,
     profile.email,
@@ -1132,64 +1151,89 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
         <header className="cp-topbar"><div><span>SALES MATRIX</span><strong>{salesSubmissionMode ? "Sale Submission" : "Client Profile"}</strong></div></header>
         <div className="cp-content cp-register-content">
           <section data-crm-hero className="crm-workspace-hero cp-register-hero"><div><h1>{salesSubmissionMode ? "Sale Submission" : "Client Register"}</h1></div></section>
-          <div className="cp-client-directory">
-            {!salesSubmissionMode && <section className="cp-client-summary" aria-labelledby="cp-my-clients">
+          {!salesSubmissionMode && <div role="tablist" aria-label="Client stage" className="cp-stage-tabs">
+            {registerStageTabs.map((tab, index) => (
+              <button key={tab} type="button" role="tab" id={"cp-stage-" + tab} tabIndex={stageTab === tab ? 0 : -1}
+                aria-selected={stageTab === tab} aria-controls="cp-client-stage-panel"
+                onClick={() => selectRegisterStage(tab)}
+                onKeyDown={event => {
+                  const last = registerStageTabs.length - 1;
+                  const next = event.key === "ArrowRight" ? (index + 1) % registerStageTabs.length
+                    : event.key === "ArrowLeft" ? (index + last) % registerStageTabs.length
+                    : event.key === "Home" ? 0 : event.key === "End" ? last : undefined;
+                  if (next === undefined) return;
+                  event.preventDefault();
+                  selectRegisterStage(registerStageTabs[next]);
+                  event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+                }}>{tab}</button>
+            ))}
+          </div>}
+          <div className="cp-client-directory" id="cp-client-stage-panel" role={salesSubmissionMode ? undefined : "tabpanel"} aria-labelledby={salesSubmissionMode ? undefined : "cp-stage-" + stageTab}>
+            {!showingSales && <section className="cp-client-summary" aria-labelledby="cp-my-clients">
               <header><h2 id="cp-my-clients">{management ? "Team Clients" : "My Clients"}</h2><button type="button" aria-pressed={registerStage === "All"} onClick={() => { setRegisterStage("All"); setRegisterPage(1); }}>All Statuses <strong>{matchingProfiles.length}</strong></button></header>
-              <nav className="cp-register-statuses" aria-label="Filter clients by status"><div>{clientPipelineStatuses.map(status => (
+              <nav className="cp-register-statuses" aria-label="Filter clients by status"><div>{visibleStatuses.map(status => (
                 <button key={status} type="button" aria-pressed={registerStage === status} className={registerStage === status ? "active" : ""} onClick={() => { setRegisterStage(current => current === status ? "All" : status); setRegisterPage(1); }}>
                   <span>{status}</span><strong>{matchingProfiles.filter(profile => profile.status === status).length}</strong>
                 </button>
               ))}</div></nav>
             </section>}
-            <form className="cp-register-search" aria-label="Search clients" onSubmit={event => {
+            <form className="cp-register-search" data-stage-filter={salesSubmissionMode ? undefined : ""} aria-label="Search clients" onSubmit={event => {
               event.preventDefault();
               setRegisterQuery(draftQuery);
               setAppliedMonths(draftMonths);
               setRegisterClientType(draftClientType);
               setRegisterYear(draftYear);
+              if (stageTab !== draftStageTab) selectRegisterStage(draftStageTab);
               setRegisterPage(1);
-              if (monthFilter.current) monthFilter.current.open = false;
+              if (periodFilter.current) periodFilter.current.open = false;
             }}>
               <label className="cp-client-search-box"><span>Search Clients</span><input type="search" value={draftQuery} onChange={event => setDraftQuery(event.target.value)} placeholder="Search by Client Name, Phone No, Address or Suburb" /></label>
-              <details ref={monthFilter} className="cp-month-filter" data-close-on-outside="true" data-selection="multiple">
-                <summary><span>Month</span><strong>{selectedMonthLabels.length === registerMonths.length ? "All Months" : selectedMonthLabels.length > 1 ? `${selectedMonthLabels.length} selected` : selectedMonthLabels[0] ?? "Select months"}</strong></summary>
-                <div className="cp-month-options" role="group" aria-label="Months">
-                  <label><input type="checkbox" checked={selectedDraftMonths.length === registerMonths.length} onChange={event => setDraftMonths(event.target.checked ? registerMonths.map(month => month.value) : [])} /><span>All Months</span></label>
-                  {registerMonths.map(({ value: key, label }) => <label key={key}>
-                    <input type="checkbox" checked={selectedDraftMonths.includes(key)} onChange={event => {
-                      const checked = event.target.checked;
-                      setDraftMonths(current => {
-                        const source = current ?? [currentMonth];
-                        const next = checked ? [...source, key] : source.filter(month => month !== key);
-                        return next.length === 1 && next[0] === currentMonth ? null : next;
-                      });
-                    }} />
-                    <span>{label}</span>
-                  </label>)}
-                </div>
-              </details>
+              {!salesSubmissionMode && <label><span>Client Stage</span><select value={draftStageTab} onChange={event => setDraftStageTab(event.target.value as RegisterStageTab)}>
+                <option value="Pipeline">All prospects and deals</option>
+                {clientRegisterStages.map(stage => <option key={stage}>{stage}</option>)}
+              </select></label>}
               <label><span>{CLIENT_TYPE_LABEL}</span><select value={draftClientType} onChange={event => setDraftClientType(event.target.value as SiteType | "")}>
                 <option value="">All client types</option>
                 {clientTypes.map(type => <option key={type}>{type}</option>)}
               </select></label>
-              <label className="cp-search-year"><span>Year</span><select value={draftYear} onChange={event => setDraftYear(event.target.value)}>
-                <option value="All">All Years</option>
-                {registerYears(registerProfiles.map(profile => profile.creationDate)).map(year => <option key={year}>{year}</option>)}
-              </select></label>
+              <details ref={periodFilter} className="cp-period-filter" data-close-on-outside="true" data-selection="multiple">
+                <summary><span>Month &amp; Year</span><strong><span>{monthSelection} · {draftYear === "All" ? "All Years" : draftYear}</span></strong></summary>
+                <div className="cp-period-options">
+                  <label className="cp-period-year"><span>Year</span><select value={draftYear} onChange={event => setDraftYear(event.target.value)}>
+                    <option value="All">All Years</option>
+                    {availableYears.map(year => <option key={year}>{year}</option>)}
+                  </select></label>
+                  <div className="cp-month-options" role="group" aria-label="Months">
+                    <label><input type="checkbox" checked={selectedDraftMonths.length === registerMonths.length} onChange={event => setDraftMonths(event.target.checked ? registerMonths.map(month => month.value) : [])} /><span>All Months</span></label>
+                    {registerMonths.map(({ value: key, label }) => <label key={key}>
+                      <input type="checkbox" checked={selectedDraftMonths.includes(key)} onChange={event => {
+                        const checked = event.target.checked;
+                        setDraftMonths(current => {
+                          const source = current ?? [currentMonth];
+                          const next = checked ? [...source, key] : source.filter(month => month !== key);
+                          return next.length === 1 && next[0] === currentMonth ? null : next;
+                        });
+                      }} />
+                      <span>{label}</span>
+                    </label>)}
+                  </div>
+                </div>
+              </details>
               <button className="primary" type="submit" disabled={!selectedDraftMonths.length}>Submit</button>
               <button className="secondary" type="button" onClick={() => {
                 setDraftQuery(""); setRegisterQuery("");
                 setDraftMonths(null); setAppliedMonths(null);
                 setDraftClientType(""); setRegisterClientType("");
                 setDraftYear("All"); setRegisterYear("All");
-                setRegisterStage("All"); setRegisterPage(1);
+                selectRegisterStage("Pipeline");
+                if (periodFilter.current) periodFilter.current.open = false;
               }}>Clear</button>
             </form>
             <section className="cp-client-records" aria-label="Client register">
             <CrmScrollArea className="cp-register-table" role="region" aria-label="Scrollable client register">
               <table className="crm-front-register" aria-label="Client profiles">
-                <colgroup><col className="cp-client-column" /><col span={8} /></colgroup>
-                <thead><tr>{["Client Name", "Client ID", "Status", "Rep Name", "System Type", CLIENT_TYPE_LABEL, salesSubmissionMode ? "Submission Status" : "Next Action", "Creation Log", "Last Update"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                <colgroup><col className="cp-client-column" /><col span={9} /></colgroup>
+                <thead><tr>{["Client Name", "Client ID", "Client Stage", "Status", "Rep Name", "System Type", CLIENT_TYPE_LABEL, showingSales ? "Submission Status" : "Next Action", "Creation Log", "Last Update"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
                 <tbody>{visibleRegisterProfiles.map((profile) => {
                   const name = profile.preferredName || "New Client";
                   const phoneValue = profile.phone?.trim() ?? "";
@@ -1223,6 +1267,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                       </div>
                     </div></th>
                     <td>{profile.clientId}</td>
+                    <td><span className="cp-value-badge cp-classification-badge">{profile.clientStage}</span></td>
                     <td><span className="cp-value-badge cp-stage">{profile.status}</span></td>
                     <td>{profile.owner || "Unassigned"}</td>
                     <td><span className="cp-value-badge cp-classification-badge" title={profile.systemType}><span>{profile.systemType || "—"}</span></span></td>
@@ -1233,7 +1278,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                     <td><time dateTime={profile.creationDate}>{formatAustralianDateTime(profile.creationDate || null)}</time></td>
                     <td>{profile.lastUpdate ? <time dateTime={profile.lastUpdate}>{formatAustralianDateTime(profile.lastUpdate)}</time> : <span aria-label="No update recorded">—</span>}</td>
                   </tr>;
-                })}{!filteredRegisterProfiles.length && <tr><td className="cp-register-empty" colSpan={9}>{salesSubmissionMode ? "No won sales or submissions match this search." : "No client profile matches this search."}</td></tr>}</tbody>
+                })}{!filteredRegisterProfiles.length && <tr><td className="cp-register-empty" colSpan={10}>{showingSales ? "No won sales or submissions match this search." : "No client profile matches this search."}</td></tr>}</tbody>
               </table>
             </CrmScrollArea>
             <footer className="cp-register-pagination"><span>Showing {filteredRegisterProfiles.length ? (currentRegisterPage - 1) * 20 + 1 : 0}–{Math.min(currentRegisterPage * 20, filteredRegisterProfiles.length)} of {filteredRegisterProfiles.length} clients</span><div><button type="button" aria-label="Previous clients" disabled={currentRegisterPage <= 1} onClick={() => setRegisterPage(currentRegisterPage - 1)}>← Previous</button><strong>Page {currentRegisterPage} of {registerPageCount}</strong><button type="button" aria-label="Next clients" disabled={currentRegisterPage >= registerPageCount} onClick={() => setRegisterPage(currentRegisterPage + 1)}>Next →</button></div></footer>

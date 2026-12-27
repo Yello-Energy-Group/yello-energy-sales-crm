@@ -7,6 +7,9 @@ export const clientPipelineStatuses = [
   "Deal", "Deal Follow Up", "Deal Nurture", "Deal Lost",
 ] as const;
 
+export const clientRegisterStages = ["Prospect", "Deal", "Sale"] as const;
+export type ClientRegisterStage = typeof clientRegisterStages[number];
+
 export type ClientRegisterStatus = typeof clientPipelineStatuses[number] | "Deal Won";
 
 type SavedClient = FoundationProfile & {
@@ -25,6 +28,7 @@ export type ClientRegisterRow = FoundationProfile & {
   siteType?: LeadSiteType;
   systemType?: string;
   status: ClientRegisterStatus;
+  clientStage: ClientRegisterStage;
   owner?: string;
   nextAction?: string;
   creationDate: string;
@@ -100,12 +104,13 @@ export function buildClientRegister({
     const currentDeal = latestDeals.get(leadId);
     const owner = currentDeal?.rep ?? lead?.leadOwner ?? profile?.submission?.repName;
     const status = statusFor(lead, currentDeal, profile);
+    const clientStage = status === "Deal Won" ? "Sale" : currentDeal ? "Deal" : "Prospect";
     const clientId = profile?.clientId ?? clientIdForLead(leadId);
     const lastUpdate = [profileUpdates.get(clientId), profile?.lastActivity, lead?.lastUpdatedAt, currentDeal?.updatedAt]
       .filter((value): value is string => Boolean(value)).sort((a, b) => time(b) - time(a))[0];
     const systemType = profile?.systemType || (currentDeal?.system === "To be selected" ? undefined : currentDeal?.system);
     const base = {
-      clientId, leadId, owner, status, lastUpdate, systemType,
+      clientId, leadId, owner, status, clientStage, lastUpdate, systemType,
       preferredName: profile?.preferredName || lead?.clientName || currentDeal?.client || clientId,
       siteType: profile?.siteType ?? lead?.siteType,
       phone: profile?.phone || lead?.contact || currentDeal?.phone,
@@ -142,6 +147,7 @@ export function buildClientRegister({
         ...base,
         owner: saleOwner,
         status: "Deal Won",
+        clientStage: "Sale",
         nextAction: submission === "approved" ? "Submitted" : submission === "management" ? "Awaiting Management Review" : "Review signed order",
         lastUpdate: profile?.submission?.at || won?.updatedAt || lastUpdate,
         href: "/sales-submission?" + new URLSearchParams({ leadId, rep: saleOwner || account }),

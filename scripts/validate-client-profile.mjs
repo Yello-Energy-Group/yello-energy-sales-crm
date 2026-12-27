@@ -28,7 +28,7 @@ for (const label of ["Client", "Project", "Grid", "Documents", "Product", "Price
   assert.ok(source.includes(`short: "${label}"`), `Missing Client Profile tab: ${label}`);
 }
 
-assert.ok(source.includes('["Client Name", "Client ID", "Status", "Rep Name", "System Type", CLIENT_TYPE_LABEL, salesSubmissionMode ? "Submission Status" : "Next Action", "Creation Log", "Last Update"]'), "Client register columns must follow the approved order.");
+assert.ok(source.includes('["Client Name", "Client ID", "Client Stage", "Status", "Rep Name", "System Type", CLIENT_TYPE_LABEL, showingSales ? "Submission Status" : "Next Action", "Creation Log", "Last Update"]'), "Client register columns must follow the approved order.");
 assert.match(source, /crm-record-name" onClick={openClient}/, "The client name must open the record");
 assert.doesNotMatch(source, /className="cp-open-client"/, "Duplicate record-opening buttons must stay out of the register");
 
@@ -70,6 +70,9 @@ const connectedDeal = register.rows.find(row => row.leadId === "PL-304");
 assert.equal(connectedDeal.preferredName, "Preferred name", "A saved Preferred Name survives progression");
 assert.equal(connectedDeal.clientId, "CID-LEGACY", "A saved Client ID survives progression");
 assert.equal(connectedDeal.href, "/deals?dealId=DEAL-PL-304&rep=Jack");
+assert.equal(register.rows.find(row => row.leadId === "PL-300").clientStage, "Prospect");
+assert.equal(connectedDeal.clientStage, "Deal");
+assert.equal(register.sales[0].clientStage, "Sale");
 assert.equal(register.sales.length, 1, "A win goes to Sale Submission even before a profile is saved");
 assert.equal(register.sales[0].href, "/sales-submission?leadId=PL-308&rep=Jack");
 assert.equal(buildClientRegister({ leads, deals, profiles, account: "Jay" }).rows[0].leadId, "PL-309", "Use the current deal owner after a transfer");
