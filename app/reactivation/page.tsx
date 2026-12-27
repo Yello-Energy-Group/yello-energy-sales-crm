@@ -4,6 +4,7 @@ import { ClientRegisterBack } from "@/components/client-register-back";
 
 import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { RegisterPeriodSelects } from "@/components/register-period-selects";
+import { sydneyContactTime } from "@/lib/leads/lead-management";
 import { fitsRegisterPeriod } from "@/lib/register-period";
 import Image from "next/image";
 import Link from "@/components/review-link";
@@ -83,6 +84,7 @@ export default function ReactivationPage() {
   const [rep, setRep] = useState("");
   const [note, setNote] = useState("");
   const [contactDue, setContactDue] = useState("");
+  const [contactDateOnly, setContactDateOnly] = useState(false);
   const [error, setError] = useState("");
   const [lastSaved, setLastSaved] = useState<ReactivationEvent>();
 
@@ -163,6 +165,7 @@ export default function ReactivationPage() {
       setRep("");
       setNote("");
       setContactDue("");
+      setContactDateOnly(false);
       setError("");
       setLastSaved(undefined);
     });
@@ -180,9 +183,10 @@ export default function ReactivationPage() {
         setError("This record changed. Check the current owner and stage before assigning.");
         return;
       }
-      const due = contactDue ? new Date(contactDue) : undefined;
-      if (due && !Number.isFinite(due.getTime())) throw new Error("Enter a valid contact deadline.");
-      const saved = allocateForReactivation(current, rep, note, due?.toISOString());
+      const timed = contactDue && !contactDateOnly ? sydneyContactTime(contactDue) : undefined;
+      if (timed !== undefined && !Number.isFinite(timed)) throw new Error("Enter a valid Sydney contact time.");
+      const due = timed === undefined ? contactDue || undefined : new Date(timed).toISOString();
+      const saved = allocateForReactivation(current, rep, note, due);
       const updated = loadReactivationEvents();
       setRecords(readRecords(updated));
       setEvents(updated);
@@ -240,7 +244,10 @@ export default function ReactivationPage() {
                   <form className={styles.form} onSubmit={assign}>
                     <p>{action === "New Deal" ? "Create a linked follow-up deal and keep the original sale closed." : action === "Reopen" ? "Reopen this record and keep its previous notes and outcome in history." : "Keep the current stage and change who owns the record."}</p>
                     <label>Assign to<select required value={rep} onChange={(event) => setRep(event.target.value)}><option value="">Select a rep</option>{reactivationReps.filter((person) => action !== "Reassign" || person.shortName !== selected.owner).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
-                    {selected.kind === "Lead" && <label>Contact due (optional)<input type="datetime-local" value={contactDue} onChange={(event) => setContactDue(event.target.value)} /></label>}
+                    {selected.kind === "Lead" && <>
+                      <label>Contact due (optional)<input type={contactDateOnly ? "date" : "datetime-local"} value={contactDue} onChange={(event) => setContactDue(event.target.value)} /></label>
+                      <label><span>Date only · by 8:00 pm Sydney time</span><input type="checkbox" checked={contactDateOnly} onChange={(event) => { setContactDateOnly(event.target.checked); setContactDue(event.target.checked ? contactDue.slice(0, 10) : ""); }} /></label>
+                    </>}
                     <label>Handover note<textarea required maxLength={500} rows={4} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Why should the rep follow up?" /></label>
                     <button className={styles.primary} type="submit" disabled={!rep || !note.trim()}>{action === "New Deal" ? "Create and assign deal" : action === "Reopen" ? "Reopen and assign" : "Reassign"}</button>
                   </form>

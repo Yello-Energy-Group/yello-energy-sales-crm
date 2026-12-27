@@ -2,8 +2,15 @@ import type { FoundationProfile } from "./client-foundation";
 import type { LeadSiteType, LeadSummary } from "./leads/lead-management";
 import type { Deal } from "./preview-deals";
 
+export const prospectRegisterStatus = {
+  "New Lead": "New Prospect",
+  "Working On It": "Lead Follow Up",
+  Nurture: "Lead Nurture",
+  Rejected: "Lead Rejected",
+} as const;
+
 export const clientPipelineStatuses = [
-  "New Prospect", "Lead Follow Up", "Lead Nurture", "Lead Rejected",
+  ...Object.values(prospectRegisterStatus),
   "Deal", "Deal Follow Up", "Deal Nurture", "Deal Lost",
 ] as const;
 
@@ -55,10 +62,10 @@ function statusFor(lead: LeadSummary | undefined, deal: Deal | undefined, profil
   }
 
   if (profile?.stage === "Sale" || profile?.submission) return "Deal Won";
-  if (lead?.leadStatus === "Rejected" || (!lead && profile?.stage === "Lost")) return "Lead Rejected";
-  if (lead?.leadStatus === "Nurture" || (!lead && profile?.stage === "Nurture")) return "Lead Nurture";
-  if (!lead || lead.leadStatus === "New Lead" || lead.leadStatus === "Assigned") return "New Prospect";
-  return "Lead Follow Up";
+  if (lead?.leadStatus === "Rejected" || (!lead && profile?.stage === "Lost")) return prospectRegisterStatus["Rejected"];
+  if (lead?.leadStatus === "Nurture" || (!lead && profile?.stage === "Nurture")) return prospectRegisterStatus["Nurture"];
+  if (!lead || lead.leadStatus === "New Lead" || lead.leadStatus === "Assigned") return prospectRegisterStatus["New Lead"];
+  return prospectRegisterStatus["Working On It"];
 }
 
 function time(value?: string) {

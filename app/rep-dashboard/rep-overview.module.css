@@ -222,3 +222,24 @@
   .barTrack { height: 96px; }
 }
 .repTopbar { flex-wrap: wrap; gap: 12px 24px; }
+
+.meetingReminderLog {
+  margin-top: 12px;
+  border: 1px solid var(--team-line, #dce6ee);
+  border-radius: 7px;
+  color: var(--team-deep, #102b45);
+  background: #fff;
+}
+.meetingReminderLog summary { padding: 8px 10px; font-weight: 800; cursor: pointer; }
+.meetingReminderLog summary strong { margin-inline-start: 6px; }
+.meetingReminderLog p { margin: 0; padding: 6px 10px 10px; }
+.meetingReminderRows { max-height: 254px; overflow: auto; }
+.meetingReminderRows table { width: 100%; min-width: 280px; border-collapse: separate; border-spacing: 0; }
+.meetingReminderRows thead th { position: sticky; top: 0; z-index: 1; background: var(--team-soft, #edf2f6); }
+.meetingReminderRows :is(th, td) {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--team-line, #dce6ee);
+  font-size: var(--crm-type-body);
+}
+.meetingReminderRows td time { white-space: nowrap; }
+.meetingReminderRows a { color: inherit; overflow-wrap: anywhere; }

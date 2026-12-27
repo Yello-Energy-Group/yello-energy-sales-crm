@@ -11,6 +11,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { appendLeadWorkEntry, loadCreatedRepLeads, loadMissedContactReviews, loadRepWorkspace, MissedContactReview, StoredLeadWorkspace, saveMissedContactReviews } from "@/lib/leads/rep-workspace-storage";
 import {
   getLeadActionFlag,
+  isContactDateOnly,
+  lateContactDelay,
+  sydneyContactTime,
   leadStatusSummary,
   LeadSiteType,
   LeadSummary,
@@ -29,6 +32,12 @@ const dateTimeFormatter = new Intl.DateTimeFormat("en-AU", {
   hour: "numeric",
   minute: "2-digit",
 });
+
+function contactScheduleLabel(value: string) {
+  const deadline = sydneyContactTime(isContactDateOnly(value) ? value + "T20:00" : value);
+  return Number.isFinite(deadline) ? dateTimeFormatter.format(deadline) : value;
+}
+
 
 
 const teamRepSlots = ["Jack", "Jaya", "Alex", "Nathan", "Sam", "Vick", "Phillip", "Charisma", "New User", "New User"] as const;
@@ -205,7 +214,7 @@ export default function LeadManagementPage() {
       lead.bookDateTime
         ? dateTimeFormatter.format(new Date(lead.bookDateTime))
         : lead.contactDueAt
-          ? `Contact by ${dateTimeFormatter.format(new Date(lead.contactDueAt))}`
+          ? `Contact by ${contactScheduleLabel(lead.contactDueAt)}`
           : "Contact time required",
       lead.leadNotes,
       dateFormatter.format(new Date(lead.leadCreationDate)),
@@ -403,7 +412,7 @@ export default function LeadManagementPage() {
                       <td><span className={styles.owner}>{lead.leadOwner}</span>{lead.leadOwner === "Unassigned" && <Link href={`/reactivation?leadId=${encodeURIComponent(lead.id)}`}>Allocate lead →</Link>}</td>
                       <td>{lead.leadSource}</td>
                       <td>{lead.billAmount !== undefined ? `$${lead.billAmount.toLocaleString("en-AU")}` : "Not Given"}</td>
-                      <td>{lead.bookDateTime ? dateTimeFormatter.format(new Date(lead.bookDateTime)) : lead.contactDueAt ? <span className={styles.contactDue}>Contact by {dateTimeFormatter.format(new Date(lead.contactDueAt))}</span> : <span className={styles.actionFlag}>Contact time required</span>}</td>
+                      <td>{lead.bookDateTime ? dateTimeFormatter.format(new Date(lead.bookDateTime)) : lead.contactDueAt ? <span className={styles.contactDue}>Contact by {contactScheduleLabel(lead.contactDueAt)}</span> : <span className={styles.actionFlag}>Contact time required</span>}</td>
                       <td><p className={styles.notes}>{lead.leadNotes}</p></td>
                       <td>{dateFormatter.format(new Date(lead.leadCreationDate))}</td>
                       <td>{lead.lastActivity}</td>
@@ -423,7 +432,7 @@ export default function LeadManagementPage() {
             <header><div><span>MANAGEMENT REVIEW</span><h2>Missed Contact Times</h2><p>Missed deadlines remain recorded even after a lead moves stage. Review the rep&apos;s reason before closing an item.</p></div><strong>{missedReviews.filter((item) => item.status !== "Reviewed").length} pending</strong></header>
             {missedReviews.length ? <div className={styles.missedReviewList}>{[...missedReviews].sort((a, b) => Date.parse(b.detectedAt) - Date.parse(a.detectedAt)).map((item) => {
               const lead = createdRepLeads.find((row) => row.id === item.leadId);
-              return <article key={item.id}><div><b>{item.clientName || repLeadWorkspace[item.leadId]?.clientName || lead?.clientName || item.leadId}</b><small>{item.leadOwner || repLeadWorkspace[item.leadId]?.leadOwner || lead?.leadOwner || "Rep"} · Due {dateTimeFormatter.format(new Date(item.dueAt))}</small></div><p>{item.reason || "Rep reason still required"}</p><span>{item.status}</span><button type="button" disabled={!item.reason.trim() || item.status === "Reviewed"} onClick={() => markReviewComplete(item.id)}>{item.status === "Reviewed" ? "Reviewed" : "Mark Reviewed"}</button></article>;
+              return <article key={item.id}><div><b>{item.clientName || repLeadWorkspace[item.leadId]?.clientName || lead?.clientName || item.leadId}</b><small>{item.leadOwner || repLeadWorkspace[item.leadId]?.leadOwner || lead?.leadOwner || "Rep"} · Due {dateTimeFormatter.format(new Date(item.dueAt))}</small>{item.scheduledFor && !isContactDateOnly(item.scheduledFor) && <small>Booked time · {contactScheduleLabel(item.scheduledFor)}</small>}{item.lateContactAt ? <small>Client reached {dateTimeFormatter.format(new Date(item.lateContactAt))} · {lateContactDelay(item.dueAt, item.lateContactAt)}</small> : item.lateAttemptAt && <small>Call attempted {dateTimeFormatter.format(new Date(item.lateAttemptAt))} · {lateContactDelay(item.dueAt, item.lateAttemptAt)}</small>}</div><p>{item.reason || "Rep reason still required"}</p><span>{item.status}</span><button type="button" disabled={!item.reason.trim() || item.status === "Reviewed"} onClick={() => markReviewComplete(item.id)}>{item.status === "Reviewed" ? "Reviewed" : "Mark Reviewed"}</button></article>;
             })}</div> : <p className={styles.noMissedReviews}>No missed contact times recorded in this review workspace.</p>}
           </section>
 

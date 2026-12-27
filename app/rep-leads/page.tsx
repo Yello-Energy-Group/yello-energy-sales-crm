@@ -3,9 +3,10 @@
 import { ClientRegisterBack } from "@/components/client-register-back";
 
 import { CrmScrollArea } from "@/components/crm-scroll-area";
-import { RegisterPeriodSelects } from "@/components/register-period-selects";
-import { fitsRegisterPeriod, sydneyRecordDate } from "@/lib/register-period";
-import { CLIENT_TYPE_LABEL } from "@/lib/leads/lead-management";
+import { registerMonths, registerYears, sydneyRecordDate } from "@/lib/register-period";
+import { prospectRegisterStatus } from "@/lib/client-register";
+import { buildLeadWorkQueue, workQueueSections, type WorkQueueEntry } from "@/lib/leads/lead-management";
+import { CLIENT_TYPE_LABEL, clientTypes } from "@/lib/leads/lead-management";
 
 import Image from "next/image";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
@@ -15,21 +16,35 @@ import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { applyLeadReactivation, loadReactivationEvents, previewRepName } from "@/lib/reactivation";
 import {
-  getLeadActionFlag,
   getLeadLatestUpdate,
-  hasMissedContactDeadline,
+  isContactDateOnly,
+  leadContactWindows,
+  lateContactDelay,
+  sydneyContactTime,
   LeadSiteType,
   LeadStatus,
   LeadSummary,
   visibleLeadsForViewer,
 } from "@/lib/leads/lead-management";
-import { appendLeadWorkEntry, LeadWorkEntry, loadCreatedRepLeads, loadLeadWorkEntries, loadMissedContactReviews, loadRepWorkspace, MissedContactReview, saveMissedContactReviews, saveQualifiedLead, saveRepWorkspace, uniqueLeadWorkEntries } from "@/lib/leads/rep-workspace-storage";
+import { appendLeadWorkEntry, LeadWorkEntry, loadCreatedRepLeads, loadLeadWorkEntries, loadMissedContactReviews, loadRepWorkspace, MissedContactReview, recordedLeadCalls, saveMissedContactReviews, saveQualifiedLead, saveRepWorkspace, uniqueLeadWorkEntries } from "@/lib/leads/rep-workspace-storage";
+import { syncMissedLeadContacts } from "@/lib/leads/missed-contact";
 import base from "../lead-management/lead-management.module.css";
 import styles from "./rep-leads.module.css";
 
 const defaultPreviewRep = "Jack";
-const kanbanStages: LeadStatus[] = ["New Lead", "Working On It", "Qualified", "Nurture", "Rejected"];
-const keyLeadStatuses = new Set<LeadStatus>(kanbanStages);
+const queuePreviewLimit = 5;
+const missedPanel = "Missed Contact Notifications";
+const pendingActionsPanel = "Actions Pending";
+const pendingNotificationsCategory = "Pending Notifications";
+const actionCategories = [...workQueueSections, pendingNotificationsCategory] as const;
+type QueueCategory = typeof actionCategories[number];
+const completedActionsPanel = "Actions Completed";
+type QueueTableRow = Pick<WorkQueueEntry, "action" | "at"> & { id?: string; lead?: LeadSummary; missedReviewId?: string };
+const leadStages = ["New Lead", "Working On It", "Qualified", "Nurture", "Rejected"] as const;
+const statusFilters = ["All", ...leadStages] as const;
+const allMonths = registerMonths.map(({ value }) => value);
+const reviewedStatuses = new Set<LeadStatus>(["Qualified", "Nurture", "Rejected"]);
+type PendingStatus = { leadId: string; from: LeadStatus; to: LeadStatus };
 const dateFormatter = new Intl.DateTimeFormat("en-AU", {
   day: "2-digit",
   month: "short",
@@ -43,64 +58,65 @@ const dateTimeFormatter = new Intl.DateTimeFormat("en-AU", {
   minute: "2-digit",
 });
 
-type RepView = "All My Leads" | LeadSiteType | "Need Attention";
-type OrganizerView = "list" | "kanban" | "calendar" | "meetings" | "book";
-type MeetingRange = "next-day" | "next-7" | "next-14" | "end-month";
-type LeadFilterStatus = "All" | "New Lead" | "Working On It" | "Qualified" | "Nurture" | "Rejected";
-type KanbanClosedView = "current" | "Qualified" | "Nurture" | "Rejected" | "all";
+type OrganizerView = "list" | "queue" | "book";
+type LeadFilterStatus = typeof statusFilters[number];
 const fullDate = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "Australia/Sydney" });
 const fullDateTime = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney" });
 const dateTimeInput = new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Australia/Sydney" });
 function toDateTimeInput(value: string) { return dateTimeInput.format(new Date(value)).replace(" ", "T"); }
 function repStatus(status: LeadStatus): Exclude<LeadFilterStatus, "All"> {
   if (status === "Qualified") return "Qualified";
+  if (status === "Assigned") return "New Lead";
   if (status === "Nurture" || status === "Rejected" || status === "New Lead") return status;
   return "Working On It";
 }
+function prospectStatusLabel(status: LeadStatus) {
+  const stage = repStatus(status);
+  return stage === "Qualified" ? "Qualified" : prospectRegisterStatus[stage];
+}
+
+function repCalendarHref(rep: string) {
+  return "/rep-dashboard?" + new URLSearchParams({ rep, workspace: "calendar" });
+}
+
 function leadLocation(lead: LeadSummary) { return lead.location?.trim() || "Location not recorded"; }
-function isCurrentStageMonth(lead: LeadSummary) {
-  const stageDate = new Date(lead.statusChangedAt || lead.lastUpdatedAt || lead.leadCreationDate);
-  const formatter = new Intl.DateTimeFormat("en-AU", { month: "2-digit", year: "numeric", timeZone: "Australia/Sydney" });
-  return formatter.format(stageDate) === formatter.format(new Date());
-}
-function contactHref(phone: string, channel: "sms" | "whatsapp") {
-  const digits = phone.replace(/\D/g, "");
-  return channel === "sms" ? `sms:${digits}` : `https://wa.me/${digits.startsWith("0") ? `61${digits.slice(1)}` : digits}`;
-}
 const meetingTimes = ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00"];
 
 export default function RepLeadViewPage() {
   const { open: admitSelection, cancel: cancelSelection } = useReviewAdmission();
   const [signedInRep, setSignedInRep] = useState(defaultPreviewRep);
   const [query, setQuery] = useState("");
-  const [view, setView] = useState<RepView>("All My Leads");
+  const [clientType, setClientType] = useState<LeadSiteType | "">("");
+  const [draftClientType, setDraftClientType] = useState<LeadSiteType | "">("");
+  const [needsAttention, setNeedsAttention] = useState(false);
+  const [openQueuePanel, setOpenQueuePanel] = useState<typeof missedPanel | typeof pendingActionsPanel | typeof completedActionsPanel | null>(null);
+  const [queueCategory, setQueueCategory] = useState<QueueCategory | null>(null);
   const [organizerView, setOrganizerView] = useState<OrganizerView>("list");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
+  const [pendingStatus, setPendingStatus] = useState<PendingStatus | null>(null);
   const [appliedStatus, setAppliedStatus] = useState<LeadFilterStatus>("All");
-  const [month, setMonth] = useState("");
-  const [draftMonth, setDraftMonth] = useState("");
+  const [months, setMonths] = useState(allMonths);
+  const [draftMonths, setDraftMonths] = useState(allMonths);
+  const monthPicker = useRef<HTMLDetailsElement>(null);
   const [year, setYear] = useState("");
   const [draftYear, setDraftYear] = useState("");
   const [registerReturn, setRegisterReturn] = useState<string | null>(null);
+  const [selectedMissedId, setSelectedMissedId] = useState<string | null>(null);
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [workEntries, setWorkEntries] = useState<LeadWorkEntry[]>([]);
   const [noteDraft, setNoteDraft] = useState("");
   const [nextActionDraft, setNextActionDraft] = useState("");
   const [followUpDraft, setFollowUpDraft] = useState("");
+  const [followUpDateOnly, setFollowUpDateOnly] = useState(false);
   const [workMessage, setWorkMessage] = useState("");
   const [callDraft, setCallDraft] = useState(1);
   const [callOutcome, setCallOutcome] = useState("No answer");
   const [missReasonDraft, setMissReasonDraft] = useState("");
   const [missedReviews, setMissedReviews] = useState<MissedContactReview[]>([]);
-  const [kanbanClosedView, setKanbanClosedView] = useState<KanbanClosedView>("current");
   const [clockTick, setClockTick] = useState(0);
-  const [appliedDateFrom, setAppliedDateFrom] = useState("");
-  const [appliedDateTo, setAppliedDateTo] = useState("");
   const [leadRecords, setLeadRecords] = useState<LeadSummary[]>([]);
-  const [meetingRange, setMeetingRange] = useState<MeetingRange>("next-day");
   const [bookingLeadId, setBookingLeadId] = useState("");
+  const [bookingFromQueue, setBookingFromQueue] = useState(false);
   const [bookingClientPending, setBookingClientPending] = useState(false);
   const [bookingDate, setBookingDate] = useState(() => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()));
   const [bookingTime, setBookingTime] = useState("");
@@ -111,7 +127,16 @@ export default function RepLeadViewPage() {
     const locationParams = new URLSearchParams(window.location.search);
     const requestedView = locationParams.get("view");
     setRegisterReturn(locationParams.get("registerReturn"));
-    if (["list", "kanban", "calendar", "meetings", "book"].includes(requestedView ?? "")) setOrganizerView(requestedView as OrganizerView);
+    setSelectedMissedId(locationParams.get("missedReviewId"));
+    if (requestedView === "calendar" || requestedView === "meetings") {
+      window.location.replace(repCalendarHref(previewRepName(locationParams.get("rep"))));
+      return;
+    }
+    if (requestedView === "queue" || requestedView === "kanban") setOrganizerView("queue");
+    if (requestedView === "book") {
+      setOrganizerView("book");
+      setBookingFromQueue(locationParams.get("returnView") === "queue");
+    }
     const requestedLeadId = new URLSearchParams(window.location.search).get("leadId");
     if (requestedLeadId && requestedView === "book") setBookingLeadId(requestedLeadId);
     else if (requestedLeadId) setSelectedLeadId(requestedLeadId);
@@ -135,22 +160,24 @@ export default function RepLeadViewPage() {
   }, []);
 
   useEffect(() => {
-    const id = window.setInterval(() => setClockTick((current) => current + 1), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
+    const tick = () => setClockTick((current) => current + 1);
+    const now = Date.now();
+    const nextCutoff = Math.min(...leadRecords.flatMap((lead) =>
+      leadContactWindows(lead).map(({ endsAt }) => endsAt).filter((endsAt) => endsAt > now),
+    ));
+    const id = window.setTimeout(tick, Math.min(60_000, nextCutoff - now));
+    window.addEventListener("focus", tick);
+    return () => {
+      window.clearTimeout(id);
+      window.removeEventListener("focus", tick);
+    };
+  }, [leadRecords, clockTick]);
 
   useEffect(() => {
     if (!workspaceLoaded) return;
-    const now = new Date();
-    const existing = loadMissedContactReviews();
-    const added = leadRecords.filter((lead) => hasMissedContactDeadline(lead, now) && !existing.some((item) => item.leadId === lead.id && item.dueAt === lead.contactDueAt)).map((lead): MissedContactReview => ({ id: crypto.randomUUID(), leadId: lead.id, clientName: lead.clientName, leadOwner: lead.leadOwner, dueAt: lead.contactDueAt!, detectedAt: now.toISOString(), reason: "", status: "Reason needed" }));
-    if (!added.length) { setMissedReviews(existing); return; }
-    saveMissedContactReviews([...added, ...existing]);
-    setMissedReviews([...added, ...existing]);
-    for (const item of added) {
-      const entry: LeadWorkEntry = { id: crypto.randomUUID(), leadId: item.leadId, createdAt: item.detectedAt, kind: "Missed Deadline", detail: `Contact due ${fullDateTime.format(new Date(item.dueAt))} was missed. Reason and management review required.`, eventKey: `missed-contact:${item.leadId}:${item.dueAt}` };
-      if (appendLeadWorkEntry(entry)) setWorkEntries((current) => [entry, ...current]);
-    }
+    const result = syncMissedLeadContacts(leadRecords, new Date());
+    setMissedReviews(result.reviews);
+    if (result.addedEntries.length) setWorkEntries((current) => [...result.addedEntries, ...current]);
   }, [leadRecords, workspaceLoaded, clockTick]);
 
   useEffect(() => {
@@ -163,7 +190,10 @@ export default function RepLeadViewPage() {
     if (!lead) return;
     setCallDraft(Math.min((lead.callAttempt ?? 0) + 1, 10));
     setNextActionDraft(lead.nextAction || "");
-    setFollowUpDraft(lead.contactDueAt ? toDateTimeInput(lead.contactDueAt) : "");
+    const savedFollowUp = lead.contactDueAt ?? "";
+    const dateOnly = isContactDateOnly(savedFollowUp);
+    setFollowUpDateOnly(dateOnly);
+    setFollowUpDraft(dateOnly ? savedFollowUp : savedFollowUp ? toDateTimeInput(savedFollowUp) : "");
   }, [selectedLeadId, workspaceLoaded]);
 
   const myLeads = useMemo(
@@ -172,28 +202,20 @@ export default function RepLeadViewPage() {
   );
   const selectedLead = myLeads.find((lead) => lead.id === selectedLeadId) ?? null;
   const selectedEntries = uniqueLeadWorkEntries(workEntries.filter((entry) => entry.leadId === selectedLeadId).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)));
-  const selectedMissedReview = missedReviews.find((item) => item.leadId === selectedLeadId && item.status !== "Reviewed") ?? null;
-  const missedNotifications = missedReviews.filter((item) => item.leadOwner === signedInRep && item.status === "Reason needed");
-  const statusCounts = Object.fromEntries(kanbanStages.map((stage) => [stage, myLeads.filter((lead) => repStatus(lead.leadStatus) === stage).length]));
+  const repMissedReviews = useMemo(() => missedReviews.filter((item) => item.leadOwner === signedInRep), [missedReviews, signedInRep]);
+  const missedNotifications = useMemo(() => repMissedReviews.filter((item) => item.status === "Reason needed"), [repMissedReviews]);
+  const selectedMissedReview = missedNotifications.find((item) => item.leadId === selectedLeadId && item.id === selectedMissedId)
+    ?? missedNotifications.find((item) => item.leadId === selectedLeadId)
+    ?? null;
 
-  const actionFlags = useMemo(
-    () => new Map(myLeads.map((lead) => [lead.id, hasMissedContactDeadline(lead, new Date()) ? { needsAction: true, reason: "Contact overdue" as const } : getLeadActionFlag(lead, new Date())])),
-    [myLeads, clockTick],
-  );
-
-  const filteredLeads = useMemo(() => {
+  const matchingLeads = useMemo(() => {
     const search = appliedQuery.trim().toLowerCase();
     return myLeads.filter((lead) => {
-      if (view === "Residential" || view === "Commercial") {
-        if (lead.siteType !== view) return false;
-      }
-      if (view === "Need Attention" && !actionFlags.get(lead.id)?.needsAction) return false;
-      if (appliedStatus !== "All" && repStatus(lead.leadStatus) !== appliedStatus) return false;
+      if (needsAttention && !missedNotifications.some((item) => item.leadId === lead.id)) return false;
       const created = new Date(lead.leadCreationDate);
       const createdDay = sydneyRecordDate(lead.leadCreationDate);
-      if (!fitsRegisterPeriod(lead.leadCreationDate, month, year)) return false;
-      if (appliedDateFrom && createdDay < appliedDateFrom) return false;
-      if (appliedDateTo && createdDay > appliedDateTo) return false;
+      if (months.length !== allMonths.length && !months.includes(createdDay.slice(5, 7))) return false;
+      if (year && createdDay.slice(0, 4) !== year) return false;
       if (!search) return true;
       return [
         lead.id,
@@ -211,7 +233,47 @@ export default function RepLeadViewPage() {
         String(created.getFullYear()),
       ].some((value) => value?.toLowerCase().includes(search));
     });
-  }, [actionFlags, appliedDateFrom, appliedDateTo, appliedQuery, appliedStatus, month, year, myLeads, view]);
+  }, [appliedQuery, missedNotifications, months, myLeads, needsAttention, year]);
+  const now = new Date();
+  const queueEntries = organizerView === "queue" ? buildLeadWorkQueue(myLeads, now, recordedLeadCalls(workEntries)) : [];
+  const leadsOfSelectedType = matchingLeads.filter((lead) => !clientType || lead.siteType === clientType);
+  const filteredLeads = leadsOfSelectedType.filter((lead) => appliedStatus === "All" || repStatus(lead.leadStatus) === appliedStatus);
+  const actionLeads = new Map(myLeads.map((lead) => [lead.id, lead]));
+  const pendingReasonRows = missedNotifications.map((notice) => {
+    const lead = actionLeads.get(notice.leadId);
+    return { id: notice.id, lead, section: pendingNotificationsCategory, action: lead ? "Record missed contact reason" : "Missed contact time", at: notice.dueAt, missedReviewId: notice.id } as const;
+  });
+  const pendingActionRows = [...queueEntries, ...pendingReasonRows];
+  const dueActionRows = queueCategory ? pendingActionRows.filter(({ section }) => section === queueCategory) : pendingActionRows;
+  const completedActionRows: QueueTableRow[] = [];
+  if (organizerView === "queue") {
+    const today = sydneyRecordDate(now.toISOString());
+    const actionNames: Partial<Record<LeadWorkEntry["kind"], string>> = { Call: "Call recorded", Meeting: "Meeting booked", Note: "Lead update saved", Status: "Lead status changed" };
+    for (const entry of workEntries) {
+      const lead = actionLeads.get(entry.leadId);
+      if (!lead || sydneyRecordDate(entry.createdAt) !== today) continue;
+      if (entry.actor && entry.actor !== signedInRep) continue;
+      if (entry.kind === "Status" && !entry.actor && !entry.detail.endsWith(" · " + signedInRep)) continue;
+      const action = actionNames[entry.kind];
+      if (action) completedActionRows.push({ id: entry.id, lead, action, at: entry.createdAt });
+    }
+    for (const review of repMissedReviews) {
+      const lead = actionLeads.get(review.leadId);
+      if (lead && review.status !== "Reason needed" && sydneyRecordDate(review.submittedAt) === today) {
+        completedActionRows.push({ id: review.id, lead, action: "Missed contact reason submitted", at: review.submittedAt });
+      }
+    }
+    completedActionRows.sort((left, right) => Date.parse(right.at ?? "") - Date.parse(left.at ?? ""));
+  }
+  const queuePanelRows = openQueuePanel === missedPanel ? repMissedReviews.map((notice) => {
+    const lead = myLeads.find((item) => item.id === notice.leadId);
+    const late = notice.lateContactAt ?? notice.lateAttemptAt;
+    const status = notice.status === "Reason needed" && lead ? "Record missed contact reason" : notice.status;
+    const action = late ? status + " · " + (notice.lateContactAt ? "Reached " : "Attempted ") + lateContactDelay(notice.dueAt, late) : status;
+    return { id: notice.id, lead, action, at: notice.dueAt, missedReviewId: notice.status === "Reason needed" ? notice.id : undefined };
+  }) : openQueuePanel === pendingActionsPanel ? dueActionRows : completedActionRows;
+  const clientTypeCounts = Object.fromEntries(clientTypes.map((type) => [type, matchingLeads.filter((lead) => lead.siteType === type && (appliedStatus === "All" || repStatus(lead.leadStatus) === appliedStatus)).length]));
+  const statusCounts = Object.fromEntries(statusFilters.map((stage) => [stage, leadsOfSelectedType.filter((lead) => stage === "All" || repStatus(lead.leadStatus) === stage).length]));
 
   const applyLeadFilters = (change: () => void) => {
     if (organizerView === "list") {
@@ -225,29 +287,29 @@ export default function RepLeadViewPage() {
   };
 
   const applySearch = () => {
+    if (!draftMonths.length) return;
+    if (monthPicker.current) monthPicker.current.open = false;
     applyLeadFilters(() => {
       setAppliedQuery(query);
-      setMonth(draftMonth);
+      setClientType(draftClientType);
+      setMonths(draftMonths);
       setYear(draftYear);
-      setAppliedDateFrom(dateFrom);
-      setAppliedDateTo(dateTo);
     });
   };
 
   const clearFilters = () => {
+    if (monthPicker.current) monthPicker.current.open = false;
     setQuery("");
-    setDateFrom("");
-    setDateTo("");
-    setDraftMonth("");
+    setDraftClientType("");
+    setDraftMonths(allMonths);
     setDraftYear("");
     applyLeadFilters(() => {
-      setView("All My Leads");
+      setNeedsAttention(false);
       setAppliedQuery("");
       setAppliedStatus("All");
-      setMonth("");
+      setClientType("");
+      setMonths(allMonths);
       setYear("");
-      setAppliedDateFrom("");
-      setAppliedDateTo("");
     });
   };
 
@@ -255,14 +317,25 @@ export default function RepLeadViewPage() {
     const lead = leadRecords.find((row) => row.id === leadId);
     if (!lead || repStatus(lead.leadStatus) === nextStatus) return;
     const now = new Date().toISOString();
-    const updated = { ...lead, leadStatus: nextStatus, statusChangedAt: now, lastUpdatedAt: now, lastActivity: `Status changed to ${nextStatus}` };
+    const updated = { ...lead, leadStatus: nextStatus, statusChangedAt: now, lastUpdatedAt: now, lastActivity: `Status changed to ${prospectStatusLabel(nextStatus)}` };
     setLeadRecords((current) => current.map((row) => row.id === leadId ? updated : row));
-    const entry: LeadWorkEntry = { id: crypto.randomUUID(), leadId, createdAt: now, kind: "Status", detail: `${repStatus(lead.leadStatus)} → ${nextStatus}` };
+    const entry: LeadWorkEntry = { id: crypto.randomUUID(), leadId, createdAt: now, kind: "Status", actor: signedInRep, detail: `${prospectStatusLabel(lead.leadStatus)} → ${prospectStatusLabel(nextStatus)} · ${signedInRep}` };
     appendLeadWorkEntry(entry);
     setWorkEntries((current) => [entry, ...current]);
     saveQualifiedLead(updated);
   };
 
+  const requestLeadStatus = (lead: LeadSummary, to: LeadStatus) => {
+    const from = repStatus(lead.leadStatus);
+    if (from === to) return;
+    if (reviewedStatuses.has(from) || reviewedStatuses.has(to)) {
+      setPendingStatus({ leadId: lead.id, from, to });
+    } else {
+      moveLead(lead.id, to);
+    }
+  };
+
+  const pendingLead = leadRecords.find((lead) => lead.id === pendingStatus?.leadId);
   const leadWorkspaceHref = (search = "") => {
     const params = new URLSearchParams(search);
     params.set("rep", signedInRep);
@@ -271,31 +344,45 @@ export default function RepLeadViewPage() {
   const navigateHosted = (search = "") => {
     window.location.assign(leadWorkspaceHref(search));
   };
-  const openLead = (lead: LeadSummary) => {
-    if (hostedReview) return navigateHosted(`leadId=${encodeURIComponent(lead.id)}`);
+  const openLead = (lead: LeadSummary, missedReviewId?: string) => {
+    setOpenQueuePanel(null);
+    const fromQueue = organizerView === "queue" || (organizerView === "book" && bookingFromQueue);
+    const params = new URLSearchParams({ leadId: lead.id });
+    if (fromQueue) params.set("view", "queue");
+    if (missedReviewId) params.set("missedReviewId", missedReviewId);
+    setSelectedMissedId(missedReviewId ?? null);
+    if (hostedReview) return navigateHosted(params.toString());
+    setOrganizerView(fromQueue ? "queue" : "list");
     setSelectedLeadId(lead.id);
     setNoteDraft("");
     setNextActionDraft(lead.nextAction || "");
-    setFollowUpDraft(lead.contactDueAt ? toDateTimeInput(lead.contactDueAt) : "");
+    const savedFollowUp = lead.contactDueAt ?? "";
+    const dateOnly = isContactDateOnly(savedFollowUp);
+    setFollowUpDateOnly(dateOnly);
+    setFollowUpDraft(dateOnly ? savedFollowUp : savedFollowUp ? toDateTimeInput(savedFollowUp) : "");
     setWorkMessage("");
     setCallDraft(Math.min((lead.callAttempt ?? 0) + 1, 10));
     setCallOutcome("No answer");
     setMissReasonDraft("");
-    window.history.replaceState(null, "", leadWorkspaceHref(new URLSearchParams({ leadId: lead.id }).toString()));
+    window.history.replaceState(null, "", leadWorkspaceHref(params.toString()));
   };
   const closeLead = () => {
-    if (hostedReview) return navigateHosted();
+    const search = organizerView === "queue" ? "view=queue" : "";
+    if (hostedReview) return navigateHosted(search);
     setSelectedLeadId(null);
     setWorkMessage("");
-    window.history.replaceState(null, "", leadWorkspaceHref());
+    window.history.replaceState(null, "", leadWorkspaceHref(search));
   };
   const openBooking = (lead: LeadSummary) => {
-    const search = `view=book&leadId=${encodeURIComponent(lead.id)}`;
-    if (hostedReview) return navigateHosted(search);
+    const fromQueue = organizerView === "queue";
+    const search = new URLSearchParams({ view: "book", leadId: lead.id });
+    if (fromQueue) search.set("returnView", "queue");
+    if (hostedReview) return navigateHosted(search.toString());
+    setBookingFromQueue(fromQueue);
     setBookingLeadId(lead.id);
     setOrganizerView("book");
     setSelectedLeadId(null);
-    window.history.replaceState(null, "", leadWorkspaceHref(search));
+    window.history.replaceState(null, "", leadWorkspaceHref(search.toString()));
   };
   const changeOrganizerView = (next: OrganizerView) => {
     if (next === "list" || next === organizerView) {
@@ -303,12 +390,14 @@ export default function RepLeadViewPage() {
       pendingBooking.current = null;
       setBookingClientPending(false);
       setOrganizerView(next);
+      window.history.replaceState(null, "", leadWorkspaceHref(next === "queue" ? "view=queue" : ""));
       return;
     }
     void admitSelection(() => {
       pendingBooking.current = null;
       setBookingClientPending(false);
       setOrganizerView(next);
+      window.history.replaceState(null, "", leadWorkspaceHref(next === "queue" ? "view=queue" : ""));
     });
   };
 
@@ -327,11 +416,13 @@ export default function RepLeadViewPage() {
 
   const saveLeadWork = () => {
     if (!selectedLead || !noteDraft.trim()) { setWorkMessage("Write a note before saving this update."); return; }
+    const time = followUpDraft && !followUpDateOnly ? sydneyContactTime(followUpDraft) : undefined;
+    if (time !== undefined && !Number.isFinite(time)) { setWorkMessage("Enter a valid Sydney follow-up time."); return; }
     const now = new Date().toISOString();
-    const entry: LeadWorkEntry = { id: crypto.randomUUID(), leadId: selectedLead.id, createdAt: now, kind: "Note", detail: noteDraft.trim() };
+    const entry: LeadWorkEntry = { id: crypto.randomUUID(), leadId: selectedLead.id, createdAt: now, kind: "Note", actor: signedInRep, detail: noteDraft.trim() };
     appendLeadWorkEntry(entry);
     setWorkEntries((current) => [entry, ...current]);
-    const nextDueAt = followUpDraft ? new Date(followUpDraft).toISOString() : selectedLead.contactDueAt;
+    const nextDueAt = time !== undefined ? new Date(time).toISOString() : followUpDraft || selectedLead.contactDueAt;
     const updatedLead = { ...selectedLead, leadNotes: entry.detail, lastActivity: "Note saved", lastUpdatedAt: now, nextAction: nextActionDraft.trim() || selectedLead.nextAction, contactDueAt: nextDueAt, contactScheduleSetAt: nextDueAt !== selectedLead.contactDueAt ? now : selectedLead.contactScheduleSetAt };
     setLeadRecords((current) => current.map((lead) => lead.id === selectedLead.id ? updatedLead : lead));
     if (updatedLead.leadStatus === "Qualified") saveQualifiedLead(updatedLead);
@@ -354,9 +445,9 @@ export default function RepLeadViewPage() {
   const saveCall = () => {
     if (!selectedLead || repStatus(selectedLead.leadStatus) !== "Working On It" || callDraft !== (selectedLead.callAttempt ?? 0) + 1 || callDraft > 10) return;
     const now = new Date().toISOString();
-    const updated = { ...selectedLead, callAttempt: callDraft, lastContactAt: callOutcome === "Spoke with client" ? now : selectedLead.lastContactAt, lastUpdatedAt: now, lastActivity: `Call ${callDraft} · ${callOutcome}` };
+    const updated = { ...selectedLead, callAttempt: callDraft, lastCallAttemptAt: now, lastContactAt: callOutcome === "Spoke with client" ? now : selectedLead.lastContactAt, lastUpdatedAt: now, lastActivity: `Call ${callDraft} · ${callOutcome}` };
     setLeadRecords((current) => current.map((lead) => lead.id === selectedLead.id ? updated : lead));
-    const entry: LeadWorkEntry = { id: crypto.randomUUID(), leadId: selectedLead.id, createdAt: now, kind: "Call", detail: `Call ${callDraft} · ${callOutcome} (rep recorded)` };
+    const entry: LeadWorkEntry = { id: crypto.randomUUID(), leadId: selectedLead.id, createdAt: now, kind: "Call", actor: signedInRep, callOutcome, detail: `Call ${callDraft} · ${callOutcome} (rep recorded)` };
     appendLeadWorkEntry(entry);
     setWorkEntries((current) => [entry, ...current]);
     setCallDraft(Math.min(callDraft + 1, 10));
@@ -365,16 +456,16 @@ export default function RepLeadViewPage() {
 
   const blockedMeetingSlots = useMemo(() => new Map(leadRecords.flatMap((lead) => {
     if (!lead.bookDateTime) return [];
-    const booked = new Date(lead.bookDateTime);
-    const bookedDate = `${booked.getFullYear()}-${String(booked.getMonth() + 1).padStart(2, "0")}-${String(booked.getDate()).padStart(2, "0")}`;
-    if (bookedDate !== bookingDate) return [];
-    const bookedTime = `${String(booked.getHours()).padStart(2, "0")}:${String(booked.getMinutes()).padStart(2, "0")}`;
-    return [[bookedTime, lead.clientName] as const];
+    if (isContactDateOnly(lead.bookDateTime)) return [];
+    const [bookedDate, bookedTime] = toDateTimeInput(lead.bookDateTime).split("T");
+    return bookedDate === bookingDate ? [[bookedTime, lead.clientName] as const] : [];
   })), [bookingDate, leadRecords]);
 
   const bookMeeting = () => {
     if (bookingClientPending || !bookingLeadId || !bookingDate || !bookingTime || blockedMeetingSlots.has(bookingTime)) return;
-    const bookedAt = new Date(`${bookingDate}T${bookingTime}:00`).toISOString();
+    const bookingInstant = sydneyContactTime(bookingDate + "T" + bookingTime);
+    if (!Number.isFinite(bookingInstant)) return;
+    const bookedAt = new Date(bookingInstant).toISOString();
     const bookedLead = leadRecords.find((lead) => lead.id === bookingLeadId);
     if (bookedLead?.leadStatus === "Qualified") saveQualifiedLead({ ...bookedLead, bookDateTime: bookedAt });
     setLeadRecords((current) => current.map((lead) => lead.id === bookingLeadId ? {
@@ -384,42 +475,13 @@ export default function RepLeadViewPage() {
       lastUpdatedAt: new Date().toISOString(),
       nextAction: `Meeting · ${dateTimeFormatter.format(new Date(bookedAt))}`,
     } : lead));
-    const entry: LeadWorkEntry = { id: crypto.randomUUID(), leadId: bookingLeadId, createdAt: new Date().toISOString(), kind: "Meeting", detail: `Meeting booked for ${fullDateTime.format(new Date(bookedAt))}` };
+    const entry: LeadWorkEntry = { id: crypto.randomUUID(), leadId: bookingLeadId, createdAt: new Date().toISOString(), kind: "Meeting", actor: signedInRep, detail: `Meeting booked for ${fullDateTime.format(new Date(bookedAt))}` };
     appendLeadWorkEntry(entry);
     setWorkEntries((current) => [entry, ...current]);
     setBookingTime("");
   };
 
-  const bookedLeads = useMemo(
-    () => filteredLeads.filter((lead) => lead.bookDateTime).sort((a, b) => new Date(a.bookDateTime!).getTime() - new Date(b.bookDateTime!).getTime()),
-    [filteredLeads],
-  );
-
-  const calendarDays = useMemo(() => {
-    const monthStart = new Date(`${bookingDate.slice(0, 7)}-01T00:00:00`);
-    const leadingDays = (monthStart.getDay() + 6) % 7;
-    const daysInMonth = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0).getDate();
-    return Array.from({ length: 42 }, (_, index) => {
-      const day = index - leadingDays + 1;
-      if (day < 1 || day > daysInMonth) return null;
-      return new Date(monthStart.getFullYear(), monthStart.getMonth(), day);
-    });
-  }, [bookingDate]);
-
-  const upcomingMeetings = useMemo(() => {
-    const start = Date.now();
-    const end = meetingRange === "next-day"
-      ? start + 24 * 60 * 60 * 1000
-      : meetingRange === "next-7"
-        ? start + 7 * 24 * 60 * 60 * 1000
-        : meetingRange === "next-14"
-          ? start + 14 * 24 * 60 * 60 * 1000
-          : new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0, 23, 59, 59).getTime();
-    return bookedLeads.filter((lead) => {
-      const bookedAt = new Date(lead.bookDateTime!).getTime();
-      return bookedAt >= start && bookedAt <= end;
-    });
-  }, [bookedLeads, meetingRange]);
+  const showFrontRegister = !selectedLead && organizerView !== "book";
 
   return (
     <main className={base.appShell}>
@@ -428,11 +490,6 @@ export default function RepLeadViewPage() {
           <Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority />
         </div>
         <CrmSidebarNav active="rep-leads" activeClass={base.active} view="rep" previewRep={signedInRep} />
-        <section className={base.supportCard}>
-          <span>Your Focus</span>
-          <strong>Make the connection count.</strong>
-          <p>Open the client, use the notes, and keep the next contact clear.</p>
-        </section>
         <div className={base.userCard}>
           <b>{signedInRep.slice(0, 2).toUpperCase()}</b><div><strong>{signedInRep}</strong><span>Sales Representative</span></div>
         </div>
@@ -440,196 +497,276 @@ export default function RepLeadViewPage() {
 
       <section className={base.workspace}>
         <div className={base.content}>
-          <div className={base.breadcrumb}>Leads <b>›</b> {selectedLead ? selectedLead.clientName : "My Leads"}</div>
+          <div className={base.breadcrumb}>Sales Matrix <b>›</b> {selectedLead ? selectedLead.clientName : "My Leads"}</div>
 
           <section data-crm-hero className={`crm-workspace-hero ${base.hero} ${styles.repHero}`}>
             <div>
-              <span className={base.kicker}>Your Allocated Leads</span>
-              <h1>{selectedLead ? selectedLead.clientName : "Start the Conversation."}</h1>
-              <p>{selectedLead ? `${selectedLead.id} · ${repStatus(selectedLead.leadStatus)} · ${leadLocation(selectedLead)}` : "Find the client, understand the latest update and make the next contact. Only your leads appear here."}</p>
+              {selectedLead && <span className={base.kicker}>Prospect Source</span>}
+              <h1>{selectedLead ? selectedLead.clientName : "Prospect Source"}</h1>
+              {selectedLead && <p>{`${selectedLead.id} · ${prospectStatusLabel(selectedLead.leadStatus)} · ${leadLocation(selectedLead)}`}</p>}
             </div>
-            {!selectedLead && <div className={styles.heroStats}><span>TOTAL LEADS</span><strong>{myLeads.length}</strong></div>}
           </section>
 
-          <section className={`${base.registerCard} ${styles.workCard}`}>
+          <section className={showFrontRegister ? styles.frontBoard : `${base.registerCard} ${styles.workCard}`}>
             <ClientRegisterBack token={registerReturn} className={styles.leadReturnActions}>
-              {selectedLead && <button type="button" onClick={closeLead}>← Back to Lead Management</button>}
+              {selectedLead && <button type="button" onClick={closeLead}>← {organizerView === "queue" ? "Back to Work Queue" : "Back to Lead Management"}</button>}
             </ClientRegisterBack>
-            {selectedLead ? <LeadWorkView lead={selectedLead} entries={selectedEntries} missedReview={selectedMissedReview} missReasonDraft={missReasonDraft} callDraft={callDraft} callOutcome={callOutcome} noteDraft={noteDraft} nextActionDraft={nextActionDraft} followUpDraft={followUpDraft} message={workMessage} onMissReasonChange={setMissReasonDraft} onSaveMissReason={saveMissedReason} onCallChange={setCallDraft} onCallOutcomeChange={setCallOutcome} onSaveCall={saveCall} onNoteChange={setNoteDraft} onNextActionChange={setNextActionDraft} onFollowUpChange={setFollowUpDraft} onSave={saveLeadWork} onStatusChange={(next) => moveLead(selectedLead.id, next)} onBook={() => openBooking(selectedLead)} /> : <>
-            <div className={base.registerHeading}>
-              <div><span>My Lead View</span><h2>Clients Ready for Your Attention</h2></div>
+            {selectedLead ? <LeadWorkView lead={selectedLead} entries={selectedEntries} missedReview={selectedMissedReview} missReasonDraft={missReasonDraft} callDraft={callDraft} callOutcome={callOutcome} noteDraft={noteDraft} nextActionDraft={nextActionDraft} followUpDraft={followUpDraft} followUpDateOnly={followUpDateOnly} message={workMessage} onMissReasonChange={setMissReasonDraft} onSaveMissReason={saveMissedReason} onCallChange={setCallDraft} onCallOutcomeChange={setCallOutcome} onSaveCall={saveCall} onNoteChange={setNoteDraft} onNextActionChange={setNextActionDraft} onFollowUpChange={setFollowUpDraft} onFollowUpModeChange={(dateOnly) => { setFollowUpDateOnly(dateOnly); setFollowUpDraft((value) => dateOnly ? value.slice(0, 10) : value); }} onSave={saveLeadWork} onStatusChange={(next) => requestLeadStatus(selectedLead, next)} onBook={() => openBooking(selectedLead)} /> : <>
+            <header className={styles.registerHeading}>
+              <h2>My Leads</h2>
               <div className={styles.headingActions}>
                 <div className={styles.organizerTabs} role="tablist" aria-label="Lead organizer view">
-                  <button type="button" role="tab" aria-selected={organizerView === "list"} className={organizerView === "list" ? styles.activeOrganizerTab : ""} onClick={() => changeOrganizerView("list")}>List View</button>
-                  <button type="button" role="tab" aria-selected={organizerView === "kanban"} className={organizerView === "kanban" ? styles.activeOrganizerTab : ""} onClick={() => changeOrganizerView("kanban")}>Kanban View</button>
-                  <button type="button" role="tab" aria-selected={organizerView === "calendar"} className={organizerView === "calendar" ? styles.activeOrganizerTab : ""} onClick={() => changeOrganizerView("calendar")}>▦ Calendar</button>
-                  <button type="button" role="tab" aria-selected={organizerView === "meetings"} className={organizerView === "meetings" ? styles.activeOrganizerTab : ""} onClick={() => changeOrganizerView("meetings")}>Upcoming Meetings</button>
-                  <button type="button" role="tab" aria-selected={organizerView === "book"} className={organizerView === "book" ? styles.activeOrganizerTab : ""} onClick={() => changeOrganizerView("book")}>Book a Meeting</button>
+                  <button type="button" role="tab" aria-selected={organizerView === "list"} className={styles.boardAction} onClick={() => changeOrganizerView("list")}>List View</button>
+                  <button type="button" role="tab" aria-selected={organizerView === "queue"} className={styles.boardAction} onClick={() => changeOrganizerView("queue")}>Work Queue</button>
                 </div>
-                <Link href="/lead-creation?mode=rep" className={`${base.createButton} ${styles.createOwnLead}`}><span>＋</span>Create Own Lead</Link>
+                <Link href={repCalendarHref(signedInRep)} className={styles.boardAction}>Calendar</Link>
+                <Link href={"/lead-creation?" + new URLSearchParams({ mode: "rep", rep: signedInRep })} className={`${styles.boardAction} ${styles.createOwnLead}`}>Create Own Lead</Link>
+                {organizerView !== "book" && (missedNotifications.length > 0 || needsAttention || (organizerView === "queue" && repMissedReviews.length > 0)) &&
+                  <button type="button" className={styles.attentionFilter}
+                    aria-pressed={organizerView === "list" ? needsAttention : undefined}
+                    aria-haspopup={organizerView === "queue" ? "dialog" : undefined}
+                    onClick={() => {
+                      if (organizerView === "queue") setOpenQueuePanel(missedPanel);
+                      else applyLeadFilters(() => setNeedsAttention((current) => !current));
+                    }}>
+                    {organizerView === "list" && needsAttention ? "Clear missed contact filter"
+                      : missedNotifications.length === 0 ? "Missed Contact History"
+                      : missedNotifications.length + " missed contact " + (missedNotifications.length === 1 ? "notification" : "notifications")}
+                  </button>}
+              </div>
+            </header>
+
+            {organizerView === "list" && <>
+            <div className={styles.filterDeck}>
+              <div className={styles.statusOverview} aria-label="Lead status totals">
+                {statusFilters.map((stage) => <button key={stage} type="button" aria-pressed={appliedStatus === stage} onClick={() => applyLeadFilters(() => setAppliedStatus((current) => current === stage ? "All" : stage))}>
+                  <span>{stage === "All" ? "Total Leads" : prospectStatusLabel(stage)}</span><strong>{statusCounts[stage]}</strong>
+                </button>)}
+              </div>
+              <div className={styles.typeOverview} aria-label="Client type totals">
+                {clientTypes.map((type) => <button key={type} type="button" aria-pressed={clientType === type} onClick={() => applyLeadFilters(() => {
+                  const next = clientType === type ? "" : type;
+                  setClientType(next);
+                  setDraftClientType(next);
+                })}><span>{type}</span><strong>{clientTypeCounts[type]}</strong></button>)}
               </div>
             </div>
 
-            {missedNotifications.length > 0 && <div className={styles.missedNotifications} role="status"><strong>{missedNotifications.length} missed contact {missedNotifications.length === 1 ? "notification" : "notifications"}</strong><span>A contact time passed. Select the client name in the register to record the reason for review.</span></div>}
+            <form className={styles.toolbar} onSubmit={(event) => { event.preventDefault(); applySearch(); }}>
+              <label className={styles.searchField}><span>Search Leads</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, Lead ID, phone or location" /></label>
+              <div className={styles.monthFilter}>
+                <span id="prospect-months">Months</span>
+                <details ref={monthPicker}><summary aria-labelledby="prospect-months prospect-month-selection"><span id="prospect-month-selection">{draftMonths.length === allMonths.length ? "All Months" : draftMonths.length === 1 ? registerMonths.find(({ value }) => value === draftMonths[0])?.label : draftMonths.length ? draftMonths.length + " months selected" : "Select months"}</span></summary>
+                  <fieldset aria-label="Months">
+                    <label><input type="checkbox" checked={draftMonths.length === allMonths.length} onChange={(event) => setDraftMonths(event.target.checked ? allMonths : [])} />All Months</label>
+                    {registerMonths.map(({ value, label }) => <label key={value}><input type="checkbox" checked={draftMonths.includes(value)} onChange={(event) => {
+                      const checked = event.target.checked;
+                      setDraftMonths((current) => checked ? [...current, value] : current.filter((month) => month !== value));
+                    }} />{label}</label>)}
+                  </fieldset>
+                </details>
+              </div>
+              <label><span>Year</span><select value={draftYear} onChange={(event) => setDraftYear(event.target.value)}><option value="">All Years</option>{registerYears(myLeads.map(lead => lead.leadCreationDate)).map((option) => <option key={option}>{option}</option>)}</select></label>
+              <label><span>{CLIENT_TYPE_LABEL}</span><select value={draftClientType} onChange={(event) => setDraftClientType(event.target.value as LeadSiteType | "")}><option value="">All client types</option>{clientTypes.map((type) => <option key={type}>{type}</option>)}</select></label>
+              <button type="submit" className={styles.searchButton} disabled={!draftMonths.length}>Submit</button>
+              <button type="button" className={base.clearButton} onClick={clearFilters}>Clear</button>
+            </form>
 
-            <div className={styles.statusOverview} aria-label="Lead status totals">{kanbanStages.map((stage) => <button key={stage} type="button" aria-pressed={appliedStatus === stage} className={appliedStatus === stage ? styles.activeStatusCard : ""} onClick={() => applyLeadFilters(() => setAppliedStatus((current) => current === stage ? "All" : stage as LeadFilterStatus))}><span>{stage}</span><strong>{statusCounts[stage]}</strong></button>)}</div>
-            <div className={base.viewTabs} role="tablist" aria-label="My lead view">
-              {(["All My Leads", "Residential", "Commercial", "Need Attention"] as const).map((option) => (
-                <button key={option} type="button" role="tab" aria-selected={view === option} className={view === option ? base.activeTab : ""} onClick={() => applyLeadFilters(() => setView(option))}>
-                  {option}
-                </button>
-              ))}
-            </div>
 
-            <div className={styles.toolbar}>
-              <label className={`${base.searchField} ${styles.searchField}`}>
-                <span>Search My Leads</span>
-                <div><b>⌕</b><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, date, phone or location" /></div>
-              </label>
-              <RegisterPeriodSelects className={styles.dateField} month={draftMonth} year={draftYear} onMonth={setDraftMonth} onYear={setDraftYear} dates={myLeads.map(lead => lead.leadCreationDate)} />
-              <label className={styles.dateField}><span>Created From</span><input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} /></label>
-              <label className={styles.dateField}><span>Created To</span><input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} /></label>
-              <button type="button" className={styles.searchButton} onClick={applySearch}>⌕ Search Leads</button>
-              <button type="button" className={base.clearButton} onClick={clearFilters}>× Clear</button>
-            </div>
-
-            <div className={base.resultBar}>
-              <span><b>{filteredLeads.length}</b> allocated {filteredLeads.length === 1 ? "lead" : "leads"} shown</span>
-            </div>
+            </>}
 
             {organizerView === "book" ? <div className={styles.bookingView}>
-              <header><div><span>BOOK A MEETING</span><h3>Choose an Available Time.</h3><p>Booked times are blocked immediately so you can confirm a genuine opening while speaking with the client.</p></div><button type="button" disabled={bookingClientPending} onClick={() => { if (bookingClientPending) return; const lead = myLeads.find((item) => item.id === bookingLeadId); if (lead) openLead(lead); }}>← Back to Lead</button></header>
+              <header><h3>Book a Meeting</h3><button type="button" disabled={bookingClientPending || !bookingLeadId} onClick={() => { const lead = myLeads.find((item) => item.id === bookingLeadId); if (lead) openLead(lead); }}>← Back to Lead</button></header>
               <div className={styles.bookingControls}>
-                <label><span>Client</span><select aria-label="Client" value={bookingLeadId} onChange={(event) => changeBooking({ leadId: event.target.value })}>{myLeads.map((lead) => <option key={lead.id} value={lead.id}>{lead.clientName} · {lead.id}</option>)}</select></label>
+                <label><span>Client Name</span><select aria-label="Client Name" value={bookingLeadId} onChange={(event) => changeBooking({ leadId: event.target.value })}><option value="" disabled>Select a client</option>{myLeads.map((lead) => <option key={lead.id} value={lead.id}>{lead.clientName} · {lead.id}</option>)}</select></label>
                 <label><span>Meeting Date</span><input type="date" aria-label="Meeting Date" value={bookingDate} min={new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())} onChange={(event) => changeBooking({ date: event.target.value })} /></label>
               </div>
               <section className={styles.timeSlots} aria-label="Available meeting times">
-                {meetingTimes.map((time) => { const bookedBy = blockedMeetingSlots.get(time); return <button key={time} type="button" disabled={bookingClientPending || Boolean(bookedBy)} className={bookingTime === time ? styles.selectedTime : ""} onClick={() => setBookingTime(time)}><strong>{new Intl.DateTimeFormat("en-AU", { hour: "numeric", minute: "2-digit" }).format(new Date(`${bookingDate}T${time}:00`))}</strong><span>{bookedBy ? `Booked · ${bookedBy}` : "Available"}</span></button>; })}
+                {meetingTimes.map((time) => { const bookedBy = blockedMeetingSlots.get(time); return <button key={time} type="button" disabled={bookingClientPending || !bookingLeadId || Boolean(bookedBy)} className={bookingTime === time ? styles.selectedTime : ""} onClick={() => setBookingTime(time)}><strong>{new Intl.DateTimeFormat("en-AU", { hour: "numeric", minute: "2-digit" }).format(new Date(`${bookingDate}T${time}:00`))}</strong><span>{bookedBy ? `Booked · ${bookedBy}` : "Available"}</span></button>; })}
               </section>
-              <footer><span>{bookingTime ? `${myLeads.find((lead) => lead.id === bookingLeadId)?.clientName} · ${dateFormatter.format(new Date(`${bookingDate}T00:00:00`))} at ${bookingTime}` : "Select an available time to continue."}</span><button type="button" disabled={bookingClientPending || !bookingTime} onClick={bookMeeting}>Confirm Meeting</button></footer>
-            </div> : organizerView === "meetings" ? <div className={styles.meetingsView}>
-              <div className={styles.meetingsHeading}><div><span>Upcoming Meetings</span><h3>Know Who You Are Speaking With Next.</h3></div></div>
-              <div className={styles.meetingTabs} role="tablist" aria-label="Meeting timeframe">
-                {([ ["next-day", "Next Day"], ["next-7", "Next 7 Days"], ["next-14", "Next 14 Days"], ["end-month", "End of Month"] ] as [MeetingRange, string][]).map(([range, label]) => <button key={range} type="button" role="tab" aria-selected={meetingRange === range} className={meetingRange === range ? styles.activeMeetingTab : ""} onClick={() => applyLeadFilters(() => setMeetingRange(range))}>{label}</button>)}
+              <footer><span>{bookingTime && bookingLeadId ? `${myLeads.find((lead) => lead.id === bookingLeadId)?.clientName} · ${dateFormatter.format(new Date(`${bookingDate}T00:00:00`))} at ${bookingTime}` : bookingLeadId ? "Select an available time to continue." : "Select a client to continue."}</span><button type="button" disabled={bookingClientPending || !bookingLeadId || !bookingTime} onClick={bookMeeting}>Confirm Meeting</button></footer>
+            </div> : organizerView === "queue" ? <div className={styles.queueDashboard} role="region" aria-label="Work Queue">
+              <div className={styles.queueOverview}>
+                <section className={styles.queueTotal} aria-label="Total Actions">
+                  <h3>Total Actions</h3><strong>{pendingActionRows.length + completedActionRows.length}</strong>
+                </section>
+                <section className={styles.queueTotal} aria-label="Actions to Complete">
+                  <h3>Actions to Complete</h3><strong>{pendingActionRows.length}</strong>
+                </section>
               </div>
-              <div className={styles.meetingList}>
-                {upcomingMeetings.map((lead) => <article key={lead.id}>
-                  <time>{dateTimeFormatter.format(new Date(lead.bookDateTime!))}</time>
-                  <div><Link href={`/client-profile?leadId=${lead.id}`}>{lead.clientName}</Link><span>{lead.contact} · {lead.leadSource}</span></div>
-                  <p>{lead.leadNotes}</p>
-                  <strong>{lead.nextAction}</strong>
-                  <Link className={styles.openActivityButton} href={`/client-profile?leadId=${lead.id}&activity=open`}>Open Activity Log →</Link>
-                </article>)}
-                {!upcomingMeetings.length && <div className={base.emptyState}><strong>No meetings in this period.</strong><span>Choose a wider meeting timeframe or check the Calendar.</span></div>}
-              </div>
-            </div> : organizerView === "calendar" ? <div className={styles.calendarView}>
-              <div className={styles.calendarReturnRow}><button type="button" className={styles.returnToClient} onClick={() => { if (hostedReview) return navigateHosted(); setOrganizerView("list"); window.history.replaceState(null, "", leadWorkspaceHref()); }}>← Back to Lead Management</button><span>Return to the lead register.</span></div>
-              <div className={styles.calendarHeading}><div><span>Grid Calendar</span><h3>{new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric" }).format(new Date(`${bookingDate.slice(0, 7)}-01T00:00:00`))}</h3></div><p><b>Google Calendar sync point</b> · Booked leads appear here and will sync when the approved connection is enabled.</p></div>
-              <div className={styles.calendarWeekdays}>{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => <span key={day}>{day}</span>)}</div>
-              <div className={styles.calendarGrid}>
-                {calendarDays.map((day, index) => {
-                  if (!day) return <div key={`blank-${index}`} className={styles.calendarBlank} />;
-                  const dayLeads = bookedLeads.filter((lead) => {
-                    const booked = new Date(lead.bookDateTime!);
-                    return booked.getFullYear() === day.getFullYear() && booked.getMonth() === day.getMonth() && booked.getDate() === day.getDate();
-                  });
-                  return <section key={day.toISOString()} className={dayLeads.length ? styles.calendarDayBooked : ""}>
-                    <time>{day.getDate()}</time>
-                    {dayLeads.map((lead) => <article key={lead.id}>
-                      <span>{new Intl.DateTimeFormat("en-AU", { hour: "numeric", minute: "2-digit" }).format(new Date(lead.bookDateTime!))}</span>
-                      <button type="button" onClick={() => openLead(lead)}>{lead.clientName}</button>
-                      <Link href={`/client-profile?leadId=${lead.id}&activity=open`}>Activity</Link>
-                    </article>)}
-                  </section>;
-                })}
-              </div>
-            </div> : organizerView === "kanban" ? <>
-              <div className={styles.kanbanArchiveControl}><span>Earlier completed leads stay saved.</span><label>Bring back stage <select aria-label="Bring back stage" value={kanbanClosedView} onChange={(event) => {
-                const next = event.target.value as KanbanClosedView;
-                applyLeadFilters(() => { setKanbanClosedView(next); setAppliedStatus("All"); });
-              }}><option value="current">Current month only</option><option value="Qualified">Qualified history</option><option value="Nurture">Nurture history</option><option value="Rejected">Rejected history</option><option value="all">All history</option></select></label></div>
-              <CrmScrollArea className={styles.kanbanWrap} aria-label="Lead approval Kanban">
-              {kanbanStages.map((stage) => {
-                const stageLeads = filteredLeads.filter((lead) => repStatus(lead.leadStatus) === stage && (stage === "New Lead" || stage === "Working On It" || isCurrentStageMonth(lead) || kanbanClosedView === "all" || kanbanClosedView === stage));
-                return <section key={stage} className={`${styles.kanbanColumn} ${stage === "Rejected" ? styles.rejectedColumn : ""} ${keyLeadStatuses.has(stage) ? styles.keyStageColumn : ""}`}>
-                  <header><span>{stage}</span><b>{stageLeads.length}</b></header>
-                  <div>
-                    {stageLeads.map((lead) => <article key={lead.id} className={lead.bookDateTime ? styles.bookedCard : ""}>
-                      {lead.bookDateTime && <span className={styles.bookedBadge}>▦ Booked</span>}
-                      <button type="button" className="crm-record-name" onClick={() => openLead(lead)}>{lead.clientName}</button>
-                      <small>{lead.id} · {lead.siteType}</small>
-                      <a href={`tel:${lead.contact}`}>{lead.contact}</a>
-                      <p>{lead.leadNotes}</p>
-                      <dl><div><dt>Source</dt><dd>{lead.leadSource}</dd></div><div><dt>Bill Amount</dt><dd>{lead.billAmount !== undefined ? `$${lead.billAmount.toLocaleString("en-AU")}` : "Not Given"}</dd></div><div><dt>Documents Given</dt><dd>{lead.documentsGiven ?? 0}</dd></div></dl>
-                      <strong>{lead.nextAction}</strong>
-                      {stage === "Working On It" && Boolean(lead.callAttempt) && <small>Call {lead.callAttempt} of 10</small>}
 
-                      <label><span>Move Stage</span><select value={repStatus(lead.leadStatus)} onChange={(event) => moveLead(lead.id, event.target.value as LeadStatus)}>{kanbanStages.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
-                    </article>)}
-                    {!stageLeads.length && <p className={styles.emptyColumn}>No leads</p>}
-                  </div>
-                </section>;
-              })}
-            </CrmScrollArea></> : <>
+              <div className={styles.actionMetrics} role="group" aria-label="Action filters">
+                {actionCategories.map((category) => <button key={category} type="button" aria-pressed={queueCategory === category}
+                  onClick={() => setQueueCategory((current) => current === category ? null : category)}>
+                  <span>{category}</span><strong>{pendingActionRows.filter(({ section }) => section === category).length}</strong>
+                </button>)}
+              </div>
+
+              <div className={styles.queueGrid}>
+                <section className={styles.queuePanel} aria-label={completedActionsPanel}>
+                  <header><h3>{completedActionsPanel}<small>Today</small></h3><strong>{completedActionRows.length}</strong></header>
+                  <div className={styles.queuePreview}><QueueLeadTable label={completedActionsPanel} entries={completedActionRows.slice(0, queuePreviewLimit)} onOpenLead={openLead} /></div>
+                  {completedActionRows.length > queuePreviewLimit && <footer><button type="button" className={styles.boardAction} aria-haspopup="dialog" onClick={() => setOpenQueuePanel(completedActionsPanel)}>View all {completedActionRows.length} completed actions</button></footer>}
+                </section>
+
+                <section className={styles.queuePanel} aria-label={pendingActionsPanel}>
+                  <header>
+                    <h3>{pendingActionsPanel}{queueCategory && <small>{queueCategory}</small>}</h3>
+                    {queueCategory && <button type="button" className={styles.boardAction} onClick={() => setQueueCategory(null)}>All Actions</button>}
+                    <strong>{dueActionRows.length}</strong>
+                  </header>
+                  <div className={styles.queuePreview}><QueueLeadTable label={pendingActionsPanel} entries={dueActionRows.slice(0, queuePreviewLimit)} onOpenLead={openLead} /></div>
+                  {dueActionRows.length > queuePreviewLimit && <footer><button type="button" className={styles.boardAction} aria-haspopup="dialog" onClick={() => setOpenQueuePanel(pendingActionsPanel)}>View all {dueActionRows.length} pending actions</button></footer>}
+                </section>
+              </div>
+            </div> : <section className={styles.frontRegister} aria-label="Lead register">
               <CrmScrollArea className={`crm-register-grid ${styles.leadRegister}`} role="table" aria-label="My lead register">
-              <div className={`crm-register-heading ${styles.leadRegisterHead}`} role="row"><span>Client Name / Contact</span><span>Lead Status</span><span>Lead Source</span><span>Creation Log</span><span>Last Update</span></div>
+              <div className={`crm-register-heading ${styles.leadRegisterHead}`} role="row">{["Client Name", "Lead ID", "Lead Status", "Lead Source", "Creation Log", "Last Update"].map((label) => <span role="columnheader" key={label}>{label}</span>)}</div>
               {filteredLeads.map((lead) => {
                 const lastSavedAt = lead.lastUpdatedAt || lead.statusChangedAt || lead.leadCreationDate;
                 const latestMiss = missedReviews.filter((item) => item.leadId === lead.id).sort((a, b) => Date.parse(b.detectedAt) - Date.parse(a.detectedAt))[0];
                 const latestUpdate = getLeadLatestUpdate(lastSavedAt, latestMiss?.detectedAt);
                 return <article key={lead.id} role="row" className={lead.bookDateTime ? styles.bookedLeadRow : ""}>
-                <div className={styles.leadClientCell}><div className={styles.leadIdentity}><button type="button" className="crm-record-name" onClick={() => openLead(lead)} title={lead.clientName}>{lead.clientName}</button><small>{lead.id} · {leadLocation(lead)}</small></div><div className={styles.leadContactIcons}><a href={`tel:${lead.contact}`} aria-label={`Call ${lead.clientName}`} title="Call">☎</a><a href={contactHref(lead.contact, "sms")} aria-label={`SMS ${lead.clientName}`} title="SMS">▣</a>{lead.email ? <a href={`mailto:${lead.email}`} aria-label={`Email ${lead.clientName}`} title="Email">✉</a> : <span title="Email not recorded">✉</span>}<a href={contactHref(lead.contact, "whatsapp")} aria-label={`WhatsApp ${lead.clientName}`} title="WhatsApp">◉</a></div></div>
-                <span className={styles.leadStatusBadge}>{repStatus(lead.leadStatus)}{Boolean(lead.callAttempt) && repStatus(lead.leadStatus) === "Working On It" ? ` · Call ${lead.callAttempt}` : ""}</span>
-                <span className={styles.leadSourceBadge} title={lead.leadSource}>{lead.leadSource}</span>
-                <time className={styles.leadDate}>{fullDateTime.format(new Date(lead.leadCreationDate))}</time>
-                <div className={styles.latestUpdate}>{latestUpdate.missed ? <span className={`${styles.leadDate} ${styles.latestMissed}`}>Missed contact time</span> : <time className={styles.leadDate}>{fullDateTime.format(new Date(latestUpdate.at))}</time>}</div>
+                <div role="cell" className={styles.leadClientCell}>
+                  <button type="button" className="crm-record-name" onClick={() => openLead(lead)} title={lead.clientName}>{lead.clientName}</button>
+                  <div className={styles.leadContactIcons}>
+                    {lead.contact ? <a href={"tel:" + lead.contact} aria-label={"Call " + lead.clientName} title="Phone">☎</a> : <span title="Phone not recorded">☎</span>}
+                    {lead.email ? <a href={"mailto:" + lead.email} aria-label={"Email " + lead.clientName} title="Email">✉</a> : <span title="Email not recorded">✉</span>}
+                    {lead.location?.trim() ? <a href={"https://www.google.com/maps/search/?" + new URLSearchParams({ api: "1", query: lead.location.trim() })} target="_blank" rel="noreferrer" aria-label={"Location for " + lead.clientName} title={leadLocation(lead)}>⌖</a> : <span title="Location not recorded">⌖</span>}
+                  </div>
+                </div>
+                <span role="cell">{lead.id}</span>
+                <span role="cell"><span className={styles.leadStatusBadge}>{prospectStatusLabel(lead.leadStatus)}</span></span>
+                <span role="cell"><span className={styles.leadSourceBadge} title={lead.leadSource}>{lead.leadSource}</span></span>
+                <span role="cell"><time className={styles.leadDate}>{fullDateTime.format(new Date(lead.leadCreationDate))}</time></span>
+                <div role="cell">{latestUpdate.missed ? <span className={`${styles.leadDate} ${styles.latestMissed}`}>Missed contact time</span> : <time className={styles.leadDate}>{fullDateTime.format(new Date(latestUpdate.at))}</time>}</div>
               </article>})}
               {!filteredLeads.length && <div className={base.emptyState}><strong>No leads match this search.</strong><span>Clear the filters and try again.</span></div>}
-            </CrmScrollArea></>}
+            </CrmScrollArea></section>}
             </>}
           </section>
 
-          <section className={base.scopeNote}>
-            <div><span>Simple by Design</span><strong>Everything here helps you contact the client.</strong></div>
-            <p>This page stays focused on your allocated clients, contact details, lead notes, source, timing and the next action.</p>
-          </section>
+          {openQueuePanel && <QueuePanelDialog title={openQueuePanel} entries={queuePanelRows} onClose={() => setOpenQueuePanel(null)} onOpenLead={openLead} />}
+
+          {pendingStatus && pendingLead && <LeadStatusReview
+            clientName={pendingLead.clientName}
+            change={pendingStatus}
+            onCancel={() => setPendingStatus(null)}
+            onConfirm={() => {
+              if (repStatus(pendingLead.leadStatus) === pendingStatus.from) moveLead(pendingLead.id, pendingStatus.to);
+              setPendingStatus(null);
+            }}
+          />}
         </div>
       </section>
     </main>
   );
 }
 
-function LeadWorkView({ lead, entries, missedReview, missReasonDraft, callDraft, callOutcome, noteDraft, nextActionDraft, followUpDraft, message, onMissReasonChange, onSaveMissReason, onCallChange, onCallOutcomeChange, onSaveCall, onNoteChange, onNextActionChange, onFollowUpChange, onSave, onStatusChange, onBook }: {
-  lead: LeadSummary; entries: LeadWorkEntry[]; missedReview: MissedContactReview | null; missReasonDraft: string; callDraft: number; callOutcome: string; noteDraft: string; nextActionDraft: string; followUpDraft: string; message: string;
+function QueueLeadTable({ label, entries, onOpenLead }: {
+  label: string;
+  entries: QueueTableRow[];
+  onOpenLead: (lead: LeadSummary, missedReviewId?: string) => void;
+}) {
+  return <CrmScrollArea className={styles.queueScroll} aria-label={label + " leads"}>
+    <table className="crm-front-register">
+      <thead><tr><th scope="col">Client Name</th><th scope="col">{label === completedActionsPanel ? "Completed Action" : label === missedPanel ? "Review Status" : "Next Action"}</th></tr></thead>
+      <tbody>
+        {entries.map(({ id, lead, action, at, missedReviewId }) => <tr key={id ?? lead?.id}>
+          <th scope="row">{lead ? <>
+            <button type="button" className="crm-record-name" onClick={() => onOpenLead(lead, missedReviewId)} title={lead.clientName}>{lead.clientName}</button>
+            <small>{prospectStatusLabel(lead.leadStatus)}</small>
+          </> : "Client record unavailable"}</th>
+          <td><span title={action}>{action}</span>{at && <time dateTime={at} title={fullDateTime.format(new Date(at))}>{fullDateTime.format(new Date(at))}</time>}</td>
+        </tr>)}
+        {entries.length === 0 && <tr><td colSpan={2}>{label === completedActionsPanel ? "No actions recorded today." : label === pendingActionsPanel ? "No pending actions in this group." : "No leads in this section."}</td></tr>}
+      </tbody>
+    </table>
+  </CrmScrollArea>;
+}
+
+function QueuePanelDialog({ title, entries, onClose, onOpenLead }: {
+  title: string;
+  entries: QueueTableRow[];
+  onClose: () => void;
+  onOpenLead: (lead: LeadSummary, missedReviewId?: string) => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { dialog.current?.showModal(); }, []);
+
+  return <dialog ref={dialog} className={styles.queueDialog} aria-labelledby="queue-panel-title" onClose={onClose}>
+    <header>
+      <h2 id="queue-panel-title">{title}</h2>
+      <button type="button" className={styles.boardAction} onClick={() => dialog.current?.close()}>Close</button>
+    </header>
+    {title === missedPanel && <p>Submitting a reason clears your pending notification. The reason and management review stay in this history.</p>}
+    <QueueLeadTable label={title} entries={entries} onOpenLead={onOpenLead} />
+  </dialog>;
+}
+
+function LeadStatusReview({ clientName, change, onCancel, onConfirm }: {
+  clientName: string;
+  change: PendingStatus;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [reviewed, setReviewed] = useState(false);
+  useEffect(() => { dialog.current?.showModal(); }, []);
+
+  return <dialog ref={dialog} className={styles.statusDialog} aria-labelledby="lead-status-review" onClose={onCancel}>
+    <h2 id="lead-status-review">{reviewed ? "Confirm status change" : "Review status change"}</h2>
+    <p>{clientName}</p>
+    <dl><div><dt>Current Lead Status</dt><dd>{prospectStatusLabel(change.from)}</dd></div><div><dt>New Lead Status</dt><dd>{prospectStatusLabel(change.to)}</dd></div></dl>
+    <div className={styles.statusDialogActions}>
+      <button type="button" onClick={onCancel}>Cancel</button>
+      {reviewed ? <button type="button" key="confirm" onClick={onConfirm}>Confirm status change</button>
+        : <button type="button" key="review" onClick={() => setReviewed(true)}>Continue to confirmation</button>}
+    </div>
+  </dialog>;
+}
+
+function LeadWorkView({ lead, entries, missedReview, missReasonDraft, callDraft, callOutcome, noteDraft, nextActionDraft, followUpDraft, followUpDateOnly, message, onMissReasonChange, onSaveMissReason, onCallChange, onCallOutcomeChange, onSaveCall, onNoteChange, onNextActionChange, onFollowUpChange, onFollowUpModeChange, onSave, onStatusChange, onBook }: {
+  lead: LeadSummary; entries: LeadWorkEntry[]; missedReview: MissedContactReview | null; missReasonDraft: string; callDraft: number; callOutcome: string; noteDraft: string; nextActionDraft: string; followUpDraft: string; followUpDateOnly: boolean; message: string;
   onMissReasonChange: (value: string) => void; onSaveMissReason: () => void; onCallChange: (value: number) => void; onCallOutcomeChange: (value: string) => void; onSaveCall: () => void;
-  onNoteChange: (value: string) => void; onNextActionChange: (value: string) => void; onFollowUpChange: (value: string) => void;
+  onNoteChange: (value: string) => void; onNextActionChange: (value: string) => void; onFollowUpChange: (value: string) => void; onFollowUpModeChange: (dateOnly: boolean) => void;
   onSave: () => void; onStatusChange: (value: LeadStatus) => void; onBook: () => void;
 }) {
   return <div className={styles.leadWork}>
-    <header className={styles.leadWorkHeader}><div><span>LEAD WORKSPACE</span><h2>{lead.clientName}</h2><p>Created {fullDate.format(new Date(lead.leadCreationDate))} · {lead.leadSource}</p></div><strong>{repStatus(lead.leadStatus)}</strong></header>
+
     <nav className={styles.leadWorkLinks} aria-label="Lead actions">
-      <a href={`tel:${lead.contact}`} title="Call">☎ Call</a>
-      <a href={contactHref(lead.contact, "sms")} title="SMS">▣ SMS</a>
+      {lead.contact && <><a href={`tel:${lead.contact}`} title="Call">☎ Call</a>
+      <a href={`sms:${lead.contact}`} title="SMS">▣ SMS</a></>}
       {lead.email && <a href={`mailto:${lead.email}`} title="Email">✉ Email</a>}
-      <a href={contactHref(lead.contact, "whatsapp")} title="WhatsApp">◉ WhatsApp</a>
       <Link href={`/client-profile?leadId=${encodeURIComponent(lead.id)}&from=rep-leads`}>◆ Client Profile</Link>
       <button type="button" onClick={onBook}>▦ Book in Calendar</button>
     </nav>
     <div className={styles.leadWorkGrid}>
       <section className={styles.leadWorkMain}>
-        <header><span>WORK THIS LEAD</span><h3>Record the conversation and next step.</h3></header>
+        <header><h3>Lead Update</h3></header>
         <div className={styles.leadWorkFields}>
-          <label><span>Lead Status</span><select value={repStatus(lead.leadStatus)} onChange={(event) => onStatusChange(event.target.value as LeadStatus)}>{kanbanStages.map((stage) => <option key={stage}>{stage}</option>)}</select></label>
+          <label><span>Lead Status</span><select value={repStatus(lead.leadStatus)} onChange={(event) => onStatusChange(event.target.value as LeadStatus)}>{leadStages.map((stage) => <option key={stage} value={stage}>{prospectStatusLabel(stage)}</option>)}</select></label>
           <label><span>Next Action</span><input value={nextActionDraft} onChange={(event) => onNextActionChange(event.target.value)} placeholder="What needs to happen next?" /></label>
-          <label><span>Follow-up Date &amp; Time</span><input type="datetime-local" value={followUpDraft} onChange={(event) => onFollowUpChange(event.target.value)} /></label>
+          <div className={styles.followUpField}>
+            <label><span>{followUpDateOnly ? "Follow-up Date" : "Follow-up Date & Time"}</span><input type={followUpDateOnly ? "date" : "datetime-local"} value={followUpDateOnly || followUpDraft.includes("T") ? followUpDraft : ""} onChange={(event) => onFollowUpChange(event.target.value)} /></label>
+            <label><input type="checkbox" checked={followUpDateOnly} onChange={(event) => onFollowUpModeChange(event.target.checked)} />Date only · by 8:00 pm Sydney time</label>
+          </div>
         </div>
-        {repStatus(lead.leadStatus) === "Working On It" && <div className={styles.callWork}><div><span>CALL PROGRESS</span><strong>Working On It</strong><small>Call number is tracked here; the lead status stays Working On It.</small></div><label>Call <select value={callDraft} onChange={(event) => onCallChange(Number(event.target.value))}>{Array.from({ length: 10 }, (_, index) => index + 1).map((attempt) => <option key={attempt} value={attempt} disabled={attempt !== (lead.callAttempt ?? 0) + 1}>Call {attempt}</option>)}</select></label><label>Outcome <select value={callOutcome} onChange={(event) => onCallOutcomeChange(event.target.value)}><option>No answer</option><option>Left message</option><option>Spoke with client</option></select></label><button type="button" disabled={(lead.callAttempt ?? 0) >= 10} onClick={onSaveCall}>Save Call</button></div>}
+        {repStatus(lead.leadStatus) === "Working On It" && <div className={styles.callWork}><div><span>CALL PROGRESS</span><strong>Lead Follow Up</strong></div><label>Call <select value={callDraft} onChange={(event) => onCallChange(Number(event.target.value))}>{Array.from({ length: 10 }, (_, index) => index + 1).map((attempt) => <option key={attempt} value={attempt} disabled={attempt !== (lead.callAttempt ?? 0) + 1}>Call {attempt}</option>)}</select></label><label>Outcome <select value={callOutcome} onChange={(event) => onCallOutcomeChange(event.target.value)}><option>No answer</option><option>Left message</option><option>Spoke with client</option></select></label><button type="button" disabled={(lead.callAttempt ?? 0) >= 10} onClick={onSaveCall}>Save Call</button></div>}
         <label className={styles.leadNoteField}><span>Conversation Notes / Summary</span><textarea value={noteDraft} onChange={(event) => onNoteChange(event.target.value)} placeholder="What did the client say? Record their needs, questions and your next commitment." /></label>
         <div className={styles.leadSaveRow}><p role="status">{message || "A saved note becomes part of this lead’s history."}</p><button type="button" onClick={onSave}>Save Lead Update</button></div>
-        {repStatus(lead.leadStatus) === "Qualified" && <div className={styles.qualifiedNotice}><strong>Qualified prospect</strong><span>This client is ready for Deal Management. Proposal, design and pricing work starts there.</span><Link href="/deals">Open Deals →</Link></div>}
-        <section className={styles.leadHistory}><header><span>LEAD HISTORY</span><h3>Latest updates first</h3></header>{entries.length ? entries.map((entry) => <article key={entry.id} className={entry.kind === "Missed Deadline" ? styles.missedHistoryEntry : ""}><time>{fullDateTime.format(new Date(entry.createdAt))}</time><strong>{entry.kind === "Missed Deadline" ? "Missed contact time" : entry.kind}</strong><div><p>{entry.detail}</p>{entry.kind === "Missed Deadline" && missedReview?.status === "Reason needed" && entry.detail.includes(fullDateTime.format(new Date(missedReview.dueAt))) && <div className={styles.missedReasonInline}><textarea value={missReasonDraft} onChange={(event) => onMissReasonChange(event.target.value)} placeholder="Why was this contact time missed?" aria-label="Reason for missed contact" /><button type="button" onClick={onSaveMissReason}>Send Reason for Review</button></div>}</div></article>) : <p className={styles.emptyHistory}>No updates saved yet. The original lead summary is shown alongside.</p>}</section>
+        {repStatus(lead.leadStatus) === "Qualified" && <div className={styles.qualifiedNotice}><strong>Qualified prospect</strong><span>This client is ready for Deal Source.</span><Link href={"/deals?" + new URLSearchParams({ rep: lead.leadOwner })}>Open Deal Source →</Link></div>}
+        {missedReview && <section className={styles.missedReasonInline} aria-label="Missed contact reason">
+          <strong>Missed contact time</strong>
+          <time dateTime={missedReview.dueAt}>{fullDateTime.format(new Date(missedReview.dueAt))}</time>
+          {missedReview.lateContactAt && <span>Client reached {lateContactDelay(missedReview.dueAt, missedReview.lateContactAt)} · {fullDateTime.format(new Date(missedReview.lateContactAt))}</span>}
+          {missedReview.lateAttemptAt && !missedReview.lateContactAt && <span>Call attempted {lateContactDelay(missedReview.dueAt, missedReview.lateAttemptAt)} · {fullDateTime.format(new Date(missedReview.lateAttemptAt))}</span>}
+          <textarea value={missReasonDraft} onChange={(event) => onMissReasonChange(event.target.value)} placeholder="Why was this contact time missed?" aria-label="Reason for missed contact" />
+          <button type="button" onClick={onSaveMissReason}>Send Reason for Review</button>
+        </section>}
+        <section className={styles.leadHistory}><header><span>LEAD HISTORY</span><h3>Latest updates first</h3></header>{entries.length ? entries.map((entry) => <article key={entry.id} className={entry.kind === "Missed Deadline" ? styles.missedHistoryEntry : ""}><time>{fullDateTime.format(new Date(entry.createdAt))}</time><strong>{entry.kind === "Missed Deadline" ? "Missed contact time" : entry.kind}</strong><div><p>{entry.detail}</p></div></article>) : <p className={styles.emptyHistory}>No updates saved yet. The original lead summary is shown alongside.</p>}</section>
       </section>
-      <aside className={styles.leadWorkAside}><span>CLIENT SNAPSHOT</span><dl><div><dt>Phone</dt><dd>{lead.contact}</dd></div><div><dt>Email</dt><dd>{lead.email || "Not recorded"}</dd></div><div><dt>Location</dt><dd>{leadLocation(lead)}</dd></div><div><dt>{CLIENT_TYPE_LABEL}</dt><dd>{lead.siteType}</dd></div><div><dt>Lead Source</dt><dd>{lead.leadSource}</dd></div><div><dt>Next Action</dt><dd>{lead.nextAction || "Not set"}</dd></div><div><dt>Meeting</dt><dd>{lead.bookDateTime ? fullDateTime.format(new Date(lead.bookDateTime)) : "Not booked"}</dd></div></dl><div><span>LATEST LEAD SUMMARY</span><p>{lead.leadNotes || "No summary recorded."}</p></div></aside>
+      <aside className={styles.leadWorkAside}><span>CLIENT SNAPSHOT</span><dl><div><dt>Phone</dt><dd>{lead.contact || "Not recorded"}</dd></div><div><dt>Email</dt><dd>{lead.email || "Not recorded"}</dd></div><div><dt>Location</dt><dd>{leadLocation(lead)}</dd></div><div><dt>{CLIENT_TYPE_LABEL}</dt><dd>{lead.siteType}</dd></div><div><dt>Lead Source</dt><dd>{lead.leadSource}</dd></div><div><dt>Next Action</dt><dd>{lead.nextAction || "Not set"}</dd></div><div><dt>Meeting</dt><dd>{lead.bookDateTime ? fullDateTime.format(new Date(lead.bookDateTime)) : "Not booked"}</dd></div></dl><div><span>LATEST LEAD SUMMARY</span><p>{lead.leadNotes || "No summary recorded."}</p></div></aside>
     </div>
   </div>;
 }

@@ -5,6 +5,7 @@ import { readDealDraft, workLink, writeDealWork, type DealDashboardDraft } from 
 import { noteSections, parseNoteSection, repNoteLink, repPersonalWorkChanged, setRepNoteDone, setRepNoteImportant, type NoteSection } from "@/lib/rep-personal-work";
 import { RepCommissionsPanel } from "../rep-commissions/rep-commissions-panel";
 import { DealAction } from "./deal-action";
+import { MeetingReminderLog } from "./meeting-reminder-log";
 import { RepCalendar } from "./rep-calendar";
 import { RepOverview } from "./rep-overview";
 import { readRepDashboard, type DashboardNote, type DashboardTask, type RepDashboardData } from "./rep-dashboard-data";
@@ -89,6 +90,14 @@ export function RepWorkspace({rep, query}: {rep: string; query: string}) {
       for (const event of events) window.removeEventListener(event, refresh);
     };
   }, [rep]);
+  const nextMeetingReminder = snapshot?.meetingReminders.scheduled[0]?.at;
+  useEffect(() => {
+    if (!nextMeetingReminder) return;
+    const delay = Date.parse(nextMeetingReminder) - Date.now();
+    if (delay > 15_000) return;
+    const timer = window.setTimeout(() => setSnapshot(readRepDashboard(rep)), Math.max(0, delay));
+    return () => window.clearTimeout(timer);
+  }, [nextMeetingReminder, rep, snapshot?.now]);
   const openedFromDeal = origin?.mode === params.get("workspace");
   const now = snapshot?.now ?? 0;
   const tasks = snapshot?.tasks ?? [];
@@ -154,6 +163,7 @@ export function RepWorkspace({rep, query}: {rep: string; query: string}) {
     <h2>{tabs.find(item => item.view === tab)?.label ?? "Reminders"}</h2>
     {tab === "Overview" || tab === "Calendar" ? <div className={styles.calendarWorkspace}>
       <div id="rep-calendar"><RepCalendar key={calendarDate ?? "today"} now={now} rows={snapshot?.meetings ?? []} initialDay={calendarDate} /></div>
+      {snapshot && <MeetingReminderLog scheduled={snapshot.meetingReminders.scheduled} posted={snapshot.meetingReminders.posted} />}
       {tab === "Overview" && <section id="rep-reminders"><h3>Reminders</h3>{upcoming.map(r => <article key={r.id}><div><Link href={workLink(r)}>{r.client}</Link><p>{displayDate(r.reminder!) + " · " + r.action}</p></div></article>)}{!upcoming.length && <p>No deal reminders set.</p>}</section>}
     </div> : tab === "Notifications" ? <>
       <section id="rep-notifications"><h3>System notifications</h3><Link href={inbox}>Open inbox →</Link>

@@ -137,15 +137,19 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 
 ## Rep Lead Workspace
 
-**Review status:** Locked for the rep lead register and focused lead workspace on 10 November 2026. The integration work listed below remains open.
+**Review status:** Prospect Source is locked as of 28 December 2026. The approved November handover below is historical where the current rules differ. Production scheduling, persistence and access integration remain open.
+
+- List View uses the compact register, canonical status labels, lead-name navigation, and Search Leads with Months, Year, Client Type, Submit and Clear.
+- Work Queue replaces the rep Kanban. Use Total Actions, Actions to Complete, six count filters (Overdue, Due Today, New Prospects, Upcoming, Active Leads and Pending Notifications), Actions Completed Today, and Actions Pending. Preview five rows and open longer lists separately.
+- Timed calls have a 30-minute window from the booked time. Date-only contacts have until 8:00 pm Australia/Sydney. An attempt logged inside the window prevents a missed-contact alert. Upcoming Meetings shows the reminder log with reminders 15 minutes before and at the booked time or date-only cutoff.
+- Preserve the original missed deadline, the rep's reason, any late attempt or successful contact, and the elapsed delay. The management Rep Performance report shows overdue actions, missed notifications and late contacts. The manager response in Approvals is deferred.
 
 **Approved rep lead handover (10 November 2026):** The rep register and focused lead workspace use five top-level statuses: `New Lead`, `Working On It`, `Qualified`, `Nurture` and `Rejected`. A rep sees only their allocated or self-created leads. The register shows client/contact, boxed status and source, full Australian creation date, Latest Update and View Lead; its long list scrolls independently. Saved notes, status changes, meetings and missed deadlines feed newest-first lead history. Each missed deadline generates only one event and one management review item. When a miss is the latest update, the register shows only `Missed contact time` in red with no adjacent timestamp; the timestamp remains in history and management review. Created and Latest Update use the same regular type treatment. Only an explicitly Qualified lead enters Deals. Browser storage is a review prototype; shared persistence, server-side permissions, permanent IDs and connected notifications/calendar remain deployment work.
 
 | Rule | Status |
 | --- | --- |
 | A rep sees only leads allocated to that rep plus leads the rep creates through the approved self-generated/referral flow. | Approved |
-| The Rep Lead Workspace provides List, Kanban, Calendar, Upcoming Meetings and Book a Meeting views over the same lead records. | Approved |
-| The Kanban stages are `New Lead`, `Attempt 1`, `Attempt 2`, `Attempt 3`, `Attempt 4`, `Attempted 5+`, `Contacted`, `Call Back 1`, `Call Back 2`, `Call Back 3`, `Call Back 4+`, `Nurture`, `Approved` and `Rejected`. Moving a card changes the lead's current status and must create an auditable status event in production. | Approved |
+| Prospect Source provides List View and Work Queue. The Calendar shortcut opens Central View, and reps book from the lead workspace. | Approved |
 | `New Lead`, `Approved`, `Contacted`, `Nurture` and `Rejected` are displayed in bold uppercase wherever they act as key status labels. | Approved |
 | Meetings use available half-hour slots from 8:00 AM through 7:00 PM. A booked slot is blocked from reuse and the booking appears consistently in the lead record, Calendar and Upcoming Meetings. | Approved |
 | A lead with a booked meeting is highlighted in Yello across the operational lead views. | Approved |

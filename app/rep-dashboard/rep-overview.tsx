@@ -5,6 +5,7 @@ import Link from "@/components/review-link";
 import { getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
 import type { DealStage } from "@/lib/preview-deals";
 import { getRepClosedComms } from "../rep-commissions/rep-commissions-panel";
+import { MeetingReminderLog } from "./meeting-reminder-log";
 import { RepPerformance } from "./rep-performance";
 import type { RepDashboardData } from "./rep-dashboard-data";
 import styles from "./rep-overview.module.css";
@@ -20,13 +21,14 @@ const previewSize = 3;
 
 type PreviewRow = { id: string; title: string; subtitle: string; href?: string; detail?: string };
 
-function PreviewPanel({ title, href, action = "View all", rows, empty, count }: {
+function PreviewPanel({ title, href, action = "View all", rows, empty, count, children }: {
   title: string;
   href: string;
   action?: string;
   rows: PreviewRow[];
   empty: string;
   count?: boolean;
+  children?: ReactNode;
 }) {
   return <section className={styles.previewPanel}>
     <header><h3>{title}{count && <span className={styles.count}> {rows.length}</span>}</h3><Link href={href}>{action}<span aria-hidden="true"> →</span></Link></header>
@@ -35,6 +37,7 @@ function PreviewPanel({ title, href, action = "View all", rows, empty, count }: 
         : <div className={styles.rowText}><strong>{row.title}</strong><span>{row.subtitle}</span></div>}
       {row.detail && <small>{row.detail}</small>}
     </li>)}</ul> : <p className={styles.empty}>{empty}</p>}
+    {children}
   </section>;
 }
 
@@ -82,7 +85,7 @@ export function RepOverview({ rep, snapshot }: { rep: string; snapshot?: RepDash
 
   if (!ready) return <p className={styles.empty} role="status">Loading your sales overview…</p>;
 
-  const { deals, prospects, notifications, now, tasks, notes, meetings, approvals } = snapshot;
+  const { deals, prospects, notifications, now, tasks, notes, meetings, meetingReminders, approvals } = snapshot;
   const repQuery = `rep=${encodeURIComponent(rep)}`;
   const workspace = (tab: string, extra: Record<string, string> = {}) =>
     "/rep-dashboard?" + new URLSearchParams({ workspace: tab, rep, ...extra });
@@ -102,14 +105,16 @@ export function RepOverview({ rep, snapshot }: { rep: string; snapshot?: RepDash
     { label: "Overall Comms Earned", amount: comms.earnedOverall, source: "Confirmed on all won deals", empty: "Awaiting confirmed Comms" },
   ];
   const upcoming = meetings.filter(item => !item.done && Date.parse(item.at) >= now)
-    .map(item => ({ ...item, detail: meetingDate.format(new Date(item.at)) }));
+    .map(item => ({ ...item, detail: meetingDate.format(new Date(item.at)) + (item.dateOnly ? " cutoff" : "") }));
   const calendarParams = upcoming.length ? { date: calendarDay.format(new Date(upcoming[0].at)) } : undefined;
 
   return <div className={styles.overview}>
     <Section title="Your Work">
       <PreviewPanel title="Quick Tasks" href={workspace("tasks")} action="Open My Tasks" rows={tasks.filter(item => !item.done)} empty="No open tasks or lead follow-ups." />
       <PreviewPanel title="Quick Notes" href={workspace("notes")} action="Open Notes" rows={notes} empty="No notes recorded yet." />
-      <PreviewPanel title="Upcoming Meetings" href={workspace("calendar", calendarParams)} action="Open calendar" rows={upcoming} empty="No future meetings are scheduled." />
+      <PreviewPanel title="Upcoming Meetings" href={workspace("calendar", calendarParams)} action="Open calendar" rows={upcoming} empty="No future meetings are scheduled.">
+        <MeetingReminderLog scheduled={meetingReminders.scheduled} posted={meetingReminders.posted} />
+      </PreviewPanel>
     </Section>
     <Section title="Notifications & Approvals">
       <PreviewPanel title="System Notifications" href={workspace("notifications")} action="Open notifications" rows={notifications.map(item => ({ ...item, subtitle: item.message }))} empty="No system notifications." />

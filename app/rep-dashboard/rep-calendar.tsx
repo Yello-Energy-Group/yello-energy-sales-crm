@@ -59,7 +59,7 @@ export function RepCalendar({ now, rows, initialDay }: { now: number; rows: read
     <section className={styles.agendaPanel} aria-label="Daily agenda">
       <header className={styles.deskHeading}><h3>{dayTitle.format(calendarDate(day))}</h3><span>Australia/Sydney</span></header>
       {agenda.length ? <ul className={styles.agendaList}>{agenda.map(event => <li key={event.id}>
-        <time dateTime={event.at}>{sydneyTime.format(new Date(event.at))}</time>
+        <time dateTime={event.at}>{event.dateOnly ? "By " : ""}{sydneyTime.format(new Date(event.at))}</time>
         <Link href={event.href}><strong>{event.title}</strong><span>{event.subtitle}</span></Link>
       </li>)}</ul> : <p className={styles.emptyDesk}>Nothing scheduled.</p>}
     </section>

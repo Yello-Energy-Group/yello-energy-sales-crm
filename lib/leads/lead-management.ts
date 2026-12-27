@@ -57,6 +57,7 @@ export type LeadSummary = {
   nextAction: string;
   statusChangedAt?: string;
   lastContactAt?: string;
+  lastCallAttemptAt?: string;
   contactDueAt?: string;
   contactScheduleSetAt?: string;
   callAttempt?: number;
@@ -112,38 +113,139 @@ export type LeadActionFlag = {
   reason: "Contact deadline required" | "Contact overdue" | "Contact scheduled" | "Activity completed" | "Lead resolved";
 };
 
+const sydneyWallTime = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Australia/Sydney",
+  year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+const contactWindowMs = 30 * 60_000;
+const closedLeadStatuses = new Set<LeadStatus>(["Approved", "Qualified", "Nurture", "Rejected"]);
+const dateOnlyPattern = /^\d{4}-\d{2}-\d{2}$/;
+
+export function isContactDateOnly(value: string) {
+  return dateOnlyPattern.test(value);
+}
+
+export function sydneyContactTime(value: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) {
+    return /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) ? Date.parse(value) : NaN;
+  }
+  for (const offset of ["+11:00", "+10:00"]) {
+    const instant = new Date(value + offset);
+    if (Number.isFinite(instant.getTime()) && sydneyWallTime.format(instant).replace(" ", "T") === value) return instant.getTime();
+  }
+  return NaN;
+}
+
+export type LeadContactWindow = {
+  scheduledFor: string;
+  startsAt: number;
+  endsAt: number;
+  booking: boolean;
+};
+
+export function leadContactWindows(lead: LeadSummary): LeadContactWindow[] {
+  const windows = new Map<number, LeadContactWindow>();
+  const add = (scheduledFor: string | undefined, booking: boolean) => {
+    if (!scheduledFor) return;
+    const dateOnly = isContactDateOnly(scheduledFor);
+    const startsAt = sydneyContactTime(dateOnly ? scheduledFor + "T00:00" : scheduledFor);
+    const endsAt = dateOnly ? sydneyContactTime(scheduledFor + "T20:00") : startsAt + contactWindowMs;
+    if (Number.isFinite(startsAt) && Number.isFinite(endsAt)) windows.set(startsAt, { scheduledFor, startsAt, endsAt, booking });
+  };
+  if (!closedLeadStatuses.has(lead.leadStatus)) {
+    add(lead.contactDueAt, false);
+    if (lead.appointmentType !== "Site Consultation") add(lead.bookDateTime, true);
+  }
+  return [...windows.values()];
+}
+
+export function leadContactWasAttempted(lead: LeadSummary, window: LeadContactWindow, recordedCalls: readonly number[] = []) {
+  const scheduledAt = Date.parse(lead.contactScheduleSetAt ?? lead.leadCreationDate);
+  const earliest = !window.booking && Number.isFinite(scheduledAt) ? Math.max(window.startsAt, scheduledAt) : window.startsAt;
+  return [Date.parse(lead.lastCallAttemptAt ?? ""), Date.parse(lead.lastContactAt ?? ""), ...recordedCalls]
+    .some((at) => at >= earliest && at <= window.endsAt);
+}
+
+export function missedLeadContactWindows(lead: LeadSummary, now: Date, recordedCalls: readonly number[] = []) {
+  return leadContactWindows(lead).filter((window) => window.endsAt <= now.getTime() && !leadContactWasAttempted(lead, window, recordedCalls));
+}
+
 export function hasMissedContactDeadline(lead: LeadSummary, now: Date): boolean {
-  if (!lead.contactDueAt) return false;
-  const dueAt = new Date(lead.contactDueAt).getTime();
-  if (!Number.isFinite(dueAt) || dueAt >= now.getTime()) return false;
-  const scheduledAt = new Date(lead.contactScheduleSetAt || lead.leadCreationDate).getTime();
-  const contactedAt = lead.lastContactAt ? new Date(lead.lastContactAt).getTime() : NaN;
-  return !(Number.isFinite(contactedAt) && contactedAt >= scheduledAt && contactedAt <= dueAt);
+  return missedLeadContactWindows(lead, now).length > 0;
 }
 
-export function getLeadActionFlag(lead: LeadSummary, now: Date): LeadActionFlag {
-  if (["Approved", "Qualified", "Rejected", "Nurture"].includes(lead.leadStatus)) {
-    return { needsAction: false, reason: "Lead resolved" };
-  }
+export function getLeadActionFlag(lead: LeadSummary, now: Date, recordedCalls: readonly number[] = []): LeadActionFlag {
+  if (closedLeadStatuses.has(lead.leadStatus)) return { needsAction: false, reason: "Lead resolved" };
 
-  if (!lead.contactDueAt) {
-    return { needsAction: true, reason: "Contact deadline required" };
-  }
-
-  const createdAt = new Date(lead.leadCreationDate).getTime();
-  const activityTimes = [lead.statusChangedAt, lead.lastContactAt]
-    .filter((value): value is string => Boolean(value))
-    .map((value) => new Date(value).getTime())
-    .filter((value) => value > createdAt);
-
-  if (activityTimes.length) {
-    return { needsAction: false, reason: "Activity completed" };
-  }
-
-  if (new Date(lead.contactDueAt).getTime() <= now.getTime()) {
-    return { needsAction: true, reason: "Contact overdue" };
-  }
-
-  return { needsAction: false, reason: "Contact scheduled" };
+  const open = leadContactWindows(lead).filter((window) => !(Date.parse(lead.lastContactAt ?? "") >= window.startsAt) && !leadContactWasAttempted(lead, window, recordedCalls));
+  if (open.some((window) => window.endsAt <= now.getTime())) return { needsAction: true, reason: "Contact overdue" };
+  if (open.length) return { needsAction: false, reason: "Contact scheduled" };
+  if (lead.lastContactAt || lead.lastCallAttemptAt || recordedCalls.length) return { needsAction: false, reason: "Activity completed" };
+  if (lead.bookDateTime && lead.appointmentType === "Site Consultation") return { needsAction: false, reason: "Contact scheduled" };
+  return { needsAction: true, reason: "Contact deadline required" };
 }
 
+const sydneyDay = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", dateStyle: "short" });
+
+export const workQueueSections = ["Overdue", "Due Today", "New Prospects", "Upcoming", "Active Leads"] as const;
+export type QueueSection = typeof workQueueSections[number];
+
+export type WorkQueueEntry = {
+  lead: LeadSummary;
+  section: QueueSection;
+  action: string;
+  at?: string;
+};
+
+export function buildLeadWorkQueue(leads: LeadSummary[], now: Date, recordedCalls: ReadonlyMap<string, readonly number[]> = new Map()): WorkQueueEntry[] {
+  const today = sydneyDay.format(now);
+  const currentTime = now.getTime();
+  const entries: WorkQueueEntry[] = [];
+
+  for (const lead of leads) {
+    if (closedLeadStatuses.has(lead.leadStatus)) continue;
+
+    const windows = leadContactWindows(lead).filter((window) => !(Date.parse(lead.lastContactAt ?? "") >= window.startsAt) && !leadContactWasAttempted(lead, window, recordedCalls.get(lead.id)));
+    const nextWindow = windows.sort((left, right) => left.endsAt - right.endsAt)[0];
+    const bookedAt = Date.parse(lead.bookDateTime ?? "");
+    const siteMeeting = lead.appointmentType === "Site Consultation" &&
+      (bookedAt >= currentTime || !(Date.parse(lead.contactScheduleSetAt ?? "") > bookedAt || Date.parse(lead.lastContactAt ?? "") >= bookedAt))
+      ? bookedAt : NaN;
+    const next = Math.min(nextWindow?.endsAt ?? Infinity, Number.isFinite(siteMeeting) ? siteMeeting : Infinity);
+    const firstContact = (lead.leadStatus === "New Lead" || lead.leadStatus === "Assigned") &&
+      !lead.lastContactAt && !lead.callAttempt;
+
+    if (next < Infinity) {
+      const at = new Date(next).toISOString();
+      const isSiteMeeting = siteMeeting === next;
+      const section = next <= currentTime ? "Overdue"
+        : sydneyDay.format(next) === today ? "Due Today"
+        : "Upcoming";
+      const action = isSiteMeeting ? (next <= currentTime ? "Review appointment" : "Meeting")
+        : nextWindow?.booking ? "Call client"
+        : lead.nextAction?.trim() || (firstContact ? "Make first contact" : "Follow up");
+      entries.push({ lead, at, section, action });
+      continue;
+    }
+
+    entries.push({ lead, section: firstContact ? "New Prospects" : "Active Leads", action: firstContact ? "Make first contact" : "Schedule follow-up" });
+  }
+
+  return entries.sort((left, right) =>
+    (left.at ? Date.parse(left.at) : Infinity) - (right.at ? Date.parse(right.at) : Infinity) ||
+    Date.parse(left.lead.leadCreationDate) - Date.parse(right.lead.leadCreationDate) ||
+    left.lead.clientName.localeCompare(right.lead.clientName));
+}
+
+export function lateContactDelay(dueAt: string, actionAt: string) {
+  const minutes = Math.max(1, Math.ceil((Date.parse(actionAt) - Date.parse(dueAt)) / 60_000));
+  if (minutes < 60) return minutes + (minutes === 1 ? " minute late" : " minutes late");
+  const hours = Math.floor(minutes / 60);
+  const remaining = minutes % 60;
+  return hours + (hours === 1 ? " hour" : " hours") + (remaining ? " " + remaining + " min" : "") + " late";
+}
+
+export function canLinkLateContact(dueAt: string, callAt: number, scheduledWindows: readonly LeadContactWindow[]) {
+  const cutoff = Date.parse(dueAt);
+  return cutoff < callAt && !scheduledWindows.some((window) => window.startsAt >= cutoff && window.startsAt <= callAt);
+}

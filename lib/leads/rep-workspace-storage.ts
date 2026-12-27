@@ -2,15 +2,15 @@ import type { LeadStatus, LeadSummary } from "./lead-management";
 
 export const REP_WORKSPACE_STORAGE_KEY = "yello-rep-lead-workspace-v1";
 
-export type StoredLeadWorkspace = Pick<LeadSummary, "id" | "clientName" | "contact" | "email" | "leadStatus" | "bookDateTime"> & Partial<Pick<LeadSummary, "leadOwner" | "leadNotes" | "nextAction" | "lastUpdatedAt" | "lastActivity" | "statusChangedAt" | "location" | "contactDueAt" | "contactScheduleSetAt" | "lastContactAt" | "callAttempt">>;
+export type StoredLeadWorkspace = Pick<LeadSummary, "id" | "clientName" | "contact" | "email" | "leadStatus" | "bookDateTime"> & Partial<Pick<LeadSummary, "leadOwner" | "leadNotes" | "nextAction" | "lastUpdatedAt" | "lastActivity" | "statusChangedAt" | "location" | "contactDueAt" | "contactScheduleSetAt" | "lastContactAt" | "lastCallAttemptAt" | "callAttempt">>;
 
-export type LeadWorkEntry = { id: string; leadId: string; createdAt: string; kind: "Created" | "Note" | "Status" | "Meeting" | "Call" | "Missed Deadline"; detail: string; eventKey?: string };
+export type LeadWorkEntry = { id: string; leadId: string; createdAt: string; kind: "Created" | "Note" | "Status" | "Meeting" | "Call" | "Missed Deadline" | "Late Call" | "Late Contact"; detail: string; actor?: string; callOutcome?: string; eventKey?: string };
 export const LEAD_WORK_ENTRIES_KEY = "yello-rep-lead-work-entries-v1";
 export const QUALIFIED_LEADS_KEY = "yello-qualified-leads-v1";
 export const CREATED_REP_LEADS_KEY = "yello-created-rep-leads-v1";
 export const MISSED_CONTACT_REVIEWS_KEY = "yello-missed-contact-reviews-v1";
 
-export type MissedContactReview = { id: string; leadId: string; dueAt: string; detectedAt: string; reason: string; status: "Reason needed" | "Pending management review" | "Reviewed"; leadOwner?: string; clientName?: string; submittedAt?: string; reviewedAt?: string; reviewedBy?: string };
+export type MissedContactReview = { id: string; leadId: string; dueAt: string; scheduledFor?: string; lateAttemptAt?: string; lateContactAt?: string; detectedAt: string; reason: string; status: "Reason needed" | "Pending management review" | "Reviewed"; leadOwner?: string; clientName?: string; submittedAt?: string; reviewedAt?: string; reviewedBy?: string };
 
 export function uniqueMissedContactReviews(reviews: MissedContactReview[]) {
   const seen = new Set<string>();
@@ -59,6 +59,19 @@ export function loadLeadWorkEntries(): LeadWorkEntry[] {
     const value: unknown = JSON.parse(window.localStorage.getItem(LEAD_WORK_ENTRIES_KEY) ?? "[]");
     return Array.isArray(value) ? value.filter((entry): entry is LeadWorkEntry => Boolean(entry && typeof entry === "object" && typeof entry.leadId === "string" && typeof entry.createdAt === "string")) : [];
   } catch { return []; }
+}
+
+export function recordedLeadCalls(entries = loadLeadWorkEntries()) {
+  const calls = new Map<string, number[]>();
+  for (const entry of entries) {
+    if (entry.kind !== "Call") continue;
+    const at = Date.parse(entry.createdAt);
+    if (!Number.isFinite(at)) continue;
+    const dates = calls.get(entry.leadId) ?? [];
+    dates.push(at);
+    calls.set(entry.leadId, dates);
+  }
+  return calls;
 }
 
 export function appendLeadWorkEntry(entry: LeadWorkEntry) {
@@ -130,6 +143,7 @@ export function saveRepWorkspace(leads: LeadSummary[]) {
     contactDueAt: lead.contactDueAt,
     contactScheduleSetAt: lead.contactScheduleSetAt,
     lastContactAt: lead.lastContactAt,
+    lastCallAttemptAt: lead.lastCallAttemptAt,
     callAttempt: lead.callAttempt,
   }] satisfies [string, StoredLeadWorkspace]));
   window.localStorage.setItem(REP_WORKSPACE_STORAGE_KEY, JSON.stringify({ ...loadRepWorkspace(), ...stored }));

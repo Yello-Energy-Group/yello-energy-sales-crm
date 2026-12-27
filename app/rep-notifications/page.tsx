@@ -1,11 +1,12 @@
 "use client";
 
+import { syncMissedLeadContacts } from "@/lib/leads/missed-contact";
 import Image from "next/image";
 import Link from "@/components/review-link";
 import { useEffect, useState } from "react";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
-import { loadCreatedRepLeads, loadMissedContactReviews, loadRepWorkspace } from "@/lib/leads/rep-workspace-storage";
+import { loadCreatedRepLeads, loadRepWorkspace } from "@/lib/leads/rep-workspace-storage";
 import { buildNotificationInbox, type InboxViewer, type Notification } from "@/lib/notifications";
 import { applyLeadReactivation, loadReactivationEvents, previewRepName } from "@/lib/reactivation";
 import { repPersonalWorkChanged } from "@/lib/rep-personal-work";
@@ -61,9 +62,9 @@ export default function NotificationsPage() {
       const assignments = loadReactivationEvents();
       const leads = created
         .map((lead) => applyLeadReactivation({ ...lead, ...stored[lead.id] }, assignments))
-        .filter((lead) => lead.id.startsWith("LOCAL-") || lead.contactScheduleSetAt);
+        .filter((lead) => lead.id.startsWith("LOCAL-") || lead.contactScheduleSetAt || lead.bookDateTime);
       const now = Date.now();
-      setItems(buildNotificationInbox(viewer, leads, created, assignments, loadMissedContactReviews(), now));
+      setItems(buildNotificationInbox(viewer, leads, created, assignments, syncMissedLeadContacts(leads, new Date(now)).reviews, now));
     }
     refresh();
     const timer = window.setInterval(refresh, 30_000);

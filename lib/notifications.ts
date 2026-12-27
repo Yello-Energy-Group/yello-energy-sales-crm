@@ -1,5 +1,5 @@
-import type { LeadSummary } from "./leads/lead-management";
-import type { MissedContactReview } from "./leads/rep-workspace-storage";
+import { missedLeadContactWindows, type LeadSummary } from "./leads/lead-management";
+import { recordedLeadCalls, type MissedContactReview } from "./leads/rep-workspace-storage";
 import type { ReactivationEvent } from "./reactivation";
 
 export type InboxViewer = { role: "Administrator" | "Manager" } | { role: "Sales Rep"; rep: string };
@@ -12,15 +12,13 @@ export type Notification = {
 };
 
 const oneDay = 24 * 60 * 60 * 1000;
-const closedLeads = ["Approved", "Qualified", "Nurture", "Rejected"];
 
-export function contactReminderAt(lead: LeadSummary, now: number): string | undefined {
-  if (!lead.contactDueAt || lead.leadOwner === "Unassigned" || closedLeads.includes(lead.leadStatus)) return;
-  const due = Date.parse(lead.contactDueAt);
-  const scheduled = Date.parse(lead.contactScheduleSetAt ?? lead.leadCreationDate);
-  const contacted = Date.parse(lead.lastContactAt ?? "");
-  if (!Number.isFinite(due) || now < due + oneDay || contacted >= scheduled) return;
-  return new Date(due + oneDay).toISOString();
+export function contactReminderAt(lead: LeadSummary, now: number, recordedCalls: readonly number[] = []): string | undefined {
+  if (lead.leadOwner === "Unassigned") return;
+  const contactWindow = missedLeadContactWindows(lead, new Date(now), recordedCalls)
+    .filter(({ startsAt, endsAt }) => now >= endsAt + oneDay && !(Date.parse(lead.lastContactAt ?? "") >= startsAt))
+    .sort((left, right) => left.endsAt - right.endsAt)[0];
+  return contactWindow ? new Date(contactWindow.endsAt + oneDay).toISOString() : undefined;
 }
 
 function leadLink(viewer: InboxViewer, leadId: string) {
@@ -66,12 +64,13 @@ export function buildNotificationInbox(
   }
 
   if (viewer.role !== "Administrator") {
+    const attempts = recordedLeadCalls();
     for (const lead of leads) {
       if (isRep && lead.leadOwner !== viewer.rep) continue;
-      const at = contactReminderAt(lead, now);
+      const at = contactReminderAt(lead, now, attempts.get(lead.id));
       if (!at) continue;
       items.push({
-        id: `contact-overdue:${lead.id}:${lead.contactDueAt}:${lead.leadOwner}`,
+        id: `contact-overdue:${lead.id}:${at}:${lead.leadOwner}`,
         title: `Contact overdue by 24 hours · ${lead.clientName}`,
         message: isRep ? "Contact the client and record the result." : `Check in with ${lead.leadOwner}. Client contact is still outstanding.`,
         at, href: leadLink(viewer, lead.id),

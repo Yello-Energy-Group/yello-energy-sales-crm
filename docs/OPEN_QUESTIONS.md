@@ -71,6 +71,14 @@ Confirm before implementation:
 
 1. What default first-contact timeframe should be assigned when management has not entered a contact date and time, and should it vary by lead source, working hours or priority?
 
+## Deferred: manager response to missed contacts
+
+Return to this when the user reopens the workflow. Proposed location is **Approvals → Missed Contact Reviews**.
+
+- The rep submits their reason from the lead. Management sees the booked time, contact cutoff, actual contact time, delay and rep’s reason.
+- Proposed manager decisions are **Reviewed**, **More Information Required** and **Follow-up Required**. Confirm the exact decisions and required response fields when this work resumes.
+- Notify the assigned rep when management responds. Keep the submitted reason, manager response, actor and timestamps in the lead’s history. Keep the original missed deadline on the performance record if the client was reached late.
+
 ## Before calendar integration goes live
 
 1. Confirm the production Google Calendar account/ownership model, event duration rules, working-day rules, timezone enforcement, reschedule/cancellation permissions and conflict handling before replacing the approved prototype meeting store.

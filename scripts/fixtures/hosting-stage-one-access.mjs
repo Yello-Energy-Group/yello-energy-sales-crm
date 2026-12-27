@@ -921,7 +921,7 @@ async function checkBrowser(ingress, provider, script, authNavigation) {
     const booking = await profileA.newPage();
     await booking.goto(origin + "/rep-leads?view=book&rep=Jack");
     await visible(booking);
-    const clientChoice = booking.getByRole("combobox", { name: "Client", exact: true });
+    const clientChoice = booking.getByRole("combobox", { name: "Client Name", exact: true });
     const confirm = booking.getByRole("button", { name: "Confirm Meeting" });
     const backToLead = booking.getByRole("button", { name: /Back to Lead/ });
     const slots = booking.getByRole("region", { name: "Available meeting times" });
@@ -1430,105 +1430,61 @@ async function checkBrowser(ingress, provider, script, authNavigation) {
     }
     const organizerLead = {
       ...storageLead, id: "YEG-L-ORGANIZER-FIXTURE", clientName: "Synthetic organizer appointment",
-      leadNotes: "Synthetic notes visible in the lead organizer", billAmount: 4321, documentsGiven: 2,
-    };
-    const calendarLead = {
-      ...storageLead, id: "YEG-L-CALENDAR-FIXTURE", clientName: "Synthetic calendar appointment",
     };
     const laterMeeting = {
       ...storageLead, id: "YEG-L-LATER-MEETING-FIXTURE", clientName: "Synthetic future appointment",
-      leadNotes: "Synthetic notes for the wider meeting timeframe",
     };
     const archivedLead = {
-      ...storageLead, id: "YEG-L-ARCHIVE-FIXTURE", clientName: "Synthetic archived lead",
-      leadNotes: "Synthetic notes for an archived Kanban card", leadStatus: "Nurture",
-      statusChangedAt: "2020-01-10T00:00:00.000Z",
+      ...storageLead, id: "YEG-L-ARCHIVE-FIXTURE", clientName: "Synthetic nurtured lead", leadStatus: "Nurture",
     };
-    const laterMeetingDate = await a.evaluate(({ meeting, calendar, future, archived }) => {
+    const laterMeetingDate = await a.evaluate(({ meeting, future, archived }) => {
       const key = "yello-created-rep-leads-v1";
       const leads = JSON.parse(localStorage.getItem(key) ?? "[]");
-      const [year, month] = new Intl.DateTimeFormat("sv-SE", {
-        timeZone: "Australia/Sydney", year: "numeric", month: "2-digit",
-      }).format(new Date()).split("-").map(Number);
       const later = new Date();
       later.setDate(later.getDate() + 3);
       later.setHours(11, 0, 0, 0);
       localStorage.setItem(key, JSON.stringify([
         ...leads,
         { ...meeting, bookDateTime: new Date(Date.now() + 60 * 60 * 1000).toISOString() },
-        { ...calendar, bookDateTime: new Date(Date.UTC(year, month - 1, 14, 3)).toISOString() },
         { ...future, bookDateTime: later.toISOString() },
         archived,
+        ...Array.from({ length: 6 }, (_, index) => ({
+          ...meeting,
+          id: "YEG-L-QUEUE-OVERFLOW-" + index,
+          clientName: "Synthetic active lead " + (index + 1),
+          leadStatus: "Working On It",
+          bookDateTime: undefined,
+          contactDueAt: undefined,
+        })),
       ]));
       return [later.getFullYear(), String(later.getMonth() + 1).padStart(2, "0"), String(later.getDate()).padStart(2, "0")].join("-");
-    }, { meeting: organizerLead, calendar: calendarLead, future: laterMeeting, archived: archivedLead });
-    for (const view of ["Kanban View", "Upcoming Meetings", "Calendar"]) {
-      const page = await profileA.newPage();
-      await page.goto(origin + "/rep-leads");
-      await visible(page);
-      const organizer = page.getByRole("tablist", { name: "Lead organizer view" });
-      const open = () => organizer.getByRole("tab", { name: view === "Calendar" ? /Calendar/ : view, exact: view !== "Calendar" }).click();
-      const list = () => organizer.getByRole("tab", { name: "List View", exact: true }).click();
-      const records = view === "Kanban View" ? page.locator('[aria-label="Lead approval Kanban"]') : page;
-      const detail = view === "Calendar"
-        ? page.getByRole("button", { name: calendarLead.clientName, exact: true })
-        : records.getByText(organizerLead.leadNotes, { exact: true });
-      await open();
-      await checkRetainedReturn(page, list, open, detail, "opening the Rep Leads " + view, async () => {
-        if (view === "Kanban View") {
-          const card = records.locator("article").filter({ has: page.getByText(organizerLead.leadNotes, { exact: true }) });
-          await card.getByText("$4,321", { exact: true }).waitFor();
-        }
-      });
-    }
-
-    const meetingFilters = await profileA.newPage();
-    await meetingFilters.goto(origin + "/rep-leads?view=meetings&rep=Jack");
-    await visible(meetingFilters);
-    const timeframe = meetingFilters.getByRole("tablist", { name: "Meeting timeframe" });
-    const widen = () => timeframe.getByRole("tab", { name: "Next 7 Days", exact: true }).click();
-    const narrow = () => timeframe.getByRole("tab", { name: "Next Day", exact: true }).click();
-    const futureNotes = meetingFilters.getByText(laterMeeting.leadNotes, { exact: true });
-    await widen();
-    await checkRetainedReturn(meetingFilters, narrow, widen, futureNotes, "widening the Rep Leads meeting timeframe");
-
-    const historyFilters = await profileA.newPage();
-    await historyFilters.goto(origin + "/rep-leads?view=kanban&rep=Jack");
-    await visible(historyFilters);
-    const archive = historyFilters.getByRole("combobox", { name: "Bring back stage", exact: true });
-    await archive.waitFor();
-    const retainedOrganizer = historyFilters.getByRole("tablist", { name: "Lead organizer view" });
-    const pendingCalendar = await holdReviewReply(historyFilters);
-    try {
-      await retainedOrganizer.getByRole("tab", { name: /Calendar/ }).click();
-      assert.equal(await fixtureDeadline(pendingCalendar.captured, "requesting Calendar from Kanban"), 204);
-      await retainedOrganizer.getByRole("tab", { name: "Kanban View", exact: true }).click();
-      const response = historyFilters.waitForResponse((reply) => reply.url() === origin + status);
-      pendingCalendar.release();
-      await (await response).finished();
-      await historyFilters.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      assert.equal(await retainedOrganizer.getByRole("tab", { name: "Kanban View", exact: true }).getAttribute("aria-selected"), "true");
-      assert.ok(await archive.isVisible());
-      assert.equal(await historyFilters.getByText("Grid Calendar", { exact: true }).count(), 0);
-    } finally {
-      pendingCalendar.release();
-    }
-    const openArchive = () => archive.selectOption("Nurture");
-    const closeArchive = () => archive.selectOption("current");
-    await openArchive();
-    await checkRetainedReturn(historyFilters, closeArchive, openArchive,
-      historyFilters.getByText(archivedLead.leadNotes, { exact: true }), "restoring archived Rep Leads Kanban cards");
-
-    const searchFilters = await profileA.newPage();
-    await searchFilters.goto(origin + "/rep-leads?view=meetings&rep=Jack");
-    await visible(searchFilters);
-    const excludeMeeting = async () => {
-      await searchFilters.getByPlaceholder("Name, date, phone or location").fill("nonexistent synthetic fixture");
-      await searchFilters.getByRole("button", { name: /Search Leads/ }).click();
-    };
-    const clearMeetingSearch = () => searchFilters.getByRole("button", { name: /Clear/ }).click();
-    await checkRetainedReturn(searchFilters, excludeMeeting, clearMeetingSearch,
-      searchFilters.getByText(organizerLead.leadNotes, { exact: true }), "clearing the filter on protected meeting notes");
+    }, { meeting: organizerLead, future: laterMeeting, archived: archivedLead });
+    const organizerPage = await profileA.newPage();
+    await organizerPage.goto(origin + "/rep-leads");
+    await visible(organizerPage);
+    const organizer = organizerPage.getByRole("tablist", { name: "Lead organizer view" });
+    const openQueue = () => organizer.getByRole("tab", { name: "Work Queue", exact: true }).click();
+    const openList = () => organizer.getByRole("tab", { name: "List View", exact: true }).click();
+    const queue = organizerPage.getByRole("region", { name: "Work Queue", exact: true });
+    const categories = queue.getByRole("group", { name: "Action filters" });
+    const upcoming = categories.getByRole("button", { name: /^Upcoming/ });
+    const activeLeads = categories.getByRole("button", { name: /^Active Leads/ });
+    const pending = queue.getByRole("region", { name: "Actions Pending", exact: true });
+    const appointment = pending.getByRole("button", { name: laterMeeting.clientName, exact: true });
+    await openQueue();
+    await activeLeads.click();
+    assert.equal(await pending.locator("tbody button").count(), 5);
+    await pending.getByRole("button", { name: /View all/ }).click();
+    const allActiveLeads = organizerPage.getByRole("dialog", { name: "Actions Pending", exact: true });
+    await allActiveLeads.getByRole("button", { name: "Synthetic active lead 6", exact: true }).waitFor();
+    await allActiveLeads.getByRole("button", { name: "Close", exact: true }).click();
+    await allActiveLeads.waitFor({ state: "detached" });
+    assert.equal(await appointment.count(), 0, "An active-lead filter hides upcoming meetings");
+    await upcoming.click();
+    await appointment.waitFor();
+    assert.equal(await appointment.count(), 1, "A lead appears only once in pending actions");
+    assert.equal(await queue.getByRole("button", { name: archivedLead.clientName, exact: true }).count(), 0);
+    await checkRetainedReturn(organizerPage, openList, openQueue, appointment, "opening an appointment in the Work Queue");
 
     const bookingFilters = await profileA.newPage();
     await bookingFilters.goto(origin + "/rep-leads?view=book&rep=Jack");
@@ -1537,11 +1493,12 @@ async function checkBrowser(ingress, provider, script, authNavigation) {
     const originalDate = await appointmentDate.inputValue();
     const futureAppointment = () => appointmentDate.fill(laterMeetingDate);
     const restoreAppointment = () => appointmentDate.fill(originalDate);
-    const bookingClients = bookingFilters.getByRole("combobox", { name: "Client", exact: true });
+    const bookingClients = bookingFilters.getByRole("combobox", { name: "Client Name", exact: true });
     const beforeBooking = await bookingClients.inputValue();
     const nextBooking = await bookingClients.locator("option").evaluateAll((choices, current) =>
       choices.find((option) => option.value && option.value !== current)?.value, beforeBooking);
     assert.ok(nextBooking);
+    await bookingClients.selectOption(organizerLead.id);
     const dateSlot = bookingFilters.getByRole("region", { name: "Available meeting times" });
     const confirmNewBooking = bookingFilters.getByRole("button", { name: "Confirm Meeting", exact: true });
     const futureReservation = bookingFilters.getByRole("button", { name: new RegExp("Booked.*" + laterMeeting.clientName) });

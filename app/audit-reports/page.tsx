@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { commsHistoryPrefix, readCommsHistory, type CommsHistoryEntry } from "@/lib/comms-history";
 import styles from "./audit-reports.module.css";
+import { RepPerformanceReport } from "./rep-performance-report";
 import commsStyles from "../commissions/commissions.module.css";
 
 type ReportKey = "comms" | "inventory" | "leads";
@@ -28,9 +29,9 @@ const inventoryDraft = [
 
 export default function AuditReportsPage() {
   const [activeReport, setActiveReport] = useState<ReportKey>("inventory");
-  const current = reports.find((report) => report.key === activeReport) ?? reports[1];
   useEffect(() => {
     if (window.location.hash === "#comms-activity") setActiveReport("comms");
+    if (window.location.hash === "#rep-performance") setActiveReport("leads");
   }, []);
   return <main className={styles.app}>
     <aside className={styles.sidebar}>
@@ -41,10 +42,15 @@ export default function AuditReportsPage() {
       <header className={styles.topbar}><div><span>COMPANY VIEW</span><strong>Audit & Reports</strong></div><b>Management Only</b></header>
       <div className={styles.content}>
         <section data-crm-hero className={`crm-workspace-hero ${styles.hero}`}><span>CENTRAL SALES INTELLIGENCE</span><h1>One Place for the Complete Sales Picture.</h1><p>Sales audit history and report generation will live here. Operational pages will feed this section without duplicating competing reports.</p></section>
-        <nav className={styles.reportTabs} aria-label="Planned sales reports">{reports.map((report, index) => <button key={report.key} type="button" className={activeReport === report.key ? styles.activeReport : ""} onClick={() => setActiveReport(report.key)}><span>REPORT {index + 1}</span><strong>{report.name}</strong><small>{report.purpose}</small></button>)}</nav>
-        <section className={styles.reportDraft}><header><div><span>QUICK DRAFT · BUILD REGISTER</span><h2>{current.name}</h2></div><b>Planned</b></header>{activeReport === "inventory" ? <><p>This report analyses inventory movement and selling performance. Stock entry and day-to-day availability remain inside Inventory → Stock Levels.</p><div className={styles.draftGrid}>{inventoryDraft.map((item, index) => <article key={item}><i>{index + 1}</i><span>{item}</span></article>)}</div></> : <p>{current.purpose} The exact fields, permissions, filters and export format will be reviewed before this report is built.</p>}</section>
+        <nav className={styles.reportTabs} aria-label="Sales reports">{reports.map((report, index) => <button key={report.key} type="button" className={activeReport === report.key ? styles.activeReport : ""} onClick={() => setActiveReport(report.key)}><span>REPORT {index + 1}</span><strong>{report.name}</strong><small>{report.purpose}</small></button>)}</nav>
+        {activeReport === "inventory" && <section className={styles.reportDraft}>
+          <header><div><span>QUICK DRAFT · BUILD REGISTER</span><h2>Inventory Report</h2></div><b>Planned</b></header>
+          <p>This report analyses inventory movement and selling performance. Stock entry and day-to-day availability remain inside Inventory → Stock Levels.</p>
+          <div className={styles.draftGrid}>{inventoryDraft.map((item, index) => <article key={item}><i>{index + 1}</i><span>{item}</span></article>)}</div>
+        </section>}
         {activeReport === "comms" && <CommsActivity />}
-        <aside className={styles.note}><strong>Structure reserved</strong><span>These entries prevent the reports from being forgotten. They are scoped drafts only; calculations and report outputs will be built after their source fields are approved.</span></aside>
+        {activeReport === "leads" && <RepPerformanceReport />}
+        {activeReport === "inventory" && <aside className={styles.note}><strong>Structure reserved</strong><span>These entries prevent the reports from being forgotten. They are scoped drafts only; calculations and report outputs will be built after their source fields are approved.</span></aside>}
       </div>
     </section>
   </main>;
