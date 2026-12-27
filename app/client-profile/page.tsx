@@ -7,7 +7,7 @@ import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "@/components/review-link";
 import { applyLeadReactivation, loadPreviewDeals, loadReactivationEvents, previewRepName } from "@/lib/reactivation";
-import { buildClientRegister, clientIdForLead, clientPipelineStatuses, clientRegisterStages, type ClientRegisterStage, type ClientRegisterStatus } from "@/lib/client-register";
+import { buildClientRegister, clientIdForLead, clientPipelineStatuses, clientRegisterStages, type ClientRegisterRow, type ClientRegisterStage, type ClientRegisterStatus } from "@/lib/client-register";
 import { dealWork } from "@/lib/deal-reminders";
 import { hostedReview } from "@/lib/hosting/profile";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
@@ -56,8 +56,14 @@ type RepActivityEntry = {
 };
 
 type ClientStage = "Leads" | "Deal" | "Sale" | "Nurture" | "Lost";
-const registerStageTabs = ["Pipeline", ...clientRegisterStages] as const;
+const registerStageTabs = ["All", ...clientRegisterStages] as const;
 type RegisterStageTab = typeof registerStageTabs[number];
+const registerStageLabels: Record<RegisterStageTab, string> = {
+  All: "All Clients",
+  Prospect: "Prospects",
+  Deal: "Deals",
+  Sale: "Sale Won",
+};
 type ClientProfileSummary = {
   siteType?: SiteType;
   nmi?: string;
@@ -320,8 +326,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const hasRecordSelection = params.has("leadId") || params.get("activity") === "open" || params.get("view") === "details";
   const [registerOpen, setRegisterOpen] = useState(!hasRecordSelection);
   const [clientRegister, setClientRegister] = useState<ReturnType<typeof buildClientRegister>>({ rows: [], sales: [] });
-  const [stageTab, setStageTab] = useState<RegisterStageTab>("Pipeline");
-  const [draftStageTab, setDraftStageTab] = useState<RegisterStageTab>("Pipeline");
+  const [stageTab, setStageTab] = useState<RegisterStageTab>("All");
+  const [draftStageTab, setDraftStageTab] = useState<RegisterStageTab>("All");
   const [linkedDealWon, setLinkedDealWon] = useState(false);
   const [registerQuery, setRegisterQuery] = useState("");
   const [registerStage, setRegisterStage] = useState<ClientRegisterStatus | "All">("All");
@@ -613,9 +619,16 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const showingSales = salesSubmissionMode || stageTab === "Sale";
   const allStatusLabel = stageTab === "Prospect" ? "All Prospects" : stageTab === "Deal" ? "All Deals" : "All Statuses";
   const registerProfiles = showingSales ? clientRegister.sales
-    : stageTab === "Pipeline" ? clientRegister.rows
+    : stageTab === "All" ? allClientProfiles()
     : clientRegister.rows.filter(profile => profile.clientStage === stageTab);
-  const visibleStatuses = stageTab === "Pipeline" ? clientPipelineStatuses
+
+  function allClientProfiles() {
+    const clientIds = new Set(clientRegister.rows.map(profile => profile.clientId));
+    return [...clientRegister.rows, ...clientRegister.sales.filter(profile => !clientIds.has(profile.clientId))]
+      .sort((a, b) => sydneyRecordDate(b.creationDate).localeCompare(sydneyRecordDate(a.creationDate)) ||
+        a.preferredName.localeCompare(b.preferredName));
+  }
+  const visibleStatuses = stageTab === "All" ? clientPipelineStatuses
     : clientPipelineStatuses.filter(status => status.startsWith("Deal") === (stageTab === "Deal"));
   const availableYears = registerYears([...clientRegister.rows, ...clientRegister.sales].map(profile => profile.creationDate));
   function selectRegisterStage(tab: RegisterStageTab) {
@@ -630,7 +643,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const selectedMonthLabels = registerMonths.filter(({ value }) => selectedDraftMonths.includes(value)).map(({ label }) => label);
   const monthSelection = selectedMonthLabels.length === registerMonths.length ? "All Months"
     : selectedMonthLabels.length > 1 ? selectedMonthLabels.length + " months" : selectedMonthLabels[0] ?? "Select months";
-  const matchingProfiles = registerProfiles.filter(profile => {
+  function matchesRegisterSearch(profile: ClientRegisterRow) {
     const created = sydneyRecordDate(profile.creationDate);
     return (selectedRegisterMonths.length === registerMonths.length || selectedRegisterMonths.includes(created.slice(5, 7))) &&
       (registerYear === "All" || created.slice(0, 4) === registerYear) &&
@@ -647,7 +660,21 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     profile.address,
     profile.suburb,
   ].some((value) => value?.toLowerCase().includes(normalizedRegisterQuery)));
-  });
+  }
+  const matchingProfiles = registerProfiles.filter(matchesRegisterSearch);
+  const saleOverview = stageTab === "Sale" && !salesSubmissionMode ? buildSaleOverview() : null;
+
+  function buildSaleOverview() {
+    const deals = clientRegister.rows.filter(profile => profile.clientStage === "Deal" && matchesRegisterSearch(profile));
+    const lost = deals.filter(profile => profile.status === "Deal Lost").length;
+    return [
+      { label: "Total Deals", value: deals.length + matchingProfiles.length },
+      { label: "Deal Won", value: matchingProfiles.length },
+      { label: "Deals in Pipeline", value: deals.length - lost },
+      { label: "Deal Lost", value: lost },
+    ];
+  }
+
   const filteredRegisterProfiles = matchingProfiles.filter(profile => registerStage === "All" || profile.status === registerStage);
   const registerPageCount = Math.max(1, Math.ceil(filteredRegisterProfiles.length / 20));
   const currentRegisterPage = Math.min(registerPage, registerPageCount);
@@ -1166,10 +1193,16 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                   event.preventDefault();
                   selectRegisterStage(registerStageTabs[next]);
                   event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
-                }}>{tab}</button>
+                }}>{registerStageLabels[tab]}</button>
             ))}
           </div>}
           <div className="cp-client-directory" id="cp-client-stage-panel" role={salesSubmissionMode ? undefined : "tabpanel"} aria-labelledby={salesSubmissionMode ? undefined : "cp-stage-" + stageTab}>
+            {saleOverview && <section className="cp-client-summary" aria-labelledby="cp-sale-overview">
+              <header><h2 id="cp-sale-overview">Sales Overview</h2></header>
+              <dl className="cp-sale-overview">{saleOverview.map(({ label, value }) => (
+                <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+              ))}</dl>
+            </section>}
             {!showingSales && <section className="cp-client-summary" aria-labelledby="cp-my-clients">
               <header><h2 id="cp-my-clients">{management ? "Team Clients" : "My Clients"}</h2><button type="button" aria-pressed={registerStage === "All"} onClick={() => { setRegisterStage("All"); setRegisterPage(1); }}>{allStatusLabel} <strong>{matchingProfiles.length}</strong></button></header>
               <nav className="cp-register-statuses" aria-label="Filter clients by status"><div>{visibleStatuses.map(status => (
@@ -1190,8 +1223,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
             }}>
               <label className="cp-client-search-box"><span>Search Clients</span><input type="search" value={draftQuery} onChange={event => setDraftQuery(event.target.value)} placeholder="Search by Client Name, Phone No, Address or Suburb" /></label>
               {!salesSubmissionMode && <label><span>Client Stage</span><select value={draftStageTab} onChange={event => setDraftStageTab(event.target.value as RegisterStageTab)}>
-                <option value="Pipeline">All prospects and deals</option>
-                {clientRegisterStages.map(stage => <option key={stage}>{stage}</option>)}
+                {registerStageTabs.map(stage => <option key={stage} value={stage}>{registerStageLabels[stage]}</option>)}
               </select></label>}
               <label><span>{CLIENT_TYPE_LABEL}</span><select value={draftClientType} onChange={event => setDraftClientType(event.target.value as SiteType | "")}>
                 <option value="">All client types</option>
@@ -1226,7 +1258,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                 setDraftMonths(null); setAppliedMonths(null);
                 setDraftClientType(""); setRegisterClientType("");
                 setDraftYear("All"); setRegisterYear("All");
-                selectRegisterStage("Pipeline");
+                selectRegisterStage("All");
                 if (periodFilter.current) periodFilter.current.open = false;
               }}>Clear</button>
             </form>
