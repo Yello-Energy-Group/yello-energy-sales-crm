@@ -452,8 +452,11 @@ export default function RepLeadViewPage() {
           </section>
 
           <section className={`${base.registerCard} ${styles.workCard}`}>
-            <ClientRegisterBack token={registerReturn} />
-            {selectedLead ? <LeadWorkView lead={selectedLead} entries={selectedEntries} missedReview={selectedMissedReview} missReasonDraft={missReasonDraft} callDraft={callDraft} callOutcome={callOutcome} noteDraft={noteDraft} nextActionDraft={nextActionDraft} followUpDraft={followUpDraft} message={workMessage} onMissReasonChange={setMissReasonDraft} onSaveMissReason={saveMissedReason} onCallChange={setCallDraft} onCallOutcomeChange={setCallOutcome} onSaveCall={saveCall} onNoteChange={setNoteDraft} onNextActionChange={setNextActionDraft} onFollowUpChange={setFollowUpDraft} onSave={saveLeadWork} onStatusChange={(next) => moveLead(selectedLead.id, next)} onBack={closeLead} onBook={() => openBooking(selectedLead)} /> : <>
+            {(registerReturn || selectedLead) && <nav className={styles.leadReturnActions} aria-label="Return navigation">
+              <ClientRegisterBack token={registerReturn} />
+              {selectedLead && <button type="button" onClick={closeLead}>← Back to Lead Management</button>}
+            </nav>}
+            {selectedLead ? <LeadWorkView lead={selectedLead} entries={selectedEntries} missedReview={selectedMissedReview} missReasonDraft={missReasonDraft} callDraft={callDraft} callOutcome={callOutcome} noteDraft={noteDraft} nextActionDraft={nextActionDraft} followUpDraft={followUpDraft} message={workMessage} onMissReasonChange={setMissReasonDraft} onSaveMissReason={saveMissedReason} onCallChange={setCallDraft} onCallOutcomeChange={setCallOutcome} onSaveCall={saveCall} onNoteChange={setNoteDraft} onNextActionChange={setNextActionDraft} onFollowUpChange={setFollowUpDraft} onSave={saveLeadWork} onStatusChange={(next) => moveLead(selectedLead.id, next)} onBook={() => openBooking(selectedLead)} /> : <>
             <div className={base.registerHeading}>
               <div><span>My Lead View</span><h2>Clients Ready for Your Attention</h2></div>
               <div className={styles.headingActions}>
@@ -597,14 +600,14 @@ export default function RepLeadViewPage() {
   );
 }
 
-function LeadWorkView({ lead, entries, missedReview, missReasonDraft, callDraft, callOutcome, noteDraft, nextActionDraft, followUpDraft, message, onMissReasonChange, onSaveMissReason, onCallChange, onCallOutcomeChange, onSaveCall, onNoteChange, onNextActionChange, onFollowUpChange, onSave, onStatusChange, onBack, onBook }: {
+function LeadWorkView({ lead, entries, missedReview, missReasonDraft, callDraft, callOutcome, noteDraft, nextActionDraft, followUpDraft, message, onMissReasonChange, onSaveMissReason, onCallChange, onCallOutcomeChange, onSaveCall, onNoteChange, onNextActionChange, onFollowUpChange, onSave, onStatusChange, onBook }: {
   lead: LeadSummary; entries: LeadWorkEntry[]; missedReview: MissedContactReview | null; missReasonDraft: string; callDraft: number; callOutcome: string; noteDraft: string; nextActionDraft: string; followUpDraft: string; message: string;
   onMissReasonChange: (value: string) => void; onSaveMissReason: () => void; onCallChange: (value: number) => void; onCallOutcomeChange: (value: string) => void; onSaveCall: () => void;
   onNoteChange: (value: string) => void; onNextActionChange: (value: string) => void; onFollowUpChange: (value: string) => void;
-  onSave: () => void; onStatusChange: (value: LeadStatus) => void; onBack: () => void; onBook: () => void;
+  onSave: () => void; onStatusChange: (value: LeadStatus) => void; onBook: () => void;
 }) {
   return <div className={styles.leadWork}>
-    <header className={styles.leadWorkHeader}><button type="button" onClick={onBack}>← Back to Lead Management</button><div><span>LEAD WORKSPACE</span><h2>{lead.clientName}</h2><p>Created {fullDate.format(new Date(lead.leadCreationDate))} · {lead.leadSource}</p></div><strong>{repStatus(lead.leadStatus)}</strong></header>
+    <header className={styles.leadWorkHeader}><div><span>LEAD WORKSPACE</span><h2>{lead.clientName}</h2><p>Created {fullDate.format(new Date(lead.leadCreationDate))} · {lead.leadSource}</p></div><strong>{repStatus(lead.leadStatus)}</strong></header>
     <nav className={styles.leadWorkLinks} aria-label="Lead actions">
       <a href={`tel:${lead.contact}`} title="Call">☎ Call</a>
       <a href={contactHref(lead.contact, "sms")} title="SMS">▣ SMS</a>
