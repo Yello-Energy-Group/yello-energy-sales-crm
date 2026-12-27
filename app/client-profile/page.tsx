@@ -96,7 +96,12 @@ type ClientProfileSummary = {
 };
 
 type PendingClientChange = { title: string; values: ClientProfileChange[]; confirm: () => void };
-type ClientContact = { label: string; icon: string; value: string; href: string; action: string };
+const contactIcons = {
+  Phone: <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.9 19.9 0 0 1-8.7-3.1 19.5 19.5 0 0 1-6-6A19.9 19.9 0 0 1 2 4.1 2 2 0 0 1 4 2h3a2 2 0 0 1 2 1.7l.6 2.8a2 2 0 0 1-.5 2.1L7.8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5l2.8.6a2 2 0 0 1 2 2.2Z" />,
+  Email: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
+  Location: <><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></>,
+};
+type ClientContact = { label: keyof typeof contactIcons; value: string; href: string; action: string };
 
 const editableProfileFields = [
   ["preferredName", "Preferred name"], ["legalName", "Legal name"], ["phone", "Contact number"], ["email", "Email"],
@@ -144,7 +149,7 @@ function ConfirmClientChange({ change, client, onCancel }: { change: PendingClie
 function ClientContactDialog({ contact, client, onClose }: { contact: ClientContact; client: string; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
-  const opensMap = contact.label === "Address";
+  const opensMap = contact.label === "Location";
 
   return <dialog ref={dialog} className="cp-change-dialog cp-contact-dialog" aria-labelledby="cp-contact-title" onClose={onClose}>
     <p className="cp-change-step">{contact.label}</p>
@@ -618,7 +623,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
     lastNote: repActivityEntries[0]?.detail ?? "No client note recorded",
   };
   const showingSales = salesSubmissionMode || stageTab === "Sale";
-  const allStatusLabel = stageTab === "Prospect" ? "All Prospects" : stageTab === "Deal" ? "All Deals" : "All Statuses";
+  const allStatusLabel = stageTab === "Deal" ? "All Deals" : "All Prospects";
   const registerProfiles = showingSales ? clientRegister.sales
     : stageTab === "All" ? allClientProfiles()
     : clientRegister.rows.filter(profile => profile.clientStage === stageTab);
@@ -629,8 +634,7 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
       .sort((a, b) => sydneyRecordDate(b.creationDate).localeCompare(sydneyRecordDate(a.creationDate)) ||
         a.preferredName.localeCompare(b.preferredName));
   }
-  const visibleStatuses = stageTab === "All" ? clientPipelineStatuses
-    : clientPipelineStatuses.filter(status => status.startsWith("Deal") === (stageTab === "Deal"));
+  const visibleStatuses = clientPipelineStatuses.filter(status => status.startsWith("Deal") === (stageTab === "Deal"));
   const availableYears = registerYears([...clientRegister.rows, ...clientRegister.sales].map(profile => profile.creationDate));
   function selectRegisterStage(tab: RegisterStageTab) {
     setStageTab(tab);
@@ -641,10 +645,9 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const normalizedRegisterQuery = registerQuery.trim().toLowerCase();
   const selectedRegisterMonths = appliedMonths ?? [currentMonth];
   const selectedDraftMonths = draftMonths ?? [currentMonth];
-  const appliedMonthLabels = registerMonths.filter(({ value }) => selectedRegisterMonths.includes(value)).map(({ label }) => label);
-  const appliedMonthLabel = appliedMonthLabels.length === registerMonths.length ? "All Months"
-    : appliedMonthLabels.length === 1 ? appliedMonthLabels[0] : appliedMonthLabels.length + " months";
-  const appliedPeriodLabel = appliedMonthLabel + " · " + (registerYear === "All" ? "All Years" : registerYear);
+  const draftMonthLabels = registerMonths.filter(({ value }) => selectedDraftMonths.includes(value)).map(({ label }) => label);
+  const monthLabel = draftMonthLabels.length === registerMonths.length ? "All Months"
+    : draftMonthLabels.map(label => label.slice(0, 3)).join(", ") || "Select months";
   function matchesRegisterSearch(profile: ClientRegisterRow) {
     const created = sydneyRecordDate(profile.creationDate);
     return (selectedRegisterMonths.length === registerMonths.length || selectedRegisterMonths.includes(created.slice(5, 7))) &&
@@ -1205,10 +1208,19 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                 <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
               ))}</dl>
             </section>}
-            {!showingSales && <section className="cp-client-summary" aria-labelledby="cp-my-clients">
+            {!showingSales && stageTab === "All" && <section className="cp-client-summary" aria-labelledby="cp-all-clients-summary">
+              <header><h2 id="cp-all-clients-summary">{management ? "Team Clients" : "My Clients"}</h2></header>
+              <nav className="cp-register-statuses" aria-label="Filter clients by stage"><div>{registerStageTabs.map(stage => (
+                <button key={stage} type="button" aria-pressed={stage === "All"} onClick={() => selectRegisterStage(stage)}>
+                  <span>{registerStageLabels[stage]}</span>
+                  <strong>{stage === "All" ? matchingProfiles.length : matchingProfiles.filter(profile => profile.clientStage === stage).length}</strong>
+                </button>
+              ))}</div></nav>
+            </section>}
+            {!showingSales && stageTab !== "All" && <section className="cp-client-summary" aria-labelledby="cp-my-clients">
               <header><h2 id="cp-my-clients">{management ? "Team Clients" : "My Clients"}</h2><button type="button" aria-pressed={registerStage === "All"} onClick={() => { setRegisterStage("All"); setRegisterPage(1); }}>{allStatusLabel} <strong>{matchingProfiles.length}</strong></button></header>
               <nav className="cp-register-statuses" aria-label="Filter clients by status"><div>{visibleStatuses.map(status => (
-                <button key={status} type="button" aria-pressed={registerStage === status} className={registerStage === status ? "active" : ""} onClick={() => { setRegisterStage(current => current === status ? "All" : status); setRegisterPage(1); }}>
+                <button key={status} type="button" aria-pressed={registerStage === status} onClick={() => { setRegisterStage(current => current === status ? "All" : status); setRegisterPage(1); }}>
                   <span>{status}</span><strong>{matchingProfiles.filter(profile => profile.status === status).length}</strong>
                 </button>
               ))}</div></nav>
@@ -1232,13 +1244,17 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                 <option value="">All client types</option>
                 {clientTypes.map(type => <option key={type}>{type}</option>)}
               </select></label>
-              <div className="cp-period-field">
-                <span id="cp-period-label">Month &amp; Year</span>
+              <fieldset className="cp-period-field">
+                <legend>Month &amp; Year</legend>
                 <button type="button" className="cp-period-trigger" ref={periodTrigger} aria-expanded={periodOpen} aria-controls="cp-period-options"
-                  aria-labelledby="cp-period-label cp-period-applied" onClick={() => setPeriodOpen(open => !open)}>
-                  <span id="cp-period-applied" title={appliedMonthLabels.join(", ")}>{appliedPeriodLabel}</span>
+                  aria-label={`Months: ${monthLabel}`} onClick={() => setPeriodOpen(open => !open)}>
+                  <span title={draftMonthLabels.join(", ")}>{monthLabel}</span>
                 </button>
-              </div>
+                <select aria-label="Year" value={draftYear} onChange={event => setDraftYear(event.target.value)}>
+                  <option value="All">All Years</option>
+                  {availableYears.map(year => <option key={year}>{year}</option>)}
+                </select>
+              </fieldset>
               <button className="primary" type="submit" disabled={!selectedDraftMonths.length}>Submit</button>
               <button className="secondary" type="button" onClick={() => {
                 setDraftQuery(""); setRegisterQuery("");
@@ -1248,27 +1264,20 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                 selectRegisterStage("All");
                 setPeriodOpen(false);
               }}>Clear</button>
-              <div className="cp-period-options" id="cp-period-options" hidden={!periodOpen}>
-                <label className="cp-period-year"><span>Year</span><select value={draftYear} onChange={event => setDraftYear(event.target.value)}>
-                  <option value="All">All Years</option>
-                  {availableYears.map(year => <option key={year}>{year}</option>)}
-                </select></label>
-                <fieldset className="cp-month-options"><legend>Months</legend>
-                  <label><input type="checkbox" checked={selectedDraftMonths.length === registerMonths.length} onChange={event => setDraftMonths(event.target.checked ? registerMonths.map(month => month.value) : [])} /><span>All Months</span></label>
-                  {registerMonths.map(({ value: key, label }) => <label key={key}>
-                    <input type="checkbox" checked={selectedDraftMonths.includes(key)} onChange={event => {
-                      const checked = event.target.checked;
-                      setDraftMonths(current => {
-                        const source = current ?? [currentMonth];
-                        const next = checked ? [...source, key] : source.filter(month => month !== key);
-                        return next.length === 1 && next[0] === currentMonth ? null : next;
-                      });
-                    }} />
-                    <span>{label}</span>
-                  </label>)}
-                </fieldset>
-                <button className="primary cp-period-apply" type="submit" disabled={!selectedDraftMonths.length}>Apply Filters</button>
-              </div>
+              <fieldset className="cp-month-options" id="cp-period-options" hidden={!periodOpen}><legend>Months</legend>
+                <label><input type="checkbox" checked={selectedDraftMonths.length === registerMonths.length} onChange={event => setDraftMonths(event.target.checked ? registerMonths.map(month => month.value) : [])} /><span>All Months</span></label>
+                {registerMonths.map(({ value: key, label }) => <label key={key}>
+                  <input type="checkbox" checked={selectedDraftMonths.includes(key)} onChange={event => {
+                    const checked = event.target.checked;
+                    setDraftMonths(current => {
+                      const source = current ?? [currentMonth];
+                      const next = checked ? [...source, key] : source.filter(month => month !== key);
+                      return next.length === 1 && next[0] === currentMonth ? null : next;
+                    });
+                  }} />
+                  <span>{label}</span>
+                </label>)}
+              </fieldset>
             </form>
             <section className="cp-client-records" aria-label="Client register">
             <CrmScrollArea className="cp-register-table" role="region" aria-label="Scrollable client register">
@@ -1293,18 +1302,20 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                     });
                   };
                   const contacts: ClientContact[] = [
-                    { label: "Call", icon: "☎", value: phoneValue, href: hasPhone ? `tel:${phone}` : "", action: "Call number" },
-                    { label: "SMS", icon: "▣", value: phoneValue, href: hasPhone ? `sms:${phone}` : "", action: "Open SMS" },
-                    { label: "Email", icon: "✉", value: email, href: emailHref, action: "Open email app" },
-                    { label: "Address", icon: "⌖", value: fullAddress, href: fullAddress ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}` : "", action: "Open in Maps" },
+                    { label: "Phone", value: phoneValue, href: hasPhone ? `tel:${phone}` : "", action: "Call number" },
+                    { label: "Email", value: email, href: emailHref, action: "Open email app" },
+                    { label: "Location", value: fullAddress, href: fullAddress ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}` : "", action: "Open in Maps" },
                   ];
                   return <tr key={profile.clientId}>
                     <th scope="row"><div className="cp-client-identity">
                       {href ? <button type="button" className="cp-client-name crm-record-name" onClick={openClient} title={name}>{name}</button> : <strong title={name}>{name}</strong>}
                       <div className="cp-client-icons" role="group" aria-label={`Contact ${name}`}>
-                        {contacts.map(contact => contact.href
-                          ? <button key={contact.label} type="button" aria-label={`Show ${contact.label.toLowerCase()} details for ${name}`} aria-haspopup="dialog" title={contact.label} onClick={() => setSelectedContact({ contact, client: name })}>{contact.icon}</button>
-                          : <span key={contact.label} aria-label={`${contact.label} unavailable`} role="img" title={`${contact.label} unavailable`}>{contact.icon}</span>)}
+                        {contacts.map(contact => {
+                          const icon = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{contactIcons[contact.label]}</svg>;
+                          return contact.href
+                            ? <button key={contact.label} type="button" aria-label={`Show ${contact.label.toLowerCase()} details for ${name}`} aria-haspopup="dialog" title={contact.label} onClick={() => setSelectedContact({ contact, client: name })}>{icon}</button>
+                            : <span key={contact.label} aria-label={`${contact.label} unavailable`} role="img" title={`${contact.label} unavailable`}>{icon}</span>;
+                        })}
                       </div>
                     </div></th>
                     <td>{profile.clientId}</td>

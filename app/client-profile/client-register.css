@@ -61,24 +61,20 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-flow button.acti
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
-  padding: 6px;
-  border: 1px solid var(--cp-line);
-  border-radius: var(--cp-radius);
-  background: var(--cp-surface);
 }
 .cp-stage-tabs button {
   min-inline-size: 0;
   min-block-size: 40px;
   padding: 5px 9px;
-  border: 1px solid transparent;
+  border: 1px solid var(--cp-control-line);
   border-radius: 7px;
   color: var(--cp-accent-deep);
-  background: transparent;
+  background: var(--cp-surface);
   font-weight: 750;
   cursor: pointer;
 }
 .cp-stage-tabs button:hover { background: var(--cp-accent-tint); }
-.cp-stage-tabs button[aria-selected="true"] { color: #fff; background: var(--cp-accent); }
+.cp-stage-tabs button[aria-selected="true"] { border-color: var(--cp-accent); color: #fff; background: var(--cp-accent); }
 
 .cp-client-directory { margin-top: 16px; min-width: 0; display: grid; gap: 14px; container-type: inline-size; }
 .cp-client-directory > :is(section, form) { min-width: 0; border: 1px solid var(--cp-line); border-radius: var(--cp-radius); background: #fff; }
@@ -110,17 +106,17 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-flow button.acti
 .cp-register-statuses button span { text-align: center; }
 .cp-register-statuses button strong, .cp-sale-overview dd { font-size: var(--crm-type-section); line-height: 1; }
 .cp-register-statuses button:hover { border-color: var(--cp-accent); background: var(--cp-accent-tint); }
-.cp-register-statuses button.active { border-color: var(--cp-accent); color: #fff; background: var(--cp-accent); }
+.cp-register-statuses button[aria-pressed="true"] { border-color: var(--cp-accent); color: #fff; background: var(--cp-accent); }
 
 .cp-register-search {
   padding: 10px 16px 12px;
   display: grid;
-  grid-template-columns: minmax(160px, 2fr) minmax(110px, 1fr) minmax(160px, 1.2fr) repeat(2, minmax(66px, .6fr));
+  grid-template-columns: minmax(160px, 2fr) minmax(110px, 1fr) minmax(205px, 1.4fr) repeat(2, minmax(66px, .6fr));
   align-items: end;
   gap: 12px;
 }
 .cp-register-search[data-stage-filter] {
-  grid-template-columns: minmax(156px, 1.65fr) minmax(135px, 1fr) minmax(126px, 1fr) minmax(160px, 1.15fr) repeat(2, minmax(65px, .5fr));
+  grid-template-columns: minmax(156px, 1.65fr) minmax(135px, 1fr) minmax(126px, 1fr) minmax(205px, 1.4fr) repeat(2, minmax(65px, .5fr));
 }
 .cp-register-search label { min-width: 0; display: grid; gap: 4px; color: var(--cp-accent-deep); font-weight: 750; }
 .cp-register-search :is(input, select, button) {
@@ -138,18 +134,16 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-flow button.acti
 .cp-register-search button.primary:hover { background: var(--cp-accent-deep); }
 .cp-register-search button.secondary:hover { background: var(--cp-accent-tint); }
 .cp-register-search button:disabled { opacity: .6; cursor: default; }
-.cp-period-field { min-width: 0; display: grid; gap: 4px; color: var(--cp-accent-deep); font-weight: 750; }
+.cp-period-field { min-width: 0; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(85px, 1fr); gap: 6px; margin: 0; padding: 0; border: 0; }
+.cp-period-field legend { padding: 0 0 4px; color: var(--cp-accent-deep); font-weight: 750; }
 .cp-register-search .cp-period-trigger { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 500; }
 .cp-period-trigger > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cp-period-trigger::after { content: "⌄"; flex: none; }
 .cp-period-trigger[aria-expanded="true"]::after { transform: rotate(180deg); }
-.cp-period-options { grid-column: 1 / -1; display: grid; gap: 8px; padding: 8px 12px 12px; border: 1px solid var(--cp-line); border-radius: 7px; }
-.cp-period-options[hidden] { display: none; }
-.cp-period-year { width: min(100%, 190px); }
-.cp-month-options { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
+.cp-month-options { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 6px 10px; border: 1px solid var(--cp-line); border-radius: 7px; display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
+.cp-month-options[hidden] { display: none; }
 .cp-month-options legend { color: var(--cp-accent-deep); font-weight: 750; }
 .cp-month-options > label:first-of-type { grid-column: 1 / -1; }
-.cp-period-apply { justify-self: end; }
 .cp-register-search .cp-month-options label {
   min-height: 28px;
   display: flex;
@@ -179,12 +173,12 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-flow button.acti
 }
 .cp-register-table table {
   width: 100%;
-  min-width: 1770px;
+  min-width: 1810px;
   table-layout: fixed;
   border-spacing: 0;
   font-size: var(--crm-compact-text-size);
 }
-.cp-client-column { width: 320px; }
+.cp-client-column { width: 360px; }
 .cp-register-table :is(th, td) {
   box-sizing: border-box;
   padding: 4px 8px;
@@ -249,11 +243,12 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-register-table thead th {
   place-items: center;
   padding: 0;
   border: 1px solid var(--cp-control-line);
-  border-radius: 0;
+  border-radius: 4px;
   color: var(--cp-accent-deep);
   background: var(--cp-accent-tint);
   font-weight: 700;
 }
+.cp-client-icons svg { width: 14px; height: 14px; }
 .cp-client-icons button { cursor: pointer; }
 .cp-client-icons button:hover { color: #fff; background: var(--cp-accent); }
 .cp-client-icons > span { border-color: var(--cp-line); color: var(--cp-muted); background: var(--cp-surface); }
@@ -375,12 +370,13 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(input, select, texta
   .cp-client-search-box { grid-column: 1 / -1; }
 }
 @container (max-width: 500px) {
-  .cp-sale-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cp-sale-overview, .cp-register-statuses > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cp-period-field { grid-column: 1 / -1; }
   .cp-register-search[data-stage-filter] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 580px) {
   .cp-register-hero, .cp-client-summary > header { padding-inline: 12px; }
   .cp-register-statuses, .cp-sale-overview, .cp-register-search, .cp-register-pagination { padding-inline: 9px; }
-  .cp-client-column { width: 242px; }
+  .cp-client-column { width: 268px; }
   .cp-profile-theme .cp-register-table { max-height: 62vh; }
 }
