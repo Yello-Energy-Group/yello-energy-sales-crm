@@ -334,7 +334,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const [currentMonth, setCurrentMonth] = useState(() => getSydneyMonthCycle().month.slice(5));
   const [appliedMonths, setAppliedMonths] = useState<string[] | null>(null);
   const [draftMonths, setDraftMonths] = useState<string[] | null>(null);
-  const periodFilter = useRef<HTMLDetailsElement>(null);
+  const [periodOpen, setPeriodOpen] = useState(false);
+  const periodTrigger = useRef<HTMLButtonElement>(null);
   const [registerClientType, setRegisterClientType] = useState<SiteType | "">("");
   const [draftClientType, setDraftClientType] = useState<SiteType | "">("");
   const [registerYear, setRegisterYear] = useState("All");
@@ -640,9 +641,10 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
   const normalizedRegisterQuery = registerQuery.trim().toLowerCase();
   const selectedRegisterMonths = appliedMonths ?? [currentMonth];
   const selectedDraftMonths = draftMonths ?? [currentMonth];
-  const selectedMonthLabels = registerMonths.filter(({ value }) => selectedDraftMonths.includes(value)).map(({ label }) => label);
-  const monthSelection = selectedMonthLabels.length === registerMonths.length ? "All Months"
-    : selectedMonthLabels.length > 1 ? selectedMonthLabels.length + " months" : selectedMonthLabels[0] ?? "Select months";
+  const appliedMonthLabels = registerMonths.filter(({ value }) => selectedRegisterMonths.includes(value)).map(({ label }) => label);
+  const appliedMonthLabel = appliedMonthLabels.length === registerMonths.length ? "All Months"
+    : appliedMonthLabels.length === 1 ? appliedMonthLabels[0] : appliedMonthLabels.length + " months";
+  const appliedPeriodLabel = appliedMonthLabel + " · " + (registerYear === "All" ? "All Years" : registerYear);
   function matchesRegisterSearch(profile: ClientRegisterRow) {
     const created = sydneyRecordDate(profile.creationDate);
     return (selectedRegisterMonths.length === registerMonths.length || selectedRegisterMonths.includes(created.slice(5, 7))) &&
@@ -1219,7 +1221,8 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
               setRegisterYear(draftYear);
               if (stageTab !== draftStageTab) selectRegisterStage(draftStageTab);
               setRegisterPage(1);
-              if (periodFilter.current) periodFilter.current.open = false;
+              if (document.activeElement?.closest("#cp-period-options")) periodTrigger.current?.focus();
+              setPeriodOpen(false);
             }}>
               <label className="cp-client-search-box"><span>Search Clients</span><input type="search" value={draftQuery} onChange={event => setDraftQuery(event.target.value)} placeholder="Search by Client Name, Phone No, Address or Suburb" /></label>
               {!salesSubmissionMode && <label><span>Client Stage</span><select value={draftStageTab} onChange={event => setDraftStageTab(event.target.value as RegisterStageTab)}>
@@ -1229,29 +1232,13 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                 <option value="">All client types</option>
                 {clientTypes.map(type => <option key={type}>{type}</option>)}
               </select></label>
-              <details ref={periodFilter} className="cp-period-filter" data-close-on-outside="true" data-selection="multiple">
-                <summary><span>Month &amp; Year</span><strong><span>{monthSelection} · {draftYear === "All" ? "All Years" : draftYear}</span></strong></summary>
-                <div className="cp-period-options">
-                  <label className="cp-period-year"><span>Year</span><select value={draftYear} onChange={event => setDraftYear(event.target.value)}>
-                    <option value="All">All Years</option>
-                    {availableYears.map(year => <option key={year}>{year}</option>)}
-                  </select></label>
-                  <div className="cp-month-options" role="group" aria-label="Months">
-                    <label><input type="checkbox" checked={selectedDraftMonths.length === registerMonths.length} onChange={event => setDraftMonths(event.target.checked ? registerMonths.map(month => month.value) : [])} /><span>All Months</span></label>
-                    {registerMonths.map(({ value: key, label }) => <label key={key}>
-                      <input type="checkbox" checked={selectedDraftMonths.includes(key)} onChange={event => {
-                        const checked = event.target.checked;
-                        setDraftMonths(current => {
-                          const source = current ?? [currentMonth];
-                          const next = checked ? [...source, key] : source.filter(month => month !== key);
-                          return next.length === 1 && next[0] === currentMonth ? null : next;
-                        });
-                      }} />
-                      <span>{label}</span>
-                    </label>)}
-                  </div>
-                </div>
-              </details>
+              <div className="cp-period-field">
+                <span id="cp-period-label">Month &amp; Year</span>
+                <button type="button" className="cp-period-trigger" ref={periodTrigger} aria-expanded={periodOpen} aria-controls="cp-period-options"
+                  aria-labelledby="cp-period-label cp-period-applied" onClick={() => setPeriodOpen(open => !open)}>
+                  <span id="cp-period-applied" title={appliedMonthLabels.join(", ")}>{appliedPeriodLabel}</span>
+                </button>
+              </div>
               <button className="primary" type="submit" disabled={!selectedDraftMonths.length}>Submit</button>
               <button className="secondary" type="button" onClick={() => {
                 setDraftQuery(""); setRegisterQuery("");
@@ -1259,8 +1246,29 @@ function ProfileDetails({ query, mode }: { query: string; mode: "profile" | "sal
                 setDraftClientType(""); setRegisterClientType("");
                 setDraftYear("All"); setRegisterYear("All");
                 selectRegisterStage("All");
-                if (periodFilter.current) periodFilter.current.open = false;
+                setPeriodOpen(false);
               }}>Clear</button>
+              <div className="cp-period-options" id="cp-period-options" hidden={!periodOpen}>
+                <label className="cp-period-year"><span>Year</span><select value={draftYear} onChange={event => setDraftYear(event.target.value)}>
+                  <option value="All">All Years</option>
+                  {availableYears.map(year => <option key={year}>{year}</option>)}
+                </select></label>
+                <fieldset className="cp-month-options"><legend>Months</legend>
+                  <label><input type="checkbox" checked={selectedDraftMonths.length === registerMonths.length} onChange={event => setDraftMonths(event.target.checked ? registerMonths.map(month => month.value) : [])} /><span>All Months</span></label>
+                  {registerMonths.map(({ value: key, label }) => <label key={key}>
+                    <input type="checkbox" checked={selectedDraftMonths.includes(key)} onChange={event => {
+                      const checked = event.target.checked;
+                      setDraftMonths(current => {
+                        const source = current ?? [currentMonth];
+                        const next = checked ? [...source, key] : source.filter(month => month !== key);
+                        return next.length === 1 && next[0] === currentMonth ? null : next;
+                      });
+                    }} />
+                    <span>{label}</span>
+                  </label>)}
+                </fieldset>
+                <button className="primary cp-period-apply" type="submit" disabled={!selectedDraftMonths.length}>Apply Filters</button>
+              </div>
             </form>
             <section className="cp-client-records" aria-label="Client register">
             <CrmScrollArea className="cp-register-table" role="region" aria-label="Scrollable client register">

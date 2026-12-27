@@ -119,7 +119,6 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-flow button.acti
   align-items: end;
   gap: 12px;
 }
-.cp-client-directory > .cp-register-search { position: relative; z-index: 4; overflow: visible; }
 .cp-register-search[data-stage-filter] {
   grid-template-columns: minmax(156px, 1.65fr) minmax(135px, 1fr) minmax(126px, 1fr) minmax(160px, 1.15fr) repeat(2, minmax(65px, .5fr));
 }
@@ -139,47 +138,18 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-flow button.acti
 .cp-register-search button.primary:hover { background: var(--cp-accent-deep); }
 .cp-register-search button.secondary:hover { background: var(--cp-accent-tint); }
 .cp-register-search button:disabled { opacity: .6; cursor: default; }
-.cp-period-filter { position: relative; min-width: 0; }
-.cp-period-filter summary { display: grid; gap: 4px; color: var(--cp-accent-deep); font-weight: 750; list-style: none; cursor: pointer; }
-.cp-period-filter summary::-webkit-details-marker { display: none; }
-.cp-period-filter summary strong {
-  min-height: 42px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 5px 10px;
-  border: 1px solid var(--cp-control-line);
-  border-radius: 7px;
-  color: var(--cp-ink);
-  background: #fff;
-  font-size: var(--crm-compact-text-size);
-  font-weight: 500;
-}
-.cp-period-filter summary strong > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-period-filter summary strong::after { content: "⌄"; flex: none; }
-.cp-period-options {
-  position: absolute;
-  z-index: 6;
-  top: calc(100% + 4px);
-  inset-inline-end: 0;
-  inline-size: min(272px, calc(100vw - 36px));
-  padding: 8px;
-  border: 1px solid var(--cp-line);
-  border-radius: 7px;
-  background: #fff;
-  box-shadow: 0 8px 20px #43241924;
-}
-.cp-period-year { padding-block-end: 8px; }
-.cp-month-options {
-  max-block-size: min(45vh, 240px);
-  overflow: auto;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-top: 1px solid var(--cp-line);
-  padding-top: 6px;
-}
-.cp-month-options > label:first-child { grid-column: 1 / -1; }
+.cp-period-field { min-width: 0; display: grid; gap: 4px; color: var(--cp-accent-deep); font-weight: 750; }
+.cp-register-search .cp-period-trigger { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 500; }
+.cp-period-trigger > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cp-period-trigger::after { content: "⌄"; flex: none; }
+.cp-period-trigger[aria-expanded="true"]::after { transform: rotate(180deg); }
+.cp-period-options { grid-column: 1 / -1; display: grid; gap: 8px; padding: 8px 12px 12px; border: 1px solid var(--cp-line); border-radius: 7px; }
+.cp-period-options[hidden] { display: none; }
+.cp-period-year { width: min(100%, 190px); }
+.cp-month-options { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
+.cp-month-options legend { color: var(--cp-accent-deep); font-weight: 750; }
+.cp-month-options > label:first-of-type { grid-column: 1 / -1; }
+.cp-period-apply { justify-self: end; }
 .cp-register-search .cp-month-options label {
   min-height: 28px;
   display: flex;
@@ -407,7 +377,6 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(input, select, texta
 @container (max-width: 500px) {
   .cp-sale-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cp-register-search[data-stage-filter] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cp-register-search[data-stage-filter] .cp-period-options { inset-inline-start: 0; inset-inline-end: auto; }
 }
 @media (max-width: 580px) {
   .cp-register-hero, .cp-client-summary > header { padding-inline: 12px; }
