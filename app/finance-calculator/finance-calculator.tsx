@@ -70,7 +70,7 @@ function BrighteVendorFee() {
   return <section className={styles.calcGrid} aria-label="Brighte vendor fee calculator">
     <div className={styles.panel}>
       <h2>Brighte vendor fee</h2>
-      <p className={styles.note}>Yello Energy Group VCF schedule effective 4 January 2027 (Sydney). Use an estimate date on or after 4 January to preview the new rates.</p>
+      <p className={styles.note}>Yello Energy Group VCF schedule effective 4 Jan 2027 (Sydney). Use an estimate date on or after 4 Jan to preview the new rates.</p>
       <label>Amount the vendor fee applies to ($)
         <input type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} />
       </label>
@@ -87,7 +87,7 @@ function BrighteVendorFee() {
       <span>ESTIMATED VENDOR CONTRIBUTION FEE</span>
       <strong>{fee === null ? "—" : money.format(fee)}</strong>
       <small>{!date ? "Choose an estimate date."
-        : date < brighteVcfEffectiveDate ? "No approved rate is recorded before 4 January 2027."
+        : date < brighteVcfEffectiveDate ? "No approved rate is recorded before 4 Jan 2027."
         : rate === null ? "The rate for this term is pending."
         : fee === null ? "Enter a positive amount in dollars and cents."
         : "Vendor fee estimate. Customer repayments are calculated separately by Brighte."}</small>

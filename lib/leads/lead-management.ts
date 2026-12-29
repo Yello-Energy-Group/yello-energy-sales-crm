@@ -1,3 +1,5 @@
+import { contractSystemTypes } from "../product-system-groups.mjs";
+
 export const CLIENT_TYPE_LABEL = "Client Type";
 export const clientTypes = ["Residential", "Commercial"] as const;
 export type LeadSiteType = typeof clientTypes[number];
@@ -37,9 +39,13 @@ export type LeadSummary = {
   leadOwner: string;
   leadStatus: LeadStatus;
   leadType: string;
+  leadRelationship?: LeadRelationship;
   leadSource: string;
   clientName: string;
   location?: string;
+  streetAddress?: string;
+  suburb?: string;
+  postcode?: string;
   companyName?: string;
   businessName?: string;
   position?: string;
@@ -68,6 +74,7 @@ export type LeadSummary = {
   preferredContactMethod?: PreferredContactMethod;
   billAmount?: number;
   documentsGiven?: number;
+  documentNames?: string[];
 };
 
 export type LeadViewer =
@@ -248,4 +255,28 @@ export function lateContactDelay(dueAt: string, actionAt: string) {
 export function canLinkLateContact(dueAt: string, callAt: number, scheduledWindows: readonly LeadContactWindow[]) {
   const cutoff = Date.parse(dueAt);
   return cutoff < callAt && !scheduledWindows.some((window) => window.startsAt >= cutoff && window.startsAt <= callAt);
+}
+
+export const LEAD_TYPE_LABEL = "Lead Type";
+export const SELF_GENERATED_LEAD_SOURCE = "Yello - Self Generated";
+export const selfGeneratedLeadTypes = ["Upgrade", "Referral", "Repeat"] as const;
+export const leadRelationships = [...selfGeneratedLeadTypes, "New Client"] as const;
+export type LeadRelationship = typeof leadRelationships[number];
+
+export function isSelfGeneratedLeadSource(source?: string) {
+  return /^(?:yello\s*[-–—]\s*)?self[\s-]+generated$/i.test(source?.trim() ?? "");
+}
+
+export function getLeadSourceType(source?: string, relationship?: string): LeadRelationship | null {
+  const value = source?.trim();
+  if (!value || /^(unknown|not given|not recorded|unassigned)$/i.test(value)) return null;
+  if (!isSelfGeneratedLeadSource(value)) return "New Client";
+  return selfGeneratedLeadTypes.find(option => option === relationship) ?? null;
+}
+
+export function resolveLeadPrerequisites(values: { systemType?: string; leadSource?: string; leadRelationship?: string; siteType?: string }) {
+  const systemType = contractSystemTypes.find(option => option === values.systemType);
+  const leadRelationship = getLeadSourceType(values.leadSource, values.leadRelationship);
+  const siteType = clientTypes.find(option => option === values.siteType);
+  if (systemType && leadRelationship && siteType) return { systemType, leadRelationship, siteType };
 }

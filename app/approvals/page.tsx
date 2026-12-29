@@ -1,5 +1,6 @@
 "use client";
 
+import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { CrmScrollArea } from "@/components/crm-scroll-area";
 import Image from "next/image";
 import { useEffect, useState } from "react";
@@ -13,7 +14,7 @@ import "./approvals.css";
 
 const tabs = ["Approval Overview", "Price Approvals", "Product Changes", "Finance Applications", "Submission Approvals"] as const;
 const emptyFilters = { month: "", year: "", query: "" };
-const dateLabel = new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeZone: "Australia/Sydney" });
+const dateLabel = crmDateFormatter({ dateStyle: "medium", timeZone: "Australia/Sydney" });
 
 type SubmissionProfile = FoundationProfile & {
   preferredName?: string;

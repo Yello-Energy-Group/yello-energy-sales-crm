@@ -1,5 +1,6 @@
 "use client";
 
+import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
 import { CalculatorShell } from "@/components/calculator-shell";
@@ -49,8 +50,8 @@ type TechnicianActivity = { id: string; occurredAt: string; actor: string; techn
 const money = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 });
 const moneyPrecise = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const number = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 2 });
-const dateTime = new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" });
-const dateOnly = new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeZone: "Australia/Sydney" });
+const dateTime = crmDateFormatter({ dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" });
+const dateOnly = crmDateFormatter({ dateStyle: "medium", timeZone: "Australia/Sydney" });
 const percentOne = (value: number) => `${value.toFixed(1)}%`;
 const OVERRIDE_KEY = "yello-gp-control-overrides-battery-review-v1";
 const ACTIVITY_KEY = "yello-gp-control-activity-v1";

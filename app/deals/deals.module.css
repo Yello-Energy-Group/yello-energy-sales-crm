@@ -177,28 +177,6 @@
 .clientIdentity .clientReference { grid-area: 2 / 1 / 3 / -1; }
 .clientIdentity .contactDetails > span { grid-area: 3 / 1 / 4 / -1; }
 
-.dealFilters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--crm-column-gap);
-  align-items: end;
-  margin-block: 14px;
-  padding: 14px 16px;
-  background: var(--deal-tint);
-}
-.dealFilters label { display: grid; gap: 4px; flex: 1 1 100px; color: var(--deal-ink); font-weight: 650; text-align: center; }
-.dealFilters label:first-child { flex: 3 1 215px; }
-.dealFilters :is(input, select, button) {
-  box-sizing: border-box;
-  min-width: 0;
-  min-height: 40px;
-  padding: 6px 12px;
-  border: 1px solid var(--deal-line);
-  border-radius: var(--deal-radius);
-  font: inherit;
-}
-.dealFilters button { min-inline-size: 72px; cursor: pointer; background: white; color: var(--deal-ink); }
-.dealFilters button[type="submit"] { background: var(--deal-accent); color: white; }
 
 .dealTable article > p {
   align-content: center;
@@ -487,3 +465,145 @@
 .savedSite dl > div { display: flex; gap: 12px; justify-content: space-between; padding: 3px 0; }
 .savedSite dd { margin: 0; }
 .savedSite select { max-width: 100%; }
+
+.saleStageDialog {
+  box-sizing: border-box;
+  width: min(460px, calc(100vw - 28px));
+  padding: 18px;
+  border: 1px solid var(--team-line, #cad6e1);
+  border-radius: 8px;
+  color: var(--team-deep, #102b45);
+  background: #fff;
+}
+.saleStageDialog::backdrop { background: rgb(0 0 0 / 42%); }
+.saleStageDialog h2 { margin: 0; }
+.saleStageDialog :is(dl, footer) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--crm-column-gap); }
+.saleStageDialog dl > div { padding: 8px; background: var(--team-soft, #edf2f6); }
+.saleStageDialog dd { margin: 4px 0 0; font-weight: 800; }
+.saleStageDialog button { min-height: 40px; padding: 6px; border: 1px solid var(--team-line, #cad6e1); border-radius: 5px; color: inherit; background: #fff; cursor: pointer; }
+.saleStageDialog button:last-child { background: var(--team-deep, #102b45); color: #fff; }
+
+.boardTools, .summaryPanel {
+  border: 1px solid var(--deal-line);
+  border-radius: var(--deal-radius);
+  background: white;
+  color: var(--deal-ink);
+}
+.boardTools {
+  margin-block: var(--crm-column-gap);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.boardTools h2, .queueDialog h2 { margin: 0; font-size: var(--crm-type-section); }
+.boardTools > div { display: flex; gap: 8px; flex-wrap: wrap; }
+.boardTools :is(button, a), .queueDialog :is(header button, a) {
+  display: inline-grid;
+  place-items: center;
+  min-height: 36px;
+  padding-inline: 11px;
+  border: 1px solid var(--deal-line);
+  border-radius: var(--deal-radius);
+  background: white;
+  color: var(--deal-ink);
+  font: 650 var(--crm-type-body) var(--crm-font-family);
+  text-decoration: none;
+  cursor: pointer;
+}
+.app .workspace .boardTools button[aria-pressed="true"] {
+  color: white;
+  background: var(--deal-ink);
+  border-color: var(--deal-ink);
+}
+.content .registerSearch { margin: var(--crm-column-gap) 0; }
+.registerSearch fieldset { max-block-size: min(310px, 48vh); overflow: auto; }
+.registerSearch select { cursor: pointer; }
+.registerSearch .rightSearchField > span { text-align: end; }
+.registerSearch .rightSearchField summary { justify-items: end; text-align: end; }
+.registerSearch .rightSearchField select { text-align: end; text-align-last: end; }
+.registerControls {
+  display: grid;
+  gap: var(--crm-column-gap);
+  margin-bottom: var(--crm-column-gap);
+}
+.content .registerControls .registerSearch {
+  margin: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, auto) auto;
+  gap: 8px var(--crm-column-gap);
+}
+.content .registerControls .registerSearch > label:first-child { grid-column: auto; }
+.content .dealCounts { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+@media (min-width: 1080px) {
+  .registerControls { grid-template-columns: minmax(0, 1.25fr) minmax(370px, 1fr); }
+}
+
+.dealTable {
+  --deal-client-column: 350px;
+  --deal-field-column: 200px;
+  max-height: 54vh;
+  scrollbar-gutter: stable;
+}
+.dealTable .tableHead, .dealTable article {
+  box-sizing: border-box;
+  grid-template-columns: var(--deal-client-column) repeat(8, minmax(var(--deal-field-column), 1fr));
+  min-width: calc(var(--deal-client-column) + 8 * var(--deal-field-column));
+}
+.app .workspace .dealTable .tableHead > span { text-align: center; font-size: var(--crm-type-body); }
+.app .workspace .dealTable article {
+  --register-row: white;
+  height: 44px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.app .workspace .dealTable article:nth-child(odd) { --register-row: color-mix(in srgb, var(--deal-tint) 62%, white); }
+.app .workspace .dealTable article > * { background: var(--register-row); font-size: var(--crm-type-body); }
+.app .workspace .dealTable .clientIdentity { display: flex; align-items: center; justify-content: space-between; }
+.app .workspace .dealTable .clientCell { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app .workspace .dealTable .clientCell strong { font-size: var(--crm-type-body); }
+.dealTable .clientIdentity .contactDetails > div { flex: none; flex-wrap: nowrap; }
+.app .workspace .dealTable .stageBadge {
+  display: grid;
+  box-sizing: border-box;
+  inline-size: 128px;
+  block-size: 30px;
+  border-radius: 0;
+  border: 1px solid var(--deal-line);
+  background: var(--deal-tint);
+  color: var(--deal-ink);
+  font-weight: 650;
+}
+.app .workspace .dealTable .contactDetails button { width: 26px; height: 26px; font-size: var(--crm-type-body); }
+.emptyBoard { margin: 0; padding: 16px; text-align: center; }
+.dealQueue {
+  --prospect-panel-line: color-mix(in srgb, var(--team-primary, #15566a) 32%, white);
+}
+.dealQueue .queueFilters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.queueActionCell { display: flex; align-items: center; gap: 8px; }
+.queueActionCell > div { flex: 1; min-width: 0; }
+.queueActionCell span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.queueActionCell button { flex: none; min-height: 30px; padding-inline: 6px; }
+.queueDialog {
+  width: min(800px, calc(100vw - 36px));
+  max-height: 88vh;
+  padding: 12px;
+  border: 1px solid var(--deal-line);
+  border-radius: var(--deal-radius);
+  color: var(--deal-ink);
+}
+.queueDialog::backdrop { background: #1119; }
+.dealStageField { display: flex; gap: 10px; align-items: center; font-weight: 650; }
+.dealStageField select { min-height: 36px; border: 1px solid var(--deal-line); border-radius: var(--deal-radius); color: var(--deal-ink); background: white; }
+@media (max-width: 700px) {
+  .content .dealCounts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dealQueue .queueFilters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dealTable { --deal-client-column: 300px; }
+  .dealTable .tableHead > :first-child, .dealTable .clientIdentity { position: static; }
+}
+
+.clientDetailsAction { padding: 10px 12px 0; }
+
+fieldset.noteFields { border: 0; margin: 0; min-inline-size: 0; padding: 0; }

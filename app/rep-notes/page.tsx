@@ -1,5 +1,6 @@
 "use client";
 
+import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
@@ -9,7 +10,7 @@ import { addRepNote, loadRepNotes, parseNoteSection, repPersonalWorkChanged, set
 import base from "../lead-management/lead-management.module.css";
 import styles from "./rep-notes.module.css";
 
-const dateTime = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney" });
+const dateTime = crmDateFormatter({ day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney" });
 
 export default function RepNotesPage() {
   const [notes, setNotes] = useState<RepNote[]>([]);

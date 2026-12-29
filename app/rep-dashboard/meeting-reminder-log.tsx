@@ -1,11 +1,12 @@
 "use client";
 
+import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { CrmScrollArea } from "@/components/crm-scroll-area";
 import Link from "@/components/review-link";
 import type { MeetingReminder } from "@/lib/meeting-reminders";
 import styles from "./rep-overview.module.css";
 
-const reminderTime = new Intl.DateTimeFormat("en-AU", {
+const reminderTime = crmDateFormatter({
   day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney",
 });
 

@@ -9,7 +9,7 @@ import { applyLeadReactivation, loadReactivationEvents } from "@/lib/reactivatio
 import { loadCreatedRepLeads, loadRepWorkspace, recordedLeadCalls, type MissedContactReview } from "@/lib/leads/rep-workspace-storage";
 import { syncMissedLeadContacts } from "@/lib/leads/missed-contact";
 import type { LeadSummary } from "@/lib/leads/lead-management";
-import { buildLeadWorkQueue } from "@/lib/leads/lead-management";
+import { buildLeadWorkQueue, getLeadSourceType, leadRelationships } from "@/lib/leads/lead-management";
 import styles from "./audit-reports.module.css";
 
 const allPeriods = { month: "", year: "", rep: "" };
@@ -49,10 +49,13 @@ export function RepPerformanceReport() {
   const overdue = buildLeadWorkQueue(leads, now, recordedLeadCalls()).filter((entry) => entry.section === "Overdue");
   const overdueInPeriod = overdue.filter(({ at }) => fitsRegisterPeriod(at, period.month, period.year));
   const missedInPeriod = reviews.filter(({ dueAt }) => fitsRegisterPeriod(dueAt, period.month, period.year));
+  const leadsInPeriod = leads.filter(lead => fitsRegisterPeriod(lead.leadCreationDate, period.month, period.year));
   const rows = reps.filter((rep) => !period.rep || period.rep === rep).map((rep) => {
     const missed = missedInPeriod.filter(({ leadOwner }) => leadOwner === rep);
+    const acquisition = leadsInPeriod.filter(lead => lead.leadOwner === rep).map(lead => getLeadSourceType(lead.leadSource, lead.leadRelationship));
     return {
       rep,
+      leadTypeCounts: leadRelationships.map(type => acquisition.filter(channel => channel === type).length),
       overdue: overdueInPeriod.filter(({ lead }) => lead.leadOwner === rep).length,
       missed: missed.length,
       late: missed.filter(({ lateContactAt }) => lateContactAt).length,
@@ -71,17 +74,21 @@ export function RepPerformanceReport() {
         <option value="">All Reps</option>
         {reps.map((rep) => <option key={rep}>{rep}</option>)}
       </select></label>
-      <RegisterPeriodSelects month={draft.month} year={draft.year} onMonth={(month) => setDraft({ ...draft, month })} onYear={(year) => setDraft({ ...draft, year })} dates={[...overdue.map(({ at }) => at), ...reviews.map(({ dueAt }) => dueAt)]} />
+      <RegisterPeriodSelects month={draft.month} year={draft.year} onMonth={(month) => setDraft({ ...draft, month })} onYear={(year) => setDraft({ ...draft, year })} dates={[...leads.map(({ leadCreationDate }) => leadCreationDate), ...overdue.map(({ at }) => at), ...reviews.map(({ dueAt }) => dueAt)]} />
       <button type="submit">Submit</button>
       <button type="button" onClick={() => { setDraft(allPeriods); setPeriod(allPeriods); }}>Clear</button>
     </form>
+    <p>Total Classified Leads <strong>{rows.reduce((total, row) => total + row.leadTypeCounts.reduce((sum, count) => sum + count, 0), 0)}</strong></p>
+    <dl className={styles.acquisitionTotals} aria-label="Lead acquisition totals">
+      {leadRelationships.map((type, index) => <div key={type}><dt>{type} Leads</dt><dd>{rows.reduce((total, row) => total + row.leadTypeCounts[index], 0)}</dd></div>)}
+    </dl>
     <CrmScrollArea className={styles.performanceRegister} aria-label="Rep performance register">
       <table className="crm-front-register">
-        <thead><tr><th scope="col">Sales Rep</th><th scope="col">Overdue Actions</th><th scope="col">Missed Notifications</th><th scope="col">Late Contacts</th><th scope="col">Pending Notifications</th><th scope="col">Pending Management Review</th></tr></thead>
-        <tbody>{rows.map(({ rep, overdue, missed, late, pending, forReview }) => <tr key={rep}>
-          <th scope="row">{rep}</th><td>{overdue}</td><td>{missed}</td><td>{late}</td><td>{pending}</td><td>{forReview}</td>
+        <thead><tr><th scope="col">Sales Rep</th>{leadRelationships.map(type => <th key={type} scope="col">{type} Leads</th>)}<th scope="col">Overdue Actions</th><th scope="col">Missed Notifications</th><th scope="col">Late Contacts</th><th scope="col">Pending Notifications</th><th scope="col">Pending Management Review</th></tr></thead>
+        <tbody>{rows.map(({ rep, leadTypeCounts, overdue, missed, late, pending, forReview }) => <tr key={rep}>
+          <th scope="row">{rep}</th>{leadRelationships.map((type, index) => <td key={type}>{leadTypeCounts[index]}</td>)}<td>{overdue}</td><td>{missed}</td><td>{late}</td><td>{pending}</td><td>{forReview}</td>
         </tr>)}
-        {!rows.length && <tr><td colSpan={6}>No reps match these filters.</td></tr>}</tbody>
+        {!rows.length && <tr><td colSpan={6 + leadRelationships.length}>No reps match these filters.</td></tr>}</tbody>
       </table>
     </CrmScrollArea>
   </section>;

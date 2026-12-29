@@ -96,3 +96,36 @@ export function buildNotificationInbox(
 
   return items.sort((left, right) => Date.parse(right.at) - Date.parse(left.at));
 }
+
+const clientNoticeKey = (rep: string) => "yeg-client-notifications-v1:" + encodeURIComponent(rep);
+
+export function clientNotificationReference(href: string) {
+  const [path, query] = href.split("?");
+  const params = new URLSearchParams(query);
+  const id = path === "/rep-leads" ? params.get("leadId") : path === "/deals" ? params.get("dealId") : null;
+  if (!id) return undefined;
+  return path === "/rep-leads" ? { leadId: id } : { dealId: id };
+}
+
+export function loadClientNotifications(rep: string): Notification[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const stored: unknown = JSON.parse(window.localStorage.getItem(clientNoticeKey(rep)) ?? "[]");
+    return Array.isArray(stored) ? stored.filter((item): item is Notification =>
+      typeof item?.id === "string" && typeof item.title === "string" && typeof item.message === "string" &&
+      Number.isFinite(Date.parse(item.at)) && typeof item.href === "string" && Boolean(clientNotificationReference(item.href)),
+    ) : [];
+  } catch { return []; }
+}
+
+export function rememberClientNotifications(rep: string, notices: readonly Notification[]) {
+  if (typeof window === "undefined") return;
+  const existing = loadClientNotifications(rep);
+  const seen = new Set(existing.map(item => item.id));
+  const added = notices.filter(item => {
+    if (!clientNotificationReference(item.href) || seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+  if (added.length) window.localStorage.setItem(clientNoticeKey(rep), JSON.stringify([...added, ...existing]));
+}

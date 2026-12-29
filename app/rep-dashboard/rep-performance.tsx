@@ -1,5 +1,6 @@
 "use client";
 
+import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { useState } from "react";
 import type { Deal } from "@/lib/preview-deals";
 import { registerYears } from "@/lib/register-period";
@@ -15,8 +16,8 @@ export type ApprovedMonthlyFigures = {
 const money = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 });
 const compactMoney = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", notation: "compact", maximumFractionDigits: 1 });
 const monthKey = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", timeZone: "Australia/Sydney" });
-const fullMonth = new Intl.DateTimeFormat("en-AU", { year: "numeric", month: "long", timeZone: "UTC" });
-const shortMonth = new Intl.DateTimeFormat("en-AU", { month: "short", timeZone: "UTC" });
+const monthAndYear = crmDateFormatter({ year: "numeric", month: "short", timeZone: "UTC" });
+const shortMonth = crmDateFormatter({ month: "short", timeZone: "UTC" });
 
 function periodKey(date: Date) {
   const parts = monthKey.formatToParts(date);
@@ -90,7 +91,7 @@ export function RepPerformance({ deals, now, figures = [] }: {
 
   return <>
     <section className={styles.section} aria-labelledby="dashboard-target-heading">
-      <header className={styles.sectionHeader}><h2 id="dashboard-target-heading">Current Month Targets</h2><span>{fullMonth.format(new Date(`${current}-01T00:00:00Z`))}</span></header>
+      <header className={styles.sectionHeader}><h2 id="dashboard-target-heading">Current Month Targets</h2><span>{monthAndYear.format(new Date(`${current}-01T00:00:00Z`))}</span></header>
       <div className={styles.targetGrid}>
         <TargetCard label="Sales" actual={sales.get(current) ?? 0} target={monthlyFigures?.salesTarget} source="Won sales recorded in CRM" />
         <TargetCard label="Gross Profit (GP)" actual={monthlyFigures?.actualGp} target={monthlyFigures?.gpTarget} source="Approved actual from Accounting CRM" />
@@ -141,7 +142,7 @@ export function RepPerformance({ deals, now, figures = [] }: {
         </ol>
       </div>
       {selected && <div className={styles.periodResult} aria-live="polite">
-        <strong>{scale === "month" ? fullMonth.format(new Date(`${selected.key}-01T00:00:00Z`)) : selected.label}</strong>
+        <strong>{scale === "month" ? monthAndYear.format(new Date(`${selected.key}-01T00:00:00Z`)) : selected.label}</strong>
         <span>Won sales <b>{compactMoney.format(selected.sales)}</b></span>
         <span>{selected.target === undefined ? "Target awaiting Accounting" : <>Target <b>{money.format(selected.target)}</b></>}</span>
         {selected.target !== undefined && <span>{selected.sales >= selected.target ? "Target met" : money.format(selected.target - selected.sales) + " below target"}</span>}

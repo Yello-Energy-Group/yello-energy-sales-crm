@@ -1,5 +1,6 @@
 "use client";
 
+import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { RegisterPeriodSelects } from "@/components/register-period-selects";
 import { fitsRegisterPeriod } from "@/lib/register-period";
@@ -56,7 +57,7 @@ export default function AuditReportsPage() {
   </main>;
 }
 
-const auditDate = new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" });
+const auditDate = crmDateFormatter({ dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" });
 
 function CommsActivity() {
   const [entries, setEntries] = useState<CommsHistoryEntry[]>([]);

@@ -1,5 +1,6 @@
 "use client";
 
+import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { useMemo, useState } from "react";
 import { CalculatorShell } from "@/components/calculator-shell";
 import styles from "./gp-protection.module.css";
@@ -16,7 +17,7 @@ function displayProduct(product: string) { return product === "PV Only" ? "PV Sy
 function sourceDate(value: string) {
   const [year, month, day] = value.split("-").map(Number);
   if (!year || !month || !day) return "Date unavailable";
-  return new Intl.DateTimeFormat("en-AU", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, day)));
+  return crmDateFormatter({ day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, day)));
 }
 function todayInSydney() { return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Australia/Sydney" }).format(new Date()); }
 function derivedPercent(price: number, netCost: number) { return price > 0 ? Math.round(((price - netCost) / price) * 100) : 0; }

@@ -41,6 +41,8 @@ export type ClientRegisterRow = FoundationProfile & {
   creationDate: string;
   lastUpdate?: string;
   href?: string;
+  wonDealId?: string;
+  wonAt?: string;
 };
 
 export function clientIdForLead(leadId: string) {
@@ -66,6 +68,11 @@ function statusFor(lead: LeadSummary | undefined, deal: Deal | undefined, profil
   if (lead?.leadStatus === "Nurture" || (!lead && profile?.stage === "Nurture")) return prospectRegisterStatus["Nurture"];
   if (!lead || lead.leadStatus === "New Lead" || lead.leadStatus === "Assigned") return prospectRegisterStatus["New Lead"];
   return prospectRegisterStatus["Working On It"];
+}
+
+export function saleSubmissionHref(deal: { id: string; leadId?: string; rep: string; stage: string }) {
+  if (deal.stage !== "Sale Won" || !deal.leadId) return undefined;
+  return "/sales-submission?" + new URLSearchParams({ dealId: deal.id, leadId: deal.leadId, rep: deal.rep });
 }
 
 function time(value?: string) {
@@ -147,7 +154,7 @@ export function buildClientRegister({
 
     const won = wonDeals.get(leadId);
     const historicalSale = profile?.stage === "Sale" || Boolean(profile?.submission);
-    const saleOwner = profile?.submission?.repName || won?.rep || lead?.leadOwner;
+    const saleOwner = won?.rep || profile?.submission?.repName || lead?.leadOwner;
     if ((won || historicalSale) && (management || saleOwner === account)) {
       const submission = profile?.submission?.path;
       sales.push({
@@ -157,7 +164,9 @@ export function buildClientRegister({
         clientStage: "Sale",
         nextAction: submission === "approved" ? "Submitted" : submission === "management" ? "Awaiting Management Review" : "Review signed order",
         lastUpdate: profile?.submission?.at || won?.updatedAt || lastUpdate,
-        href: "/sales-submission?" + new URLSearchParams({ leadId, rep: saleOwner || account }),
+        wonDealId: won?.id,
+        wonAt: won?.wonAt || won?.updatedAt || profile?.wonAt,
+        href: (won && saleSubmissionHref(won)) ?? "/sales-submission?" + new URLSearchParams({ leadId, rep: saleOwner || account }),
       });
     }
   }

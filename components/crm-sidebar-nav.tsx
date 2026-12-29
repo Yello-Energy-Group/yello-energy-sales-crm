@@ -13,6 +13,8 @@ export type CrmNavPage =
   | "reactivation"
   | "proposal-templates"
   | "activity"
+  | "system-log"
+  | "rep-inbox"
   | "pricing"
   | "price-match"
   | "finance-calculator"
@@ -121,8 +123,8 @@ const repItems: NavGroup[] = [
     items: [
       { id: "r-client", key: "client-profile", href: "/client-profile", label: "Client Profile" },
       { id: "r-lead-form", key: "lead-creation", href: "/lead-creation?mode=rep", label: "Lead Form" },
-      { id: "r-leads", key: "rep-leads", href: "/rep-leads", label: "Prospect Source" },
-      { id: "r-deals", key: "deals", href: "/deals", label: "Deal Source" },
+      { id: "r-leads", key: "rep-leads", href: "/rep-leads", label: "Lead Management" },
+      { id: "r-deals", key: "deals", href: "/deals", label: "Deal Management" },
       { id: "r-site-assessment", key: "site-assessment", href: "/deals?workspace=assessment", label: "Site Assessment" },
       { id: "r-submission", key: "sales-submission", href: "/sales-submission", label: "Sale Submission" },
     ],
@@ -139,6 +141,9 @@ const repItems: NavGroup[] = [
     label: "4 · CONTROL MATRIX",
     items: [
       { id: "r-approvals", key: "approvals", href: "/rep-dashboard?workspace=notifications&section=approvals", label: "My Approval Requests" },
+      { id: "r-activity", key: "activity", href: "/client-activity?view=rep", label: "Activity Log" },
+      { id: "r-system-log", key: "system-log", href: "/client-activity?view=rep&activity=system", label: "System Log" },
+      { id: "r-inbox", key: "rep-inbox", href: "/rep-notifications", label: "Notifications" },
       { id: "r-access", key: "my-access", href: "/my-access?role=Sales%20Rep", label: "My Access" },
     ],
   },
@@ -170,7 +175,7 @@ export function CrmSidebarNav({ active, activeClass = "active", view, previewRep
   };
 
   const itemHref = (item: NavItem, href: string) =>
-    ["rep", "deals", "site-assessment", "lead-creation", "rep-leads", "approvals", "client-profile", "sales-submission"].includes(item.key ?? "")
+    ["rep", "deals", "site-assessment", "lead-creation", "rep-leads", "approvals", "client-profile", "sales-submission", "activity", "system-log", "rep-inbox"].includes(item.key ?? "")
       ? withPreviewRep(href, view === "rep" ? previewRep : undefined)
       : href;
 

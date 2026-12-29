@@ -66,7 +66,7 @@ const profiles = [{
 }];
 const register = buildClientRegister({ leads, deals, profiles, account: "Jack" });
 assert.deepEqual(new Set(register.rows.map(row => row.status)), new Set(clientPipelineStatuses), "A client's status must reflect its current lead or deal");
-assert.equal(register.rows.find(row => row.leadId === "PL-300").href, "/rep-leads?leadId=PL-300&rep=Jack", "A new lead appears immediately and opens Prospect Source");
+assert.equal(register.rows.find(row => row.leadId === "PL-300").href, "/rep-leads?leadId=PL-300&rep=Jack", "A new lead appears immediately and opens Lead Management");
 const connectedDeal = register.rows.find(row => row.leadId === "PL-304");
 assert.equal(connectedDeal.preferredName, "Preferred name", "A saved Preferred Name survives progression");
 assert.equal(connectedDeal.clientId, "CID-LEGACY", "A saved Client ID survives progression");
@@ -75,7 +75,7 @@ assert.equal(register.rows.find(row => row.leadId === "PL-300").clientStage, "Pr
 assert.equal(connectedDeal.clientStage, "Deal");
 assert.equal(register.sales[0].clientStage, "Sale");
 assert.equal(register.sales.length, 1, "A win goes to Sale Submission even before a profile is saved");
-assert.equal(register.sales[0].href, "/sales-submission?leadId=PL-308&rep=Jack");
+assert.equal(register.sales[0].href, "/sales-submission?dealId=DEAL-PL-308&leadId=PL-308&rep=Jack");
 const returnedDeal = { leadId: "PL-308", clientStage: "Deal", stageTab: "Deal", saleView: "Won" };
 const returnAfterWin = locateReturnedClient(returnedDeal, register);
 assert.equal(returnAfterWin.stageTab, "Sale", "A newly won deal returns under Sale Won");

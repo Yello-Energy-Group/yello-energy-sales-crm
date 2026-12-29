@@ -106,7 +106,8 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | Rule | Status |
 | --- | --- |
 | Each client has one permanent chronological Activity Log from lead creation to final outcome. | Approved |
-| The management display uses `Date & Time`, `Person`, `Source` and `What Happened`. | Approved |
+| Rep Client Activity Log lives under Control Matrix. The rep can read Human Activity and System Activity for assigned clients. Submitted client notes are read-only and require review and explicit confirmation. | Approved |
+| The management display uses `Date & Time`, `Responsible`, `Source` and `What Happened`. Responsible is the person who recorded the event or System for automatic events. | Approved |
 | Approved Source values are `Call`, `SMS`, `Change Field`, `WhatsApp`, `Email`, `Calendar`, `Document` and `System`. | Approved |
 | Activity events are append-only. A correction creates a new linked event and never overwrites the original event. | Approved |
 | Server or trusted-integration timestamps are authoritative. Rep-entered claims cannot replace verified timestamps. | Approved |
@@ -124,6 +125,7 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | Rule | Status |
 | --- | --- |
 | Client Profile is the client register for assigned prospects and deals. List Client Name, Client ID, Status, Rep Name, System Type, Client Type, Next Action, Creation Log and Last Update. Selecting Client Name opens Prospect Source or Deal Source. Won records appear in Sale Submission. | Approved |
+| Rep-created leads must use Self Generated as Lead Source. Self Generated leads require Upgrade, Referral or Repeat as Lead Type. Every other recorded Lead Source sets Lead Type to New Client. Apply the same rule at creation, editing, qualification and reporting. | Approved |
 | A successfully created lead appears in Client Profile and Prospect Source without a separate profile save. Lead Creation remains the entry point for new records. | Approved |
 | Client Register search matches Client Name, Phone Number, Address and Suburb. Quick-contact actions sit with Preferred Name, while Client ID has a dedicated column so its full value remains visible as records progress. | Approved |
 | Client records are filed and displayed under Preferred Name. Legal Name is verified from a source document and is the name used for the Sales Contract and signed-order review. | Approved |

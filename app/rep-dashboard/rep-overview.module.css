@@ -243,3 +243,72 @@
 }
 .meetingReminderRows td time { white-space: nowrap; }
 .meetingReminderRows a { color: inherit; overflow-wrap: anywhere; }
+
+.calendarDealReturn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin-top: var(--crm-column-gap);
+  padding-inline: 12px;
+  border: 1px solid var(--team-line, #cbd7df);
+  border-radius: 5px;
+  background: white;
+  color: var(--team-deep, #102b45);
+  font-weight: 750;
+  text-decoration: none;
+}
+.calendarDealReturn:hover { background: var(--team-soft, #edf2f6); }
+
+.leadChartPanel { min-width: 0; }
+.leadChart { grid-template-columns: repeat(12, minmax(47px, 1fr)); }
+.leadLegend { margin-top: 0; }
+.leadLegend [data-series="given"]::before,
+.leadChart [data-series="given"] { background: var(--work-primary); }
+.leadLegend [data-series="qualified"]::before,
+.leadChart [data-series="qualified"] { background: color-mix(in srgb, var(--work-primary) 62%, white); }
+.leadLegend [data-series="sold"]::before,
+.leadChart [data-series="sold"] { background: var(--team-deep, #102b45); }
+.leadFunnelDetail {
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  gap: var(--crm-column-gap);
+  align-items: stretch;
+}
+.leadCounts table {
+  width: 100%;
+  min-width: 350px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.leadCounts :is(th, td) {
+  padding-block: 8px;
+  border-block-end: 1px solid var(--overview-line);
+}
+.leadCounts thead th { background: var(--work-soft); }
+.leadCounts tbody tr:nth-child(even) { background: var(--work-soft); }
+.leadConversions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: var(--crm-column-gap);
+}
+.leadMetric {
+  min-width: 0;
+  display: grid;
+  align-content: space-between;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--overview-line);
+  border-radius: 8px;
+  background: var(--work-soft);
+}
+.leadMetric h3 { margin: 0; font-size: var(--crm-type-body); }
+.leadMetricValues { display: flex; gap: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.leadMetricValues > div:not(.conversionRing) { display: grid; gap: 2px; }
+.leadMetricValues strong { font-size: var(--crm-type-section); font-variant-numeric: tabular-nums; }
+.leadMetricValues span, .leadMetric small, .leadFunnelNote { color: var(--overview-muted); }
+.leadMetricValues span, .leadMetric small { font-size: var(--crm-compact-text-size); }
+.conversionRing { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 50%; }
+.conversionRing::after { content: ""; width: 23px; height: 23px; border-radius: 50%; background: var(--work-soft); }
+.leadFunnelNote { margin: 0; font-size: var(--crm-type-body); }
+@media (max-width: 1050px) { .leadFunnelDetail { grid-template-columns: minmax(0, 1fr); } }

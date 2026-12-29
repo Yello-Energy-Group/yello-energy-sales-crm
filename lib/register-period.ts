@@ -1,10 +1,12 @@
+import { crmDateFormatter } from "./crm-date.mjs";
+
 const sydneyDay = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Australia/Sydney",
   year: "numeric",
   month: "2-digit",
   day: "2-digit",
 });
-const monthName = new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", month: "long" });
+const monthName = crmDateFormatter({ timeZone: "UTC", month: "short" });
 
 export const registerMonths = Array.from({ length: 12 }, (_, index) => ({
   value: String(index + 1).padStart(2, "0"),

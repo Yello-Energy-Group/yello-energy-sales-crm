@@ -1,5 +1,6 @@
 "use client";
 
+import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { RegisterPeriodSelects } from "@/components/register-period-selects";
 import { fitsRegisterPeriod, registerMonths } from "@/lib/register-period";
@@ -25,8 +26,8 @@ type RepCommsRow = {
 
 const currentCycle = getSydneyMonthCycle();
 const money = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 });
-const monthLabel = new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric", timeZone: "Australia/Sydney" });
-const dateLabel = new Intl.DateTimeFormat("en-AU", { day: "2-digit", month: "short", year: "numeric", timeZone: "Australia/Sydney" });
+const monthLabel = crmDateFormatter({ month: "short", year: "numeric", timeZone: "Australia/Sydney" });
+const dateLabel = crmDateFormatter({ day: "2-digit", month: "short", year: "numeric", timeZone: "Australia/Sydney" });
 
 const recordedCommsRows: (RepCommsRow & { rep: string })[] = [];
 

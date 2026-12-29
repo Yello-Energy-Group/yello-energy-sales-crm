@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
+import { dealIdForLead, findWonDeal } from "../lib/deal-outcome.ts";
+import { saleSubmissionHref } from "../lib/client-register.ts";
 import { scheduleMeetingReminders, updateMeetingReminderLog } from "../lib/meeting-reminders.ts";
 import { buildLeadWorkQueue, workQueueSections } from "../lib/leads/lead-management.ts";
 import { readFileSync } from "node:fs";
 import { canLinkLateContact, getLeadLatestUpdate, hasMissedContactDeadline, lateContactDelay, leadContactWindows, missedLeadContactWindows } from "../lib/leads/lead-management.ts";
-import { appendLeadWorkEntry, LEAD_WORK_ENTRIES_KEY, loadLeadWorkEntries, uniqueLeadWorkEntries, uniqueMissedContactReviews } from "../lib/leads/rep-workspace-storage.ts";
+import { appendLeadWorkEntry, attributedLeadWorkEntries, LEAD_WORK_ENTRIES_KEY, loadLeadWorkEntries, uniqueLeadWorkEntries, uniqueMissedContactReviews } from "../lib/leads/rep-workspace-storage.ts";
 
 const page = readFileSync(new URL("../app/rep-leads/page.tsx", import.meta.url), "utf8");
+const details = readFileSync(new URL("../app/rep-leads/lead-details.tsx", import.meta.url), "utf8");
 const policy = readFileSync(new URL("../lib/leads/lead-management.ts", import.meta.url), "utf8");
 const storage = readFileSync(new URL("../lib/leads/rep-workspace-storage.ts", import.meta.url), "utf8");
 const deals = readFileSync(new URL("../app/deals/deals-workspace.tsx", import.meta.url), "utf8");
@@ -13,7 +16,7 @@ const deals = readFileSync(new URL("../app/deals/deals-workspace.tsx", import.me
 for (const status of ["New Lead", "Working On It", "Qualified", "Nurture", "Rejected"]) {
   assert.ok(page.includes(`"${status}"`), `Missing lead status: ${status}`);
 }
-for (const label of ["Client Name", "Lead ID", "Submit", "Lead Status", "Lead Source", "Creation Log", "Last Update", "Total Leads", "All Months", "Client type totals", "Back to Lead Management", "Book in Calendar", "Client Profile", "Conversation Notes / Summary", "Next Action", "Follow-up Date & Time", "Send Reason for Review", "Work Queue"]) {
+for (const label of ["Client Name", "Lead ID", "Submit", "Lead Status", "Lead Source", "Creation Log", "Last Update", "Total Leads", "All Months", "Client type totals", "Back to Lead Management", "Book in Calendar", "Conversation Notes / Summary", "Next Action", "Follow-up Date & Time", "Send Reason for Review", "Work Queue"]) {
   assert.ok(page.includes(label), `Missing lead workspace label: ${label}`);
 }
 assert.ok(!page.includes("Created From") && !page.includes("Created To"));
@@ -21,13 +24,14 @@ assert.ok(page.includes('workspace: "calendar"'));
 assert.ok(page.includes('className="crm-record-name" onClick={() => openLead(lead)}'));
 assert.ok(!page.includes("<span>View Lead</span>") && !page.includes("styles.viewLeadButton"));
 assert.ok(page.includes("visibleLeadsForViewer") && policy.includes("lead.leadOwner === viewer.repName"), "Rep scope must remain limited to assigned leads");
-assert.ok(page.includes("appendLeadWorkEntry") && storage.includes("[entry, ...existing]"), "Saved lead work must append to its dated history");
+assert.ok(page.includes("appendLeadWorkEntry") && storage.includes("[{ ...entry, actor }, ...existing]"), "Saved lead work must append to its dated history");
 assert.ok(page.includes("saveQualifiedLead(updated)") && storage.includes('lead?.leadStatus === "Qualified"') && deals.includes("loadQualifiedLeads()"), "Only qualified leads may feed Deals");
 assert.ok(page.includes("saveRepWorkspace") && page.includes("blockedMeetingSlots"), "Booked meetings must remain linked to the lead and block duplicate slots in review state");
-assert.ok(page.includes("/client-profile?leadId=${encodeURIComponent(lead.id)}&from=rep-leads"), "Client Profile must have a return path to the lead");
+assert.ok(details.includes("View Client Details") && page.includes("<LeadDetailsPopup") && page.includes("Client Snapshot") && page.includes("Work Lead"), "Lead Management must show client details and work in separate views");
+assert.ok(deals.includes("<LeadDetailsPopup"), "Deal Space must show client details without opening Client Profile");
 assert.ok(!page.includes("Lead Cost") && !page.includes("Acquisition"), "Rep work area must not expose protected lead cost");
 assert.ok(page.includes("length: 10") && page.includes("Call {attempt}"), "Call attempts 1 through 10 must stay under Working On It");
-assert.ok(!page.includes("Contact Timing</span>") && page.includes("missedNotifications") && page.includes("missedHistoryEntry"), "Missed contact must surface as a notification and a red latest update, without a separate timing column");
+assert.ok(!page.includes("Contact Timing</span>") && page.includes("missedNotifications") && page.includes('action === "missed" && missedReview'), "Missed contact must surface as a notification and a red latest update, without a separate timing column");
 assert.ok(page.includes(">Missed contact time</span>") && !page.includes("Missed contact time · {fullDateTime.format"), "The register's missed-contact label must not repeat its date or time");
 
 
@@ -89,8 +93,14 @@ assert.deepEqual(getLeadLatestUpdate(at, at), { at, missed: true }, "The latest 
 assert.deepEqual(getLeadLatestUpdate("2026-11-10T06:00:00+11:00", at), { at: "2026-11-10T06:00:00+11:00", missed: false }, "A later saved update replaces the miss in Last Update");
 const localItems = new Map();
 globalThis.window = { localStorage: { getItem: (key) => localItems.get(key) ?? null, setItem: (key, value) => localItems.set(key, value) } };
-const missedEntry = { id: "miss-1", leadId: "PL-1", createdAt: at, kind: "Missed Deadline", detail: "Contact due 10 November 2026 at 5:00 am was missed. Reason and management review required.", eventKey: "missed-contact:PL-1:2026-11-10T05:00:00+11:00" };
+const missedEntry = { id: "miss-1", leadId: "PL-1", createdAt: at, kind: "Missed Deadline", actor: "System", detail: "Contact due 10 November 2026 at 5:00 am was missed. Reason and management review required.", eventKey: "missed-contact:PL-1:2026-11-10T05:00:00+11:00" };
 assert.equal(appendLeadWorkEntry(missedEntry), true);
+const oldCreation = { ...missedEntry, id: "created", eventKey: undefined, kind: "Created", actor: undefined, detail: "Lead created by Jack · Referral" };
+const unattributed = { ...oldCreation, id: "note", kind: "Note", detail: "Conversation with client", actor: "Unknown" };
+assert.equal(appendLeadWorkEntry(unattributed), false, "An unattributed new note cannot be saved");
+assert.equal(appendLeadWorkEntry({ ...unattributed, actor: " " }), false);
+assert.equal(appendLeadWorkEntry(oldCreation), false, "New events must supply the actor explicitly");
+assert.deepEqual(attributedLeadWorkEntries([oldCreation, unattributed, { ...missedEntry, actor: undefined }]).map(({ actor }) => actor), ["Jack", "System"]);
 assert.equal(appendLeadWorkEntry({ ...missedEntry, id: "miss-2" }), false, "The same missed deadline must not create another activity entry");
 assert.equal(loadLeadWorkEntries().length, 1);
 assert.equal(JSON.parse(localItems.get(LEAD_WORK_ENTRIES_KEY)).length, 1);
@@ -122,3 +132,13 @@ const rescheduled = { ...booking, at: "2026-12-29T03:00:00.000Z" };
 const changedLog = updateMeetingReminderLog("Reminder Rep", [rescheduled], appointmentStart + 1000);
 assert.equal(changedLog.posted.length, 2, "Rescheduling preserves the history already posted");
 assert.ok(changedLog.scheduled.every(({ bookingAt }) => bookingAt === rescheduled.at));
+
+const pipelineDeal = { id: dealIdForLead("PL-68101"), leadId: "PL-68101", rep: "Jack", stage: "New Deal" };
+const wonDeal = { ...pipelineDeal, stage: "Sale Won" };
+assert.equal(pipelineDeal.id, "DEAL-68101");
+assert.equal(saleSubmissionHref(pipelineDeal), undefined);
+assert.equal(saleSubmissionHref(wonDeal), "/sales-submission?dealId=DEAL-68101&leadId=PL-68101&rep=Jack");
+assert.equal(findWonDeal([pipelineDeal], pipelineDeal.leadId, "Jack"), undefined);
+assert.equal(findWonDeal([wonDeal], wonDeal.leadId, "Jay"), undefined);
+assert.equal(findWonDeal([wonDeal], wonDeal.leadId, "Jack", "DEAL-MISMATCH"), undefined);
+assert.equal(findWonDeal([wonDeal], wonDeal.leadId, "Jack", wonDeal.id), wonDeal);

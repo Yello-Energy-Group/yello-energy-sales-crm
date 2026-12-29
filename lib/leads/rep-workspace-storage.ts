@@ -2,9 +2,38 @@ import type { LeadStatus, LeadSummary } from "./lead-management";
 
 export const REP_WORKSPACE_STORAGE_KEY = "yello-rep-lead-workspace-v1";
 
-export type StoredLeadWorkspace = Pick<LeadSummary, "id" | "clientName" | "contact" | "email" | "leadStatus" | "bookDateTime"> & Partial<Pick<LeadSummary, "leadOwner" | "leadNotes" | "nextAction" | "lastUpdatedAt" | "lastActivity" | "statusChangedAt" | "location" | "contactDueAt" | "contactScheduleSetAt" | "lastContactAt" | "lastCallAttemptAt" | "callAttempt">>;
+export type StoredLeadWorkspace = Pick<LeadSummary, "id" | "clientName" | "contact" | "email" | "leadStatus" | "bookDateTime"> & Partial<Pick<LeadSummary, "leadOwner" | "leadNotes" | "nextAction" | "lastUpdatedAt" | "lastActivity" | "statusChangedAt" | "location" | "contactDueAt" | "contactScheduleSetAt" | "lastContactAt" | "lastCallAttemptAt" | "callAttempt" | "systemType" | "leadRelationship" | "siteType">>;
 
-export type LeadWorkEntry = { id: string; leadId: string; createdAt: string; kind: "Created" | "Note" | "Status" | "Meeting" | "Call" | "Missed Deadline" | "Late Call" | "Late Contact"; detail: string; actor?: string; callOutcome?: string; eventKey?: string };
+export const leadContactMethods = ["Call", "SMS", "Email"] as const;
+export type LeadContactMethod = typeof leadContactMethods[number];
+
+export type LeadWorkEntry = { id: string; leadId: string; createdAt: string; kind: "Created" | "Note" | "Status" | "Meeting" | "Call" | "Missed Deadline" | "Late Call" | "Late Contact" | "Follow-up" | "Lead Details"; detail: string; actor?: string; contactMethod?: LeadContactMethod; callOutcome?: string; eventKey?: string };
+export type AttributedLeadWorkEntry = LeadWorkEntry & { actor: string };
+
+export function activityResponsible(value: unknown) {
+  if (typeof value !== "string") return undefined;
+  const name = value.trim();
+  return name && !/^(unknown|not recorded|unassigned|—)$/i.test(name) ? name : undefined;
+}
+
+function legacyLeadWorkActor(entry: LeadWorkEntry) {
+  if (typeof entry.detail !== "string") return undefined;
+  if (entry.kind === "Created") return /^Lead created by ([^·]+) · /.exec(entry.detail)?.[1];
+  if (entry.kind === "Meeting") return /^(.+) changed the booking from /.exec(entry.detail)?.[1];
+  if (entry.kind === "Status") return /^[^·]+ → [^·]+ · ([^·]+)$/.exec(entry.detail)?.[1];
+  if (entry.kind === "Missed Deadline") {
+    if (entry.detail.startsWith("Contact due ")) return "System";
+    if (entry.detail === "Management reviewed the missed contact reason.") return "Management";
+  }
+}
+
+export function attributedLeadWorkEntries(entries: readonly LeadWorkEntry[]): AttributedLeadWorkEntry[] {
+  return entries.flatMap(entry => {
+    const actor = activityResponsible(entry.actor) ?? activityResponsible(legacyLeadWorkActor(entry));
+    return actor ? [{ ...entry, actor }] : [];
+  });
+}
+
 export const LEAD_WORK_ENTRIES_KEY = "yello-rep-lead-work-entries-v1";
 export const QUALIFIED_LEADS_KEY = "yello-qualified-leads-v1";
 export const CREATED_REP_LEADS_KEY = "yello-created-rep-leads-v1";
@@ -74,10 +103,12 @@ export function recordedLeadCalls(entries = loadLeadWorkEntries()) {
   return calls;
 }
 
-export function appendLeadWorkEntry(entry: LeadWorkEntry) {
+export function appendLeadWorkEntry(entry: AttributedLeadWorkEntry) {
+  const actor = activityResponsible(entry.actor);
+  if (!actor || typeof window === "undefined") return false;
   const existing = loadLeadWorkEntries();
   if (existing.some((item) => entry.eventKey ? item.eventKey === entry.eventKey || (item.leadId === entry.leadId && item.kind === entry.kind && item.detail === entry.detail) : item.id === entry.id)) return false;
-  window.localStorage.setItem(LEAD_WORK_ENTRIES_KEY, JSON.stringify([entry, ...existing]));
+  window.localStorage.setItem(LEAD_WORK_ENTRIES_KEY, JSON.stringify([{ ...entry, actor }, ...existing]));
   return true;
 }
 
@@ -145,6 +176,9 @@ export function saveRepWorkspace(leads: LeadSummary[]) {
     lastContactAt: lead.lastContactAt,
     lastCallAttemptAt: lead.lastCallAttemptAt,
     callAttempt: lead.callAttempt,
+    systemType: lead.systemType,
+    leadRelationship: lead.leadRelationship,
+    siteType: lead.siteType,
   }] satisfies [string, StoredLeadWorkspace]));
   window.localStorage.setItem(REP_WORKSPACE_STORAGE_KEY, JSON.stringify({ ...loadRepWorkspace(), ...stored }));
 }

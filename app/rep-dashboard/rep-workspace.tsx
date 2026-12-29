@@ -1,4 +1,5 @@
 "use client";
+import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { useEffect, useState } from "react";
 import Link from "@/components/review-link";
 import { readDealDraft, workLink, writeDealWork, type DealDashboardDraft } from "@/lib/deal-reminders";
@@ -24,11 +25,12 @@ function tabFor(query: string): WorkspaceTab {
   const destination = new URLSearchParams(query).get("workspace");
   return destination === "reminders" ? "Overview" : tabs.find(({ key }) => key === destination)?.view ?? "Dashboard";
 }
+const workspaceDateTime = crmDateFormatter({ dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" });
 const displayDate = (value: string) => Number.isFinite(Date.parse(value))
-  ? new Date(value).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" })
+  ? workspaceDateTime.format(new Date(value))
   : "Date not recorded";
 const dayKey = (date: Date) => date.toLocaleDateString("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Australia/Sydney" });
-const taskDate = new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", timeZone: "Australia/Sydney" });
+const taskDate = crmDateFormatter({ weekday: "long", day: "numeric", month: "short", timeZone: "Australia/Sydney" });
 const taskFilters = ["My Day", "Overdue", "Upcoming", "Assigned to me", "Completed"];
 
 function taskMatches(task: DashboardTask, filter: string, now: number) {

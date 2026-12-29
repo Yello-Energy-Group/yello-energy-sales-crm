@@ -1,8 +1,9 @@
 "use client";
 
+import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { RegisterPeriodSelects } from "@/components/register-period-selects";
-import { fitsRegisterPeriod, sydneyRecordDate } from "@/lib/register-period";
+import { fitsRegisterPeriod, registerMonths, sydneyRecordDate } from "@/lib/register-period";
 import Image from "next/image";
 import Link from "@/components/review-link";
 import { applyLeadReactivation, loadReactivationEvents, type ReactivationEvent } from "@/lib/reactivation";
@@ -11,6 +12,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { appendLeadWorkEntry, loadCreatedRepLeads, loadMissedContactReviews, loadRepWorkspace, MissedContactReview, StoredLeadWorkspace, saveMissedContactReviews } from "@/lib/leads/rep-workspace-storage";
 import {
   getLeadActionFlag,
+  getLeadSourceType,
+  LEAD_TYPE_LABEL,
   isContactDateOnly,
   lateContactDelay,
   sydneyContactTime,
@@ -20,18 +23,23 @@ import {
 } from "@/lib/leads/lead-management";
 import styles from "./lead-management.module.css";
 
-const dateFormatter = new Intl.DateTimeFormat("en-AU", {
+const dateFormatter = crmDateFormatter({
   day: "2-digit",
   month: "short",
   year: "numeric",
 });
 
-const dateTimeFormatter = new Intl.DateTimeFormat("en-AU", {
+const dateTimeFormatter = crmDateFormatter({
   day: "2-digit",
   month: "short",
   hour: "numeric",
   minute: "2-digit",
 });
+
+function leadMonthLabel(lead: LeadSummary) {
+  const month = sydneyRecordDate(lead.leadCreationDate).slice(5, 7);
+  return registerMonths.find(option => option.value === month)?.label ?? "—";
+}
 
 function contactScheduleLabel(value: string) {
   const deadline = sydneyContactTime(isContactDateOnly(value) ? value + "T20:00" : value);
@@ -62,7 +70,7 @@ export default function LeadManagementPage() {
     const updated = loadMissedContactReviews().map((item) => item.id === id && item.reason.trim() ? { ...item, status: "Reviewed" as const, reviewedAt, reviewedBy: "Management" } : item);
     saveMissedContactReviews(updated);
     setMissedReviews(updated);
-    appendLeadWorkEntry({ id: crypto.randomUUID(), leadId: target.leadId, createdAt: reviewedAt, kind: "Missed Deadline", detail: "Management reviewed the missed contact reason." });
+    appendLeadWorkEntry({ id: crypto.randomUUID(), leadId: target.leadId, createdAt: reviewedAt, kind: "Missed Deadline", actor: "Management", detail: "Management reviewed the missed contact reason." });
   };
   const [query, setQuery] = useState("");
   const [draftQuery, setDraftQuery] = useState("");
@@ -105,6 +113,7 @@ export default function LeadManagementPage() {
         lead.leadStatus,
         lead.leadType,
         lead.leadSource,
+        getLeadSourceType(lead.leadSource, lead.leadRelationship),
         lead.contact,
         lead.email,
       ].some((value) => value?.toLowerCase().includes(normalizedQuery));
@@ -197,6 +206,7 @@ export default function LeadManagementPage() {
       "Lead Status",
       "Lead Owner",
       "Lead Source",
+      LEAD_TYPE_LABEL,
       "Bill Amount",
       "Book Date - Time",
       "Lead Notes",
@@ -211,6 +221,7 @@ export default function LeadManagementPage() {
       lead.leadStatus,
       lead.leadOwner,
       lead.leadSource,
+      getLeadSourceType(lead.leadSource, lead.leadRelationship) ?? "",
       lead.bookDateTime
         ? dateTimeFormatter.format(new Date(lead.bookDateTime))
         : lead.contactDueAt
@@ -219,7 +230,7 @@ export default function LeadManagementPage() {
       lead.leadNotes,
       dateFormatter.format(new Date(lead.leadCreationDate)),
       lead.lastActivity,
-      lead.month,
+      leadMonthLabel(lead),
       lead.year,
     ]);
     const csv = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
@@ -394,6 +405,7 @@ export default function LeadManagementPage() {
                     <th>Lead Status</th>
                     <th>Lead Owner</th>
                     <th>Lead Source</th>
+                    <th>{LEAD_TYPE_LABEL}</th>
                     <th>Bill Amount</th>
                     <th>Book Date - Time</th>
                     <th>Lead Notes</th>
@@ -411,17 +423,18 @@ export default function LeadManagementPage() {
                       <td><span className={`${styles.status} ${styles[lead.leadStatus.toLowerCase().replace(/[^a-z0-9]/g, "")]}`}>{lead.leadStatus}</span>{actionFlags.get(lead.id)?.needsAction && <span className={styles.actionFlag} title={actionFlags.get(lead.id)?.reason}>Need Attention</span>}</td>
                       <td><span className={styles.owner}>{lead.leadOwner}</span>{lead.leadOwner === "Unassigned" && <Link href={`/reactivation?leadId=${encodeURIComponent(lead.id)}`}>Allocate lead →</Link>}</td>
                       <td>{lead.leadSource}</td>
+                      <td>{getLeadSourceType(lead.leadSource, lead.leadRelationship) ?? "—"}</td>
                       <td>{lead.billAmount !== undefined ? `$${lead.billAmount.toLocaleString("en-AU")}` : "Not Given"}</td>
                       <td>{lead.bookDateTime ? dateTimeFormatter.format(new Date(lead.bookDateTime)) : lead.contactDueAt ? <span className={styles.contactDue}>Contact by {contactScheduleLabel(lead.contactDueAt)}</span> : <span className={styles.actionFlag}>Contact time required</span>}</td>
                       <td><p className={styles.notes}>{lead.leadNotes}</p></td>
                       <td>{dateFormatter.format(new Date(lead.leadCreationDate))}</td>
                       <td>{lead.lastActivity}</td>
-                      <td>{lead.month}</td>
+                      <td>{leadMonthLabel(lead)}</td>
                       <td>{lead.year}</td>
                     </tr>
                   ))}
                   {!filteredLeads.length && (
-                    <tr><td colSpan={12}><div className={styles.emptyState}><strong>No leads match this view.</strong><span>Clear the search or reporting period and try again.</span></div></td></tr>
+                    <tr><td colSpan={13}><div className={styles.emptyState}><strong>No leads match this view.</strong><span>Clear the search or reporting period and try again.</span></div></td></tr>
                   )}
                 </tbody>
               </table>

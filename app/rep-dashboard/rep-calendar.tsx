@@ -1,13 +1,14 @@
 "use client";
 
+import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { useState } from "react";
 import Link from "@/components/review-link";
 import type { DashboardMeeting } from "./rep-dashboard-data";
 import styles from "./rep-workspace.module.css";
 
 const sydneyDay = new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Australia/Sydney" });
-const monthTitle = new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric", timeZone: "UTC" });
-const dayTitle = new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const monthTitle = crmDateFormatter({ month: "short", year: "numeric", timeZone: "UTC" });
+const dayTitle = crmDateFormatter({ weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
 const sydneyTime = new Intl.DateTimeFormat("en-AU", { hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney" });
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const dateKey = (date: Date) => date.toISOString().slice(0, 10);

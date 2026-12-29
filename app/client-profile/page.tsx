@@ -1,5 +1,6 @@
 "use client";
 
+import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { ClientRegisterBack } from "@/components/client-register-back";
 import { locateReturnedClient, readClientRegisterReturn, rememberClientRegister, type ClientRegisterReturn, type RegisterStageTab, type SaleRegisterView } from "@/lib/client-register-return";
 import { CrmScrollArea } from "@/components/crm-scroll-area";
@@ -15,10 +16,10 @@ import { hostedReview } from "@/lib/hosting/profile";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { ChangeEvent, ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { dealOutcomeStorageKey, type StoredDealOutcome } from "@/lib/deal-outcome";
+import { dealIdForLead, dealOutcomeStorageKey, findWonDeal, type StoredDealOutcome } from "@/lib/deal-outcome";
 import { getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
 import { contractSystemTypes, type ContractSystemType } from "@/lib/product-system-groups.mjs";
-import { appendLeadWorkEntry, loadCreatedRepLeads, loadQualifiedLeads, loadLeadWorkEntries, loadRepWorkspace, resolveProfileLead, updateStoredLead } from "@/lib/leads/rep-workspace-storage";
+import { appendLeadWorkEntry, attributedLeadWorkEntries, loadCreatedRepLeads, loadQualifiedLeads, loadLeadWorkEntries, loadRepWorkspace, resolveProfileLead, updateStoredLead } from "@/lib/leads/rep-workspace-storage";
 import { CLIENT_TYPE_LABEL, clientTypes, type LeadSiteType, type LeadStatus } from "@/lib/leads/lead-management";
 import "./client-profile.css";
 import "./client-register.css";
@@ -47,11 +48,11 @@ type FinanceProvider = "Plenti" | "Brighte" | "Energy Eaze" | "Creditex" | "NSW 
 type FinanceStatus = "Pending" | "Applied" | "Not Applied" | "Rejected" | "New Vendor" | "Approved";
 type ExtraTreatment = "Charged" | "Included";
 type SubmissionPath = "approved" | "management";
-type RepActivitySource = "Call" | "SMS" | "WhatsApp" | "Email" | "Face to Face" | "Calendar" | "Lead Management" | "System";
+type RepActivitySource = "Call" | "SMS" | "WhatsApp" | "Email" | "Face to Face" | "Calendar" | "Lead Management" | "System" | "Change Field";
 type RepActivityEntry = {
   id: string;
   createdAt: string;
-  person: "Jack" | "System" | "Management";
+  person: string;
   source: RepActivitySource;
   detail: string;
   followUpAt?: string;
@@ -90,7 +91,7 @@ type ClientProfileSummary = {
   stage: ClientStage;
   creationDate: string;
   wonAt?: string;
-  submission?: { at: string; path: SubmissionPath; signed: boolean; repName?: string };
+  submission?: { at: string; path: SubmissionPath; signed: boolean; repName?: string; dealId?: string };
   submissionDecision?: { requestAt: string; at: string; status: "Approved · Outstanding Items" | "Returned to Rep"; note: string };
   lastActivity: string | null;
   lastNote: string;
@@ -194,7 +195,6 @@ const sydneyClock = new Intl.DateTimeFormat("en-AU", {
   minute: "2-digit",
   hourCycle: "h23",
 });
-const registerMonthLabel = new Intl.DateTimeFormat("en-AU", { month: "long", timeZone: "UTC" });
 
 function sydneyDateAndTime(date: Date) {
   const parts = Object.fromEntries(sydneyClock.formatToParts(date).map(part => [part.type, part.value]));
@@ -215,7 +215,7 @@ function sydneyBusinessTime(day: string, time: string) {
 
 function formatAustralianDateTime(value: string | null) {
   if (!value || !Number.isFinite(Date.parse(value))) return "No activity recorded";
-  return new Intl.DateTimeFormat("en-AU", {
+  return crmDateFormatter({
     timeZone: "Australia/Sydney",
     dateStyle: "medium",
     timeStyle: "short",
@@ -228,11 +228,13 @@ function latestTimestamp(...values: (string | null | undefined)[]) {
 }
 
 function leadProfileActivity(leadId: string): RepActivityEntry[] {
-  return loadLeadWorkEntries().filter(entry => entry.leadId === leadId).map((entry): RepActivityEntry => ({
+  return attributedLeadWorkEntries(loadLeadWorkEntries().filter(entry => entry.leadId === leadId)).map((entry): RepActivityEntry => ({
     id: entry.id,
     createdAt: entry.createdAt,
-    person: entry.kind === "Note" ? "Jack" : "System",
-    source: entry.kind === "Meeting" ? "Calendar" : entry.kind === "Status" ? "System" : "Lead Management",
+    person: entry.actor,
+    source: entry.contactMethod ?? (entry.kind === "Call" ? "Call" : entry.kind === "Meeting" ? "Calendar"
+      : ["Status", "Follow-up", "Lead Details"].includes(entry.kind) ? "Change Field"
+      : entry.actor === "System" ? "System" : "Lead Management"),
     detail: entry.detail,
   })).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 }
@@ -335,6 +337,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
   const salesSubmissionMode = mode === "sales-submission";
   const router = useRouter();
   const account = previewRepName(returnContext?.rep ?? params.get("rep"));
+  const fromWorkLead = !salesSubmissionMode && params.get("from") === "rep-leads" && params.has("leadId");
   const registerReturnToken = salesSubmissionMode ? params.get("registerReturn") : null;
   const saleBoardParams = new URLSearchParams({ rep: account });
   if (registerReturnToken) saleBoardParams.set("registerReturn", registerReturnToken);
@@ -391,6 +394,8 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
   const [clientSuburb, setClientSuburb] = useState("");
   const [clientPostcode, setClientPostcode] = useState("");
   const [selectedLeadId, setSelectedLeadId] = useState(defaultLeadId);
+  const workLeadParams = new URLSearchParams({ leadId: selectedLeadId, rep: account, tab: "work" });
+  if (params.get("returnView") === "queue") workLeadParams.set("view", "queue");
   const [leadStatus, setLeadStatus] = useState<LeadStatus>("New Lead");
   const [leadBookedAt, setLeadBookedAt] = useState<string | undefined>();
   const [documentsByClient, setDocumentsByClient] = useState<Record<string, ClientDocument[]>>({});
@@ -417,7 +422,6 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
   const [submissionPath, setSubmissionPath] = useState<SubmissionPath | null>(null);
   const [submissionMessageIndex, setSubmissionMessageIndex] = useState<number | null>(null);
   const [repActivityEntries, setRepActivityEntries] = useState<RepActivityEntry[]>([]);
-  const [returnToLeadId, setReturnToLeadId] = useState<string | null>(null);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [meetingDate, setMeetingDate] = useState(currentSydneyDateInput);
   const [meetingTime, setMeetingTime] = useState("");
@@ -429,7 +433,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
     outcome: null,
     updatedAt: null,
   });
-  const todaySydneyLabel = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", day: "2-digit", month: "short", year: "numeric" }).format(new Date()).toUpperCase();
+  const todaySydneyLabel = crmDateFormatter({ timeZone: "Australia/Sydney", day: "2-digit", month: "short", year: "numeric" }).format(new Date()).toUpperCase();
 
   useEffect(() => {
     const refreshMonth = () => setCurrentMonth(getSydneyMonthCycle().month.slice(5));
@@ -449,7 +453,11 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
       return;
     }
     const leadId = params.get("leadId") ?? defaultLeadId;
-    if (params.get("from") === "rep-leads") setReturnToLeadId(leadId);
+    const deals = loadPreviewDeals(loadQualifiedLeads());
+    if (salesSubmissionMode && !findWonDeal(deals, leadId, account, params.get("dealId"))) {
+      setSelectionState("missing");
+      return;
+    }
     setRepActivityEntries(leadProfileActivity(leadId));
     const workspace = loadRepWorkspace();
     const created = loadCreatedRepLeads();
@@ -457,7 +465,11 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
     const registerLead = lead && "leadCreationDate" in lead ? lead : undefined;
     const selectedLead = registerLead ? applyLeadReactivation(registerLead, loadReactivationEvents()) : lead;
     const matchedProfile = profiles.find((profile) => profile.leadId === leadId);
-    setLinkedDealWon(loadPreviewDeals(loadQualifiedLeads()).some(deal => deal.leadId === leadId && deal.stage === "Sale Won"));
+    if (fromWorkLead && selectedLead?.leadOwner !== account) {
+      setSelectionState("missing");
+      return;
+    }
+    setLinkedDealWon(deals.some(deal => deal.leadId === leadId && deal.stage === "Sale Won"));
     setPaymentMethod(matchedProfile?.finance?.method ?? "Bank");
     setFinanceProvider(matchedProfile?.finance?.provider ?? "Plenti");
     setFinanceStatus(matchedProfile?.finance?.status ?? "Not Applied");
@@ -507,7 +519,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
     if (!salesSubmissionMode && params.get("activity") === "open") setActiveSection("activity");
     if (!salesSubmissionMode && (params.has("leadId") || params.get("activity") === "open" || params.get("view") === "details")) setRegisterOpen(false);
     if (params.get("meeting") === "book") setBookingOpen(true);
-  }, [hasRecordSelection, params, salesSubmissionMode]);
+  }, [account, fromWorkLead, hasRecordSelection, params, salesSubmissionMode]);
 
   useEffect(() => {
     if (!registerOpen) return;
@@ -578,7 +590,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
 
   useEffect(() => {
     if (salesSubmissionMode || !selectedLeadId) return;
-    const id = "DEAL-" + (selectedLeadId.match(/\d+$/)?.[0] ?? selectedLeadId);
+    const id = dealIdForLead(selectedLeadId);
     const key = dealOutcomeStorageKey(id);
     const loadOutcome = () => {
       const saved = window.localStorage.getItem(key);
@@ -656,7 +668,8 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
   const saleTabOpen = stageTab === "Sale" && !salesSubmissionMode;
   const showingSales = salesSubmissionMode || (saleTabOpen && saleRegisterView === "Won");
   const allStatusLabel = stageTab === "Deal" ? "All Deals" : "All Prospects";
-  const registerProfiles = salesSubmissionMode || saleTabOpen ? clientRegister.sales
+  const registerProfiles = salesSubmissionMode ? clientRegister.sales.filter((profile) => profile.wonDealId)
+    : saleTabOpen ? clientRegister.sales
     : stageTab === "All" ? allClientProfiles()
     : clientRegister.rows.filter(profile => profile.clientStage === stageTab);
 
@@ -667,7 +680,10 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
         a.preferredName.localeCompare(b.preferredName));
   }
   const visibleStatuses = clientPipelineStatuses.filter(status => status.startsWith("Deal") === (stageTab === "Deal"));
-  const availableYears = registerYears([...clientRegister.rows, ...clientRegister.sales].map(profile => profile.creationDate));
+  function registerPeriodDate(profile: ClientRegisterRow) {
+    return salesSubmissionMode ? profile.wonAt || profile.creationDate : profile.creationDate;
+  }
+  const availableYears = registerYears((salesSubmissionMode ? registerProfiles : [...clientRegister.rows, ...clientRegister.sales]).map(registerPeriodDate));
   function selectRegisterStage(tab: RegisterStageTab) {
     setStageTab(tab);
     setDraftStageTab(tab);
@@ -697,7 +713,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
     ].some(value => value?.toLowerCase().includes(normalizedRegisterQuery));
   }
   function matchesRegisterSearch(profile: ClientRegisterRow) {
-    const [year, month] = sydneyRecordDate(profile.creationDate).split("-");
+    const [year, month] = sydneyRecordDate(registerPeriodDate(profile)).split("-");
     return (selectedRegisterMonths.length === registerMonths.length || selectedRegisterMonths.includes(month)) &&
       (registerYear === "All" || year === registerYear) &&
       (!registerClientType || profile.siteType === registerClientType) && matchesRegisterQuery(profile);
@@ -890,13 +906,13 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
         }
         updateStoredLead(selectedLeadId, { bookDateTime: bookedAt }, { id: selectedLeadId, clientName, contact: clientPhone, email: clientEmail || undefined, leadStatus, bookDateTime: bookedAt });
         const entry = {
-          id: crypto.randomUUID(), leadId: selectedLeadId, createdAt: new Date().toISOString(), kind: "Meeting" as const,
-          detail: `Jack changed the booking from ${leadBookedAt ? formatAustralianDateTime(leadBookedAt) : "no meeting booked"} to ${formatAustralianDateTime(bookedAt)}.`,
+          id: crypto.randomUUID(), leadId: selectedLeadId, createdAt: new Date().toISOString(), kind: "Meeting" as const, actor: account,
+          detail: `${account} changed the booking from ${leadBookedAt ? formatAustralianDateTime(leadBookedAt) : "no meeting booked"} to ${formatAustralianDateTime(bookedAt)}.`,
         };
         appendLeadWorkEntry(entry);
         setLeadBookedAt(bookedAt);
         setWorkspaceMeetings(loadRepWorkspace());
-        setRepActivityEntries(current => [{ ...entry, person: "Jack", source: "Calendar" }, ...current]);
+        setRepActivityEntries(current => [{ ...entry, person: entry.actor, source: "Calendar" }, ...current]);
         setMeetingTime("");
       },
     });
@@ -908,6 +924,8 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
   }
 
   function reviewSubmission(path: SubmissionPath) {
+    const wonDeal = findWonDeal(loadPreviewDeals(loadQualifiedLeads()), selectedLeadId, account, params.get("dealId"));
+    if (!wonDeal) { setSelectionState("missing"); return; }
     const existing = savedProfiles.find(profile => profile.clientId === clientRecordId);
     const approved = path === "approved";
     if (existing?.submission?.path === "approved" || dealSubmitted ||
@@ -921,8 +939,10 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
       title: "sale submission",
       values,
       confirm: () => {
-        const submission = { at: new Date().toISOString(), path, signed: contractSigned, repName: account };
-        refreshAfterSave(recordClientProfile({ ...currentProfileSummary, submission }, existing, account, values));
+        const current = findWonDeal(loadPreviewDeals(loadQualifiedLeads()), selectedLeadId, account, wonDeal.id);
+        if (!current) throw new Error("This deal must be at Sale Won to submit.");
+        const submission = { at: new Date().toISOString(), path, signed: contractSigned, repName: account, dealId: current.id };
+        refreshAfterSave(recordClientProfile({ ...currentProfileSummary, wonAt: current.wonAt ?? current.updatedAt, submission }, existing, account, values));
         setDealSubmitted(approved);
         setManualApprovalRequested(!approved);
         setSubmissionPath(path);
@@ -981,7 +1001,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
     const changes = fields.filter(field => field.current !== field.proposed);
     if (existing && !changes.length) { setProfileSaveMessage("No changes to save."); afterSave?.(); return; }
     const save = () => {
-      refreshAfterSave(recordClientProfile(currentProfileSummary, existing, "Jack", changes));
+      refreshAfterSave(recordClientProfile(currentProfileSummary, existing, account, changes));
       setProfileSaveMessage(`Saved ${new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" }).format(new Date())}`);
       afterSave?.();
     };
@@ -1122,6 +1142,10 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
           <div className="cp-file-list">{documents.map((file, index) => <article key={`${file.name}-${index}`}><b>{file.name.split(".").pop()?.toUpperCase()}</b><div><strong>{file.name}</strong><span>{file.label} · Linked to {clientRecordId}</span></div><em>Ready</em></article>)}</div></>
         );
       case "activity":
+        if (!management) return <section className="cp-activity-readonly">
+          <h2>Client Activity Log</h2>
+          <Link href={"/client-activity?" + new URLSearchParams({ view: "rep", rep: account, leadId: selectedLeadId })}>Open Client Activity Log</Link>
+        </section>;
         return (
           <section className="cp-activity-log open" id="activity-log">
             <section className="cp-know-client">
@@ -1133,10 +1157,10 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
               <section className="cp-rep-activity-history" aria-label="Rep client activity entries">
                 <header><span>NEWEST TO OLDEST</span><h3>Client Contact Entries</h3></header>
                 {repActivityEntries.length ? <div>{repActivityEntries.map((entry) => <article key={entry.id}>
-                  <time>{new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.createdAt))}</time>
+                  <time>{crmDateFormatter({ dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.createdAt))}</time>
                   <strong>{entry.person} · {entry.source}</strong>
                   <p>{entry.detail}</p>
-                  <small>{entry.followUpAt ? `Next follow-up: ${new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.followUpAt))}` : "No follow-up time recorded"}</small>
+                  <small>{entry.followUpAt ? `Next follow-up: ${crmDateFormatter({ dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.followUpAt))}` : "No follow-up time recorded"}</small>
                 </article>)}</div> : <p className="cp-activity-empty">No client activity has been recorded yet.</p>}
               </section>
             </div>
@@ -1159,7 +1183,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
           const contractSigned = record.signed;
           const dealOutcome = { outcome: "Won", dealStage: "Won Deal", updatedAt: selectedProfile?.wonAt, repName: record.repName ?? "Not recorded" };
           const outcomeUpdatedAt = dealOutcome.updatedAt
-            ? new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short" }).format(new Date(dealOutcome.updatedAt))
+            ? crmDateFormatter({ dateStyle: "medium", timeStyle: "short" }).format(new Date(dealOutcome.updatedAt))
             : "No deal status update recorded";
           return (
             <><div className="cp-section-intro"><div><span>CLIENT RECORD</span><h2>Client Recap</h2><p>Client details, latest note and sale history.</p></div><em>Read only</em></div>
@@ -1174,14 +1198,14 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
                 <article><span>Status Last Updated</span><strong>{outcomeUpdatedAt}</strong></article>
                 <article><span>Contract</span><strong>{contractSigned ? "Signed contract recorded" : "Awaiting signed contract"}</strong></article>
                 <article><span>Submission Path</span><strong>{submissionPath === "approved" ? "Approved Submission" : submissionPath === "management" ? "Management Approval Submission" : "Not selected"}</strong></article>
-                <article><span>Last Submission Update</span><strong>{new Intl.DateTimeFormat("en-AU", {dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney"}).format(new Date(record.at))}</strong></article>
+                <article><span>Last Submission Update</span><strong>{crmDateFormatter({dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney"}).format(new Date(record.at))}</strong></article>
               </div>
               <div className="cp-submission-history-timeline">
                 <article className="complete"><b>1</b><div><span>Signed Contract</span><strong>{contractSigned ? "Recorded" : "Awaiting"}</strong><small>Source document attached to the client record.</small></div></article>
                 <article className={submissionPath ? "complete" : "current"}><b>2</b><div><span>Sale Submission</span><strong>{submissionPath ? submissionStatus : "No submission recorded"}</strong><small>{submissionPath ? "The submitted pathway and outcome are retained here." : "Use Sales Submission from the sidebar when the order is ready."}</small></div></article>
                 <article className={dealOutcome.outcome ? "complete" : "pending"}><b>3</b><div><span>Outcome</span><strong>{dealOutcome.outcome ?? (manualApprovalRequested ? "Awaiting management" : "Not available")}</strong><small>Deal integration supplies the final Won, Nurture or Lost outcome.</small></div></article>
               </div>
-              <Link className="cp-open-sale-submission" href={`/sales-submission?leadId=${selectedLeadId}`}>Open Sale Submission →</Link>
+              <Link className="cp-open-sale-submission" href={"/sales-submission?" + new URLSearchParams({ leadId: selectedLeadId, rep: account })}>Open Sale Submission →</Link>
             </section></>
           );
         }
@@ -1235,7 +1259,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
   }
 
   if (selectionState === "loading") return <main><p role="status">Opening client profile…</p></main>;
-  if (selectionState === "missing") return <main><h1>{salesSubmissionMode ? "Select a client to submit a sale" : "Client record unavailable"}</h1>{salesSubmissionMode && <ClientRegisterBack token={params.get("registerReturn")} />}<Link href={salesSubmissionMode ? "/sales-submission" : "/client-profile"}>{salesSubmissionMode ? "Open Sale Submission" : "Open Client Register"}</Link></main>;
+  if (selectionState === "missing") return <main><h1>{salesSubmissionMode ? "Sale Submission requires a Sale Won deal" : "Client record unavailable"}</h1>{salesSubmissionMode && <ClientRegisterBack token={params.get("registerReturn")} />}<Link href={salesSubmissionMode ? saleBoardHref : "/client-profile"}>{salesSubmissionMode ? "Open Sale Submission" : "Open Client Register"}</Link></main>;
 
   return (
     registerOpen ? <main className="cp-app cp-register-app cp-profile-theme">
@@ -1418,9 +1442,9 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
     </main> : <main className={`cp-app${salesSubmissionMode ? "" : " cp-profile-theme"}`} onClickCapture={cancelRegisterReturn} onChangeCapture={cancelRegisterReturn}>
       <aside className="cp-sidebar">
         <div className="cp-logo"><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div>
-        <CrmSidebarNav active={salesSubmissionMode ? "sales-submission" : "client-profile"} view="rep" />
+        <CrmSidebarNav active={salesSubmissionMode ? "sales-submission" : "client-profile"} view="rep" previewRep={account} />
         <div className="cp-sidebar-message"><span>YOUR CLIENT. YOUR NEXT MOVE.</span><strong>We&apos;ll Keep the Path Clear.</strong></div>
-        <div className="cp-user"><b>JR</b><div><strong>Jack</strong><span>Sales Representative</span></div></div>
+        <div className="cp-user"><b>{account.slice(0, 2).toUpperCase()}</b><div><strong>{account}</strong><span>Sales Representative</span></div></div>
       </aside>
 
       <section className="cp-workspace">
@@ -1434,8 +1458,8 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
           </section>
 
           {!salesSubmissionMode && <nav className="cp-client-actions" aria-label="Client actions">
-            {returnToLeadId && <Link href={`/rep-leads?leadId=${encodeURIComponent(returnToLeadId)}`}>← Back to Lead Management</Link>}
             <button type="button" className="secondary" onClick={returnToRegister}>← All Clients</button>
+            {fromWorkLead && <Link className="cp-work-lead-return" href={"/rep-leads?" + workLeadParams}>← Back to Work Lead</Link>}
             {!clientRecordId.startsWith("SAMPLE-") && <button type="button" className={bookingOpen ? "active" : ""} onClick={() => showProfileBooking(!bookingOpen)}>Book a Meeting <b>▦</b></button>}
             {bookingOpen && <button type="button" onClick={() => showProfileBooking(false)}>Back to Client Profile →</button>}
           </nav>}

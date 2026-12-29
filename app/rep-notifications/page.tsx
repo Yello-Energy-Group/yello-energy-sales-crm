@@ -1,5 +1,6 @@
 "use client";
 
+import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { syncMissedLeadContacts } from "@/lib/leads/missed-contact";
 import Image from "next/image";
 import Link from "@/components/review-link";
@@ -7,14 +8,14 @@ import { useEffect, useState } from "react";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import { loadCreatedRepLeads, loadRepWorkspace } from "@/lib/leads/rep-workspace-storage";
-import { buildNotificationInbox, type InboxViewer, type Notification } from "@/lib/notifications";
+import { buildNotificationInbox, clientNotificationReference, type InboxViewer, type Notification } from "@/lib/notifications";
 import { applyLeadReactivation, loadReactivationEvents, previewRepName } from "@/lib/reactivation";
 import { repPersonalWorkChanged } from "@/lib/rep-personal-work";
 import base from "../lead-management/lead-management.module.css";
 import { readRepDashboard } from "../rep-dashboard/rep-dashboard-data";
 import styles from "./rep-notifications.module.css";
 
-const dateTime = new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" });
+const dateTime = crmDateFormatter({ dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" });
 const defaultViewer: InboxViewer = { role: "Sales Rep", rep: "Jack" };
 
 function readKey(viewer: InboxViewer) {
@@ -90,7 +91,7 @@ export default function NotificationsPage() {
   return <main className={base.appShell}>
     <aside className={base.sidebar}>
       <div className={base.logoWrap}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div>
-      <CrmSidebarNav active="rep-notifications" activeClass={base.active} view={management ? "management" : "rep"} previewRep={viewer.role === "Sales Rep" ? viewer.rep : undefined} />
+      <CrmSidebarNav active={management ? "rep-notifications" : "rep-inbox"} activeClass={base.active} view={management ? "management" : "rep"} previewRep={viewer.role === "Sales Rep" ? viewer.rep : undefined} />
     </aside>
     <section className={base.workspace}><div className={base.content}>
       <section data-crm-hero className={`crm-workspace-hero ${base.hero} ${styles.hero}`}>
@@ -108,11 +109,15 @@ export default function NotificationsPage() {
         </header>
         {visible.length ? visible.map((item) => {
           const unread = !read.includes(item.id);
+          const client = clientNotificationReference(item.href);
           return <article key={item.id} className={unread ? styles.action : undefined}>
             <div><strong>{item.title}</strong><time dateTime={item.at}>{dateTime.format(new Date(item.at))}</time></div>
             <p>{item.message}</p>
             {unread ? <button type="button" onClick={() => markRead(item.id)} aria-label={`Mark read · ${item.title}`}>Mark read</button> : <span>Read</span>}
             <Link href={item.href} onClick={() => markRead(item.id)}>Open record →</Link>
+            {viewer.role === "Sales Rep" && client && <Link href={"/client-activity?" + new URLSearchParams({
+              view: "rep", activity: "system", rep: viewer.rep, ...(client.leadId ? { leadId: client.leadId } : { dealId: client.dealId! }),
+            })} onClick={() => markRead(item.id)}>Client System Log →</Link>}
           </article>;
         }) : <p className={styles.empty}>{unreadOnly ? "No unread notifications." : "No notifications yet."}</p>}
       </section>

@@ -79,6 +79,18 @@ Return to this when the user reopens the workflow. Proposed location is **Approv
 - Proposed manager decisions are **Reviewed**, **More Information Required** and **Follow-up Required**. Confirm the exact decisions and required response fields when this work resumes.
 - Notify the assigned rep when management responds. Keep the submitted reason, manager response, actor and timestamps in the lead’s history. Keep the original missed deadline on the performance record if the client was reached late.
 
+## Deferred: client system details and activity history across sections
+
+Check how the same client and deal IDs link system specifications and activity from Prospect Source, Deal Source and Sale Submission. Confirm where system details are entered, which values follow the signed order, and which events belong in the shared append-only client history. Return to this after the qualification and Sale Won handoffs are reviewed.
+
+## Deal Space Investigate: upgrades, referrals, new business and competing quotes
+
+Use the saved Lead Type to choose a conversation approach. Upgrade is for an existing Yello client who wants to upgrade and starts with checking the existing installation and what the client wants to improve. For referrals, ask who referred the client, what they expected from the introduction and what outcome they need at their own site. For non-referral enquiries, establish what brought the client in, what they are comparing and what proof would help them decide. Use the same Client Needs, Client Buying Style, Budget and Product Benefits fields for both.
+
+When a client has a competing quote, note what they are comparing and any differences in scope, installed cost, products, backup coverage, assumptions, warranty or service. Record what needs verifying and the agreed next step. Let the rep record "Not shared" or "Not discussed" and keep the deal in investigation while material gaps remain.
+
+Rep Performance counts Upgrade, Referral, Repeat and New Client leads by Lead Type and Creation Log. A legacy Self Generated lead with no valid selection needs its Lead Type confirmed. Confirm the attribution and period rules for later conversion and won sales reporting.
+
 ## Before calendar integration goes live
 
 1. Confirm the production Google Calendar account/ownership model, event duration rules, working-day rules, timezone enforcement, reschedule/cancellation permissions and conflict handling before replacing the approved prototype meeting store.

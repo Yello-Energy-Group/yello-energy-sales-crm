@@ -20,6 +20,10 @@ function RepDashboard() {
   const rep = previewRepName(params.get("rep"));
   const approvalsOpen = params.get("workspace") === "notifications" && params.get("section") === "approvals";
   const theme = useCrmTheme();
+  const dealOrigin = params.get("fromDeals");
+  const returnDealParams = new URLSearchParams({ rep });
+  if (dealOrigin === "queue") returnDealParams.set("workspace", "queue");
+  if (params.get("dealView") === "management") returnDealParams.set("view", "management");
 
   return <main className="db-app db-rep">
     <aside className="db-sidebar">
@@ -39,6 +43,8 @@ function RepDashboard() {
             <Link href={`/lead-creation?${new URLSearchParams({ mode: "rep", rep })}`}>Create Lead</Link>
           </div>
         </section>
+        {params.get("workspace") === "calendar" && (dealOrigin === "list" || dealOrigin === "queue") &&
+          <Link className={styles.calendarDealReturn} href={"/deals?" + returnDealParams}>← Back to {dealOrigin === "queue" ? "Deal Work Queue" : "Deal Management"}</Link>}
         <RepWorkspace key={rep} rep={rep} query={params.toString()} />
       </div>
     </section>

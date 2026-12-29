@@ -1,3 +1,4 @@
+import { crmDateFormatter } from "./crm-date.mjs";
 import type { Notification } from "./notifications";
 
 export type MeetingReminderBooking = {
@@ -18,7 +19,7 @@ export type MeetingReminder = Notification & {
 const reminderLeadMs = 15 * 60_000;
 const storagePrefix = "yeg-meeting-reminders:";
 const sydneyDay = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: "Australia/Sydney" });
-const sydneyTime = new Intl.DateTimeFormat("en-AU", {
+const sydneyTime = crmDateFormatter({
   day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney",
 });
 

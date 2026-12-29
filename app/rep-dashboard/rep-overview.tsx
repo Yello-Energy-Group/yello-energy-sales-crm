@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { crmDateFormatter } from "@/lib/crm-date.mjs";
+import { Fragment, useEffect, type ReactNode } from "react";
 import Link from "@/components/review-link";
 import { getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
 import type { DealStage } from "@/lib/preview-deals";
 import { getRepClosedComms } from "../rep-commissions/rep-commissions-panel";
 import { MeetingReminderLog } from "./meeting-reminder-log";
 import { RepPerformance } from "./rep-performance";
+import { RepLeadFunnelPanel } from "./rep-lead-funnel";
 import type { RepDashboardData } from "./rep-dashboard-data";
 import styles from "./rep-overview.module.css";
 
 const proposalStages = new Set<DealStage>(["Prepare Proposal", "Proposal Sent", "Follow Up", "Negotiation"]);
-const meetingDate = new Intl.DateTimeFormat("en-AU", {
+const meetingDate = crmDateFormatter({
   day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney",
 });
 const calendarDay = new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Australia/Sydney" });
@@ -85,7 +87,7 @@ export function RepOverview({ rep, snapshot }: { rep: string; snapshot?: RepDash
 
   if (!ready) return <p className={styles.empty} role="status">Loading your sales overview…</p>;
 
-  const { deals, prospects, notifications, now, tasks, notes, meetings, meetingReminders, approvals } = snapshot;
+  const { deals, prospects, leadTypeMetrics, leadFunnel, notifications, now, tasks, notes, meetings, meetingReminders, approvals } = snapshot;
   const repQuery = `rep=${encodeURIComponent(rep)}`;
   const workspace = (tab: string, extra: Record<string, string> = {}) =>
     "/rep-dashboard?" + new URLSearchParams({ workspace: tab, rep, ...extra });
@@ -122,6 +124,20 @@ export function RepOverview({ rep, snapshot }: { rep: string; snapshot?: RepDash
         rows={approvals} empty="No deals are awaiting a No Response review." />
     </Section>
     <RepPerformance deals={deals} now={now} />
+    {leadFunnel && <RepLeadFunnelPanel funnel={leadFunnel} now={now} />}
+    <Section id="lead-type-performance" title="Leads & Close Rates by Lead Type">
+      {leadTypeMetrics.map(({ type, leadsOverall, leadsThisMonth, overall, thisMonth }) => <Fragment key={type}>
+        <article className={styles.ratePanel}>
+          <h3>{type} Leads</h3>
+          <ul className={styles.rateChart}>
+            <li><div className={styles.rateLabel}><span>Overall</span><strong>{leadsOverall}</strong></div></li>
+            <li><div className={styles.rateLabel}><span>This Month</span><strong>{leadsThisMonth}</strong></div></li>
+          </ul>
+        </article>
+        <StrikeRate title={type + " Close Rate"} overall={overall} thisMonth={thisMonth}
+          detail={({ successes, total }) => `${successes} of ${total} closed deals won`} empty="No deals closed" />
+      </Fragment>)}
+    </Section>
     <section className={styles.section} aria-labelledby="dashboard-comms">
       <header className={styles.sectionHeader}>
         <h2 id="dashboard-comms">My Comms</h2>

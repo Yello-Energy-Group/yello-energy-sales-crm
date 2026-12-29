@@ -73,6 +73,18 @@ body main :is(table.crm-front-register, .crm-front-register > table) th[scope="r
 .crm-register-grid > :is(.crm-register-heading, article) > :last-child { border-inline-end: 0; }
 .crm-register-grid > article > :first-child { text-align: start; }
 
+body main :is(table.crm-front-register, .crm-front-register > table) > thead > tr > th,
+body main .crm-register-grid > .crm-register-heading > * {
+  --register-heading-edge: color-mix(in srgb, var(--team-deep, #102b45) 42%, white);
+  --register-heading-base: color-mix(in srgb, var(--team-deep, #102b45) 72%, white);
+  box-shadow:
+    inset 0 -3px var(--register-heading-base),
+    inset 0 1px var(--register-heading-edge),
+    inset 1px 0 var(--register-heading-edge),
+    inset -1px 0 var(--register-heading-edge);
+}
+
+
 .crm-period-search {
   display: flex !important;
   align-items: end;

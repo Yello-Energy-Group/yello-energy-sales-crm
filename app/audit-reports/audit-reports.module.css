@@ -9,6 +9,27 @@
 
 .performanceHeading { gap: 10px; flex-wrap: wrap; }
 .performanceHeading a { color: var(--team-deep, #102b45); font-weight: 750; }
+.acquisitionTotals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--crm-column-gap);
+  margin: 0 14px 14px;
+  text-align: center;
+}
+.acquisitionTotals > div {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--team-line, #cbd7df);
+  border-radius: 7px;
+  background: var(--team-soft, #edf2f6);
+  color: var(--team-deep, #102b45);
+}
+@media (max-width: 860px) {
+  .acquisitionTotals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.acquisitionTotals dd { margin: 0; font-size: var(--crm-type-section); font-weight: 750; }
 .performanceRegister { overflow: auto; }
 .performanceRegister table { width: 100%; min-width: 680px; border-collapse: separate; border-spacing: 0; }
 .performanceRegister :is(th, td) { min-height: 40px; padding-block: 7px; border-bottom: 1px solid var(--team-line, #cbd7df); }

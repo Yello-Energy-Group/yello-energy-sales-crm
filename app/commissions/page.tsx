@@ -1,5 +1,6 @@
 "use client";
 
+import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { RegisterPeriodSelects } from "@/components/register-period-selects";
 import { fitsRegisterPeriod } from "@/lib/register-period";
@@ -51,7 +52,7 @@ const groupOrder: { status: RawStatus; label: string; description: string }[] = 
 
 const criteriaOrder: CommissionPlanId[] = ["australian", "phillip", "overseas", "nonSales"];
 const money = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 });
-const displayDate = new Intl.DateTimeFormat("en-AU", { day: "2-digit", month: "short", year: "numeric", timeZone: "Australia/Sydney" });
+const displayDate = crmDateFormatter({ day: "2-digit", month: "short", year: "numeric", timeZone: "Australia/Sydney" });
 const currentSydneyCycle = getSydneyMonthCycle();
 const emptyRawFilters = { rawSearch: "", month: "", year: "", statusFilter: "All" as RawStatus | "All", fromDate: "", toDate: "" };
 const emptyApprovedFilters = { search: "", month: "", year: "", from: "", to: "", payMonth: "", rep: "All", status: "All" as ApprovedCommsStatus | "All" };

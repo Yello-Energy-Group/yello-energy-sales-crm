@@ -1,5 +1,6 @@
 "use client";
 
+import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { ClientRegisterBack } from "@/components/client-register-back";
 
 import { CrmScrollArea } from "@/components/crm-scroll-area";
@@ -20,7 +21,7 @@ import {
 import layout from "@/app/deals/deals.module.css";
 import styles from "./reactivation.module.css";
 
-const dateTime = new Intl.DateTimeFormat("en-AU", {
+const dateTime = crmDateFormatter({
   dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney",
 });
 

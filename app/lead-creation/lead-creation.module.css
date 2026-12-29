@@ -145,3 +145,9 @@
   .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .leadId { grid-column: 1 / -1; }
 }
+
+.reviewDialog { width: min(480px, calc(100% - 32px)); padding: 20px; border: 1px solid var(--team-line, #d5dde6); color: var(--team-deep, #14283b); }
+.reviewDialog::backdrop { background: #091d3866; }
+.reviewDialog h2 { margin: 0 0 12px; }
+.reviewDialog dl div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 0; }
+.reviewDialog dd { margin: 0; overflow-wrap: anywhere; }

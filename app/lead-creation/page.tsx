@@ -3,32 +3,33 @@
 import Image from "next/image";
 import Link from "@/components/review-link";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
-import { FormEvent, useEffect, useMemo, useState } from "react";
-import { CLIENT_TYPE_LABEL, clientTypes, preferredContactMethods, type LeadSummary } from "@/lib/leads/lead-management";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { CLIENT_TYPE_LABEL, LEAD_TYPE_LABEL, clientTypes, getLeadSourceType, isSelfGeneratedLeadSource, selfGeneratedLeadTypes, SELF_GENERATED_LEAD_SOURCE, preferredContactMethods, resolveLeadPrerequisites, type LeadSummary } from "@/lib/leads/lead-management";
 import { contractSystemTypes } from "@/lib/product-system-groups.mjs";
 import { LocationField } from "./location-field";
 import { appendCreatedRepLead, appendLeadWorkEntry } from "@/lib/leads/rep-workspace-storage";
 import { previewRepName } from "@/lib/reactivation";
 import styles from "./lead-creation.module.css";
 
-const leadTypes = ["New Site", "Existing PV", "ADD PV", "New Construction", "Not Given"];
+const projectTypes = ["New Site", "Existing PV", "ADD PV", "New Construction", "Not Given"];
 const appointmentTypes = ["Phone Consultation", "Site Consultation", "Both Phone + Visit", "Not Given"];
 const leadSources = [
   "Internet - Solar Choice",
   "Internet - Energy Smart",
   "Yello - Internal",
   "Yello - Referral",
-  "Yello - Self Generated",
+  SELF_GENERATED_LEAD_SOURCE,
   "Advert - Newspaper",
   "Advert - SEO",
   "Advert - Meta Ad",
   "Call Centre - 1",
   "Call Centre - 2",
 ];
-const repLeadSources = ["Yello - Referral", "Yello - Self Generated"];
+const repLeadSources = [SELF_GENERATED_LEAD_SOURCE];
 
 type FormState = {
   leadType: string;
+  leadRelationship: string;
   siteType: string;
   systemType: string;
   appointmentType: string;
@@ -53,6 +54,7 @@ type FormState = {
 
 const initialForm: FormState = {
   leadType: "",
+  leadRelationship: "",
   siteType: "",
   systemType: "",
   appointmentType: "",
@@ -101,6 +103,8 @@ function SelectField({
 
 export default function LeadCreationPage() {
   const [form, setForm] = useState<FormState>(initialForm);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const reviewDialog = useRef<HTMLDialogElement>(null);
   const [submitted, setSubmitted] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
@@ -114,25 +118,28 @@ export default function LeadCreationPage() {
     if (params.get("mode") === "rep") {
       setRepMode(true);
       setRep(previewRepName(params.get("rep")));
-      setForm((current) => ({ ...current, leadSource: "Yello - Self Generated" }));
     }
   }, []);
 
   const update = (field: keyof FormState, value: string) => {
     setSubmitted(false);
-    setForm((current) => ({ ...current, [field]: value }));
+    setForm((current) => ({
+      ...current,
+      [field]: value,
+      ...(field === "leadSource" && value !== current.leadSource ? { leadRelationship: "" } : {}),
+    }));
   };
+
+  useEffect(() => { if (reviewOpen) reviewDialog.current?.showModal(); }, [reviewOpen]);
 
   const requiredReady = useMemo(() => [
     form.leadType,
-    form.siteType,
-    form.systemType,
     form.appointmentType,
     form.leadNotes.trim(),
     form.clientName.trim(),
     form.contact1.trim(),
-    form.leadSource,
-  ].every(Boolean), [form]);
+    repMode ? form.leadSource === SELF_GENERATED_LEAD_SOURCE : leadSources.includes(form.leadSource),
+  ].every(Boolean), [form, repMode]);
 
   const email1Valid = !form.email1 || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email1);
   const email2Valid = !form.email2 || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email2);
@@ -140,7 +147,8 @@ export default function LeadCreationPage() {
   const contact2Valid = !form.contact2 || form.contact2.replace(/\D/g, "").length >= 8;
   const billAmountValid = !form.billAmount || /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(form.billAmount) && Number.isFinite(Number(form.billAmount));
   const preferredContactReady = form.preferredContactMethod !== "Email" || Boolean(form.email1.trim() || form.email2.trim());
-  const formReady = preferredContactReady && requiredReady && email1Valid && email2Valid && contact1Valid && contact2Valid && billAmountValid;
+  const prerequisites = resolveLeadPrerequisites(form);
+  const formReady = prerequisites && preferredContactReady && requiredReady && email1Valid && email2Valid && contact1Valid && contact2Valid && billAmountValid;
 
   const updateClientName = (value: string) => {
     if (value !== form.clientName && files.length) {
@@ -177,8 +185,11 @@ export default function LeadCreationPage() {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setAttempted(true);
-    if (!formReady) return;
-    if (createdLeadId) return;
+    if (formReady && !createdLeadId) setReviewOpen(true);
+  };
+
+  const confirmLead = () => {
+    if (!reviewOpen || !prerequisites || !formReady || createdLeadId) return;
     const createdAt = new Date();
     const id = `LOCAL-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     const lead: LeadSummary = {
@@ -187,18 +198,20 @@ export default function LeadCreationPage() {
       leadOwner: repMode ? rep : "Unassigned",
       leadStatus: "New Lead",
       leadType: form.leadType,
+      ...prerequisites,
       leadSource: form.leadSource,
       clientName: form.clientName.trim(),
       location: [form.location.trim(), form.suburb.trim(), form.postcode.trim()].filter(Boolean).join(", "),
+      streetAddress: form.location.trim() || undefined,
+      suburb: form.suburb.trim() || undefined,
+      postcode: form.postcode.trim() || undefined,
       ...(form.siteType === "Commercial" && {
         companyName: form.companyName.trim() || undefined,
         businessName: form.businessName.trim() || undefined,
         position: form.position || undefined,
         abn: form.abn.trim() || undefined,
       }),
-      systemType: form.systemType,
       appointmentType: form.appointmentType,
-      siteType: form.siteType as LeadSummary["siteType"],
       leadCreationDate: createdAt.toISOString(),
       bookDateTime: form.appointmentTimeDate ? new Date(form.appointmentTimeDate).toISOString() : undefined,
       leadNotes: form.leadNotes.trim(),
@@ -214,9 +227,11 @@ export default function LeadCreationPage() {
       preferredContactMethod: preferredContactMethods.find(method => method === form.preferredContactMethod),
       billAmount: form.billAmount ? Number(form.billAmount) : undefined,
       documentsGiven: files.length,
+      documentNames: files.map(file => file.name),
     };
     appendCreatedRepLead(lead);
-    appendLeadWorkEntry({ id: crypto.randomUUID(), leadId: id, createdAt: createdAt.toISOString(), kind: "Created", detail: `Lead created by ${repMode ? rep : "Management"} · ${form.leadSource}` });
+    appendLeadWorkEntry({ id: crypto.randomUUID(), leadId: id, createdAt: createdAt.toISOString(), kind: "Created", actor: repMode ? rep : "Management", detail: `Lead created by ${repMode ? rep : "Management"} · ${form.leadSource} · ${prerequisites.leadRelationship}` });
+    reviewDialog.current?.close();
     setCreatedLeadId(id);
     setSubmitted(true);
   };
@@ -246,7 +261,10 @@ export default function LeadCreationPage() {
               <h2 id="lead-details-heading">Lead Details</h2>
               <div className={styles.fieldGrid}>
                 <SelectField label="Lead Source" value={form.leadSource} options={repMode ? repLeadSources : leadSources} onChange={(value) => update("leadSource", value)} />
-                <SelectField label="Lead Type" value={form.leadType} options={leadTypes} onChange={(value) => update("leadType", value)} />
+                {isSelfGeneratedLeadSource(form.leadSource)
+                  ? <SelectField label={LEAD_TYPE_LABEL} value={form.leadRelationship} options={selfGeneratedLeadTypes} onChange={(value) => update("leadRelationship", value)} />
+                  : <label className={styles.field}><span>{LEAD_TYPE_LABEL}</span><input readOnly
+                      value={getLeadSourceType(form.leadSource) ?? ""} placeholder="Select Lead Source first" /></label>}
                 <SelectField label={CLIENT_TYPE_LABEL} value={form.siteType} options={clientTypes} onChange={(value) => update("siteType", value)} />
                 <SelectField label="Appointment Type" value={form.appointmentType} options={appointmentTypes} onChange={(value) => update("appointmentType", value)} />
                 <label className={styles.field}>
@@ -319,9 +337,8 @@ export default function LeadCreationPage() {
                   }} />
                   <label className={styles.field}><span>Suburb <em>Optional</em></span><input value={form.suburb} onChange={(event) => update("suburb", event.target.value)} placeholder="Suburb" /></label>
                   <label className={styles.field}><span>Postcode <em>Optional</em></span><input inputMode="numeric" value={form.postcode} onChange={(event) => update("postcode", event.target.value)} placeholder="Postcode" /></label>
-                  <div className={styles.wide}>
-                    <SelectField label="System Type" value={form.systemType} options={contractSystemTypes} onChange={(value) => update("systemType", value)} />
-                  </div>
+                  <SelectField label="Project Type" value={form.leadType} options={projectTypes} onChange={(value) => update("leadType", value)} />
+                  <SelectField label="System Type" value={form.systemType} options={contractSystemTypes} onChange={(value) => update("systemType", value)} />
                 </div>
               </section>
 
@@ -358,20 +375,32 @@ export default function LeadCreationPage() {
               </section>
 
               <div className={styles.formSection}>
-                {repMode && <div className={styles.success}><b>✓</b><div><strong>This lead will be allocated to {rep} automatically.</strong><span>Reps can create only their own Self Generated or Referral leads. Lead Owner is assigned by the system and cannot be changed here.</span></div></div>}
+                {repMode && <div className={styles.success}><b>✓</b><div><strong>This lead will be allocated to {rep} automatically.</strong><span>Rep-created leads use Self Generated as their Lead Source. Lead Owner is assigned by the system and cannot be changed here.</span></div></div>}
 
                 {attempted && !formReady && <div className={styles.formError}>Complete the required fields and fix any errors.</div>}
-                {submitted && <div className={styles.success}><b>✓</b><div><strong>{`Lead created for review · ${createdLeadId}`}</strong><span>{repMode ? <>This lead now appears in your Prospect Source on this device. <Link href={`/rep-leads?${new URLSearchParams({ rep, leadId: createdLeadId })}`}>Open in Prospect Source →</Link> Shared CRM saving and file uploads are still pending connection.</> : <>Saved on this device. The Admin and Manager inboxes show this lead. Saving to the live CRM will be connected after approval. In the live CRM, the number stays fixed while PL changes to NL, AL, DEAL or DC. <Link href={`/reactivation?leadId=${encodeURIComponent(createdLeadId)}`}>Allocate the lead →</Link></>}</span></div></div>}
+                {submitted && <div className={styles.success}><b>✓</b><div><strong>{`Lead created for review · ${createdLeadId}`}</strong><span>{repMode ? <>This lead now appears in your Lead Management on this device. <Link href={`/rep-leads?${new URLSearchParams({ rep, leadId: createdLeadId })}`}>Open in Lead Management →</Link> Shared CRM saving and file uploads are still pending connection.</> : <>Saved on this device. The Admin and Manager inboxes show this lead. Saving to the live CRM will be connected after approval. In the live CRM, the number stays fixed while PL changes to NL, AL, DEAL or DC. <Link href={`/reactivation?leadId=${encodeURIComponent(createdLeadId)}`}>Allocate the lead →</Link></>}</span></div></div>}
 
                 <div className={styles.actions}>
                   <div className={styles.leadId}><span>Lead ID</span><strong>{createdLeadId || "Assigned on creation"}</strong></div>
-                  <button type="button" className={styles.secondary} onClick={() => { setForm({ ...initialForm, leadSource: repMode ? "Yello - Self Generated" : "" }); setAttempted(false); setSubmitted(false); setCreatedLeadId(""); setFiles([]); setFileError(""); }}>Clear</button>
-                  <button type="submit" className={styles.primary} disabled={Boolean(createdLeadId) || submitted}>Create Lead <b>→</b></button>
+                  <button type="button" className={styles.secondary} onClick={() => { setForm(initialForm); setAttempted(false); setSubmitted(false); setCreatedLeadId(""); setFiles([]); setFileError(""); }}>Clear</button>
+                  <button type="submit" className={styles.primary} disabled={Boolean(createdLeadId) || submitted}>Review Lead <b>→</b></button>
                 </div>
               </div>
             </>}
           </form>
-
+          {reviewOpen && <dialog className={styles.reviewDialog} ref={reviewDialog} aria-labelledby="lead-review-title" onClose={() => setReviewOpen(false)}>
+            <h2 id="lead-review-title">Confirm Lead Submission</h2>
+            <dl>
+              <div><dt>Client Name</dt><dd>{form.clientName}</dd></div>
+              <div><dt>Lead Source</dt><dd>{form.leadSource}</dd></div>
+              <div><dt>Lead Type</dt><dd>{prerequisites?.leadRelationship}</dd></div>
+              <div><dt>Client Type</dt><dd>{form.siteType}</dd></div>
+            </dl>
+            <div className={styles.actions}>
+              <button type="button" className={styles.secondary} onClick={() => reviewDialog.current?.close()}>Back to edit</button>
+              <button type="button" className={styles.primary} onClick={confirmLead}>Confirm and create lead</button>
+            </div>
+          </dialog>}
         </div>
       </section>
     </main>

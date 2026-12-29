@@ -27,7 +27,7 @@ export function dueDealReminders(rep: string, now: number): Notification[] {
 
 export type DealWorkItem = {
   id: string; rep: string; dealId: string; client: string; created: string;
-  note: string; type: string; action: string; activity?: string; changes?: { at:string; done:boolean }[]; calendar?: string; reminder?: string; done?: boolean;
+  note: string; type: string; action: string; activity?: string; actor?: string; changes?: { at:string; done:boolean }[]; calendar?: string; reminder?: string; done?: boolean;
 };
 
 const workPrefix = "yeg-rep-deal-work-v1:";

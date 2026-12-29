@@ -1,13 +1,14 @@
+import { crmDateFormatter } from "../crm-date.mjs";
 import { canLinkLateContact, isContactDateOnly, lateContactDelay, leadContactWindows, missedLeadContactWindows, sydneyContactTime, type LeadSummary } from "./lead-management";
-import { appendLeadWorkEntry, loadLeadWorkEntries, loadMissedContactReviews, recordedLeadCalls, saveMissedContactReviews, type LeadWorkEntry, type MissedContactReview } from "./rep-workspace-storage";
+import { appendLeadWorkEntry, loadLeadWorkEntries, loadMissedContactReviews, recordedLeadCalls, saveMissedContactReviews, type AttributedLeadWorkEntry, type MissedContactReview } from "./rep-workspace-storage";
 
-const contactTime = new Intl.DateTimeFormat("en-AU", {
-  dateStyle: "long", timeStyle: "short", timeZone: "Australia/Sydney",
+const contactTime = crmDateFormatter({
+  dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney",
 });
 
 export function syncMissedLeadContacts(leads: LeadSummary[], now: Date) {
   const existing = loadMissedContactReviews();
-  const addedEntries: LeadWorkEntry[] = [];
+  const addedEntries: AttributedLeadWorkEntry[] = [];
   if (typeof window === "undefined") return { reviews: existing, addedEntries };
   const workEntries = loadLeadWorkEntries();
   const attempts = recordedLeadCalls(workEntries);
@@ -29,8 +30,8 @@ export function syncMissedLeadContacts(leads: LeadSummary[], now: Date) {
         id: crypto.randomUUID(), leadId: lead.id, clientName: lead.clientName, leadOwner: lead.leadOwner,
         scheduledFor: window.scheduledFor, dueAt, detectedAt, reason: "", status: "Reason needed",
       });
-      const entry: LeadWorkEntry = {
-        id: crypto.randomUUID(), leadId: lead.id, createdAt: detectedAt, kind: "Missed Deadline",
+      const entry: AttributedLeadWorkEntry = {
+        id: crypto.randomUUID(), leadId: lead.id, createdAt: detectedAt, kind: "Missed Deadline", actor: "System",
         detail: "Contact due " + contactTime.format(window.endsAt) + " was missed. Reason and management review required.",
         eventKey: "missed-contact:" + lead.id + ":" + dueAt,
       };
@@ -65,8 +66,8 @@ export function syncMissedLeadContacts(leads: LeadSummary[], now: Date) {
       if (!canLinkLateContact(review.dueAt, at, windows)) continue;
 
       const recordLate = (kind: "Late Call" | "Late Contact") => {
-        const entry: LeadWorkEntry = {
-          id: crypto.randomUUID(), leadId: lead.id, createdAt: call.at, kind, actor: call.actor ?? lead.leadOwner,
+        const entry: AttributedLeadWorkEntry = {
+          id: crypto.randomUUID(), leadId: lead.id, createdAt: call.at, kind, actor: "System",
           detail: (kind === "Late Contact" ? "Reached client at " : "Call attempted at ") + contactTime.format(at) +
             " · " + lateContactDelay(review.dueAt, call.at) + ". Contact was due " + contactTime.format(cutoff) + ".",
           eventKey: kind + ":" + review.id,

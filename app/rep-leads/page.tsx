@@ -1,12 +1,14 @@
 "use client";
 
+import { crmDateFormatter } from "@/lib/crm-date.mjs";
+import { dealIdForLead } from "@/lib/deal-outcome";
 import { ClientRegisterBack } from "@/components/client-register-back";
 
 import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { registerMonths, registerYears, sydneyRecordDate } from "@/lib/register-period";
 import { prospectRegisterStatus } from "@/lib/client-register";
 import { buildLeadWorkQueue, workQueueSections, type WorkQueueEntry } from "@/lib/leads/lead-management";
-import { CLIENT_TYPE_LABEL, clientTypes } from "@/lib/leads/lead-management";
+import { CLIENT_TYPE_LABEL, LEAD_TYPE_LABEL, clientTypes, getLeadSourceType, resolveLeadPrerequisites } from "@/lib/leads/lead-management";
 
 import Image from "next/image";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
@@ -26,7 +28,8 @@ import {
   LeadSummary,
   visibleLeadsForViewer,
 } from "@/lib/leads/lead-management";
-import { appendLeadWorkEntry, LeadWorkEntry, loadCreatedRepLeads, loadLeadWorkEntries, loadMissedContactReviews, loadRepWorkspace, MissedContactReview, recordedLeadCalls, saveMissedContactReviews, saveQualifiedLead, saveRepWorkspace, uniqueLeadWorkEntries } from "@/lib/leads/rep-workspace-storage";
+import { appendLeadWorkEntry, attributedLeadWorkEntries, type AttributedLeadWorkEntry, LeadWorkEntry, leadContactMethods, type LeadContactMethod, loadCreatedRepLeads, loadLeadWorkEntries, loadMissedContactReviews, loadRepWorkspace, MissedContactReview, recordedLeadCalls, saveMissedContactReviews, saveQualifiedLead, saveRepWorkspace, uniqueLeadWorkEntries } from "@/lib/leads/rep-workspace-storage";
+import { LeadDetailsGroup, LeadDetailsPopup, LeadPrerequisitesEditor, leadDetailsChanges, useSavedClientDetails, type LeadPrerequisites } from "./lead-details";
 import { syncMissedLeadContacts } from "@/lib/leads/missed-contact";
 import base from "../lead-management/lead-management.module.css";
 import styles from "./rep-leads.module.css";
@@ -45,13 +48,13 @@ const statusFilters = ["All", ...leadStages] as const;
 const allMonths = registerMonths.map(({ value }) => value);
 const reviewedStatuses = new Set<LeadStatus>(["Qualified", "Nurture", "Rejected"]);
 type PendingStatus = { leadId: string; from: LeadStatus; to: LeadStatus };
-const dateFormatter = new Intl.DateTimeFormat("en-AU", {
+const dateFormatter = crmDateFormatter({
   day: "2-digit",
   month: "short",
   year: "numeric",
 });
 
-const dateTimeFormatter = new Intl.DateTimeFormat("en-AU", {
+const dateTimeFormatter = crmDateFormatter({
   day: "2-digit",
   month: "short",
   hour: "numeric",
@@ -60,8 +63,16 @@ const dateTimeFormatter = new Intl.DateTimeFormat("en-AU", {
 
 type OrganizerView = "list" | "queue" | "book";
 type LeadFilterStatus = typeof statusFilters[number];
-const fullDate = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "Australia/Sydney" });
-const fullDateTime = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney" });
+const fullDate = crmDateFormatter({ day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Sydney" });
+const fullDateTime = crmDateFormatter({ day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney" });
+const shortWorkDate = crmDateFormatter({ day: "numeric", month: "short", year: "2-digit", timeZone: "Australia/Sydney" });
+const shortWorkDateTime = crmDateFormatter({ day: "numeric", month: "short", year: "2-digit", hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney" });
+function formatWorkTime(value?: string) {
+  if (!value) return "—";
+  const dateOnly = isContactDateOnly(value);
+  const date = new Date(dateOnly ? value + "T12:00:00Z" : value);
+  return Number.isNaN(date.getTime()) ? "—" : (dateOnly ? shortWorkDate : shortWorkDateTime).format(date);
+}
 const dateTimeInput = new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Australia/Sydney" });
 function toDateTimeInput(value: string) { return dateTimeInput.format(new Date(value)).replace(" ", "T"); }
 function repStatus(status: LeadStatus): Exclude<LeadFilterStatus, "All"> {
@@ -102,12 +113,12 @@ export default function RepLeadViewPage() {
   const [draftYear, setDraftYear] = useState("");
   const [registerReturn, setRegisterReturn] = useState<string | null>(null);
   const [selectedMissedId, setSelectedMissedId] = useState<string | null>(null);
+  const [returnToWork, setReturnToWork] = useState(false);
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [workEntries, setWorkEntries] = useState<LeadWorkEntry[]>([]);
   const [noteDraft, setNoteDraft] = useState("");
   const [nextActionDraft, setNextActionDraft] = useState("");
   const [followUpDraft, setFollowUpDraft] = useState("");
-  const [followUpDateOnly, setFollowUpDateOnly] = useState(false);
   const [workMessage, setWorkMessage] = useState("");
   const [callDraft, setCallDraft] = useState(1);
   const [callOutcome, setCallOutcome] = useState("No answer");
@@ -115,6 +126,7 @@ export default function RepLeadViewPage() {
   const [missedReviews, setMissedReviews] = useState<MissedContactReview[]>([]);
   const [clockTick, setClockTick] = useState(0);
   const [leadRecords, setLeadRecords] = useState<LeadSummary[]>([]);
+  const [originalLeads, setOriginalLeads] = useState(() => new Map<string, LeadSummary>());
   const [bookingLeadId, setBookingLeadId] = useState("");
   const [bookingFromQueue, setBookingFromQueue] = useState(false);
   const [bookingClientPending, setBookingClientPending] = useState(false);
@@ -127,6 +139,7 @@ export default function RepLeadViewPage() {
     const locationParams = new URLSearchParams(window.location.search);
     const requestedView = locationParams.get("view");
     setRegisterReturn(locationParams.get("registerReturn"));
+    setReturnToWork(locationParams.get("tab") === "work");
     setSelectedMissedId(locationParams.get("missedReviewId"));
     if (requestedView === "calendar" || requestedView === "meetings") {
       window.location.replace(repCalendarHref(previewRepName(locationParams.get("rep"))));
@@ -149,9 +162,10 @@ export default function RepLeadViewPage() {
       return applyLeadReactivation(saved ? { ...lead, ...saved, leadStatus: repStatus(saved.leadStatus) } : lead, events);
     });
     setSignedInRep(rep);
+    setOriginalLeads(unique);
     setLeadRecords(visibleLeadsForViewer(records, { role: "rep", repName: rep }));
     const assignmentEntries: LeadWorkEntry[] = events.filter((event) => event.record.kind === "Lead").map((event) => ({
-      id: `reactivation:${event.resultId}:${event.at}`, leadId: event.resultId, createdAt: event.at, kind: "Status",
+      id: `reactivation:${event.resultId}:${event.at}`, leadId: event.resultId, createdAt: event.at, kind: "Status", actor: "Management",
       detail: `${event.action === "Reopen" ? "Reopened" : "Reassigned"} · ${event.record.stage} · ${event.record.owner} → ${event.assignedTo} · ${event.note}`,
     }));
     setWorkEntries([...assignmentEntries, ...loadLeadWorkEntries()]);
@@ -189,11 +203,6 @@ export default function RepLeadViewPage() {
     const lead = leadRecords.find((item) => item.id === selectedLeadId);
     if (!lead) return;
     setCallDraft(Math.min((lead.callAttempt ?? 0) + 1, 10));
-    setNextActionDraft(lead.nextAction || "");
-    const savedFollowUp = lead.contactDueAt ?? "";
-    const dateOnly = isContactDateOnly(savedFollowUp);
-    setFollowUpDateOnly(dateOnly);
-    setFollowUpDraft(dateOnly ? savedFollowUp : savedFollowUp ? toDateTimeInput(savedFollowUp) : "");
   }, [selectedLeadId, workspaceLoaded]);
 
   const myLeads = useMemo(
@@ -201,7 +210,7 @@ export default function RepLeadViewPage() {
     [leadRecords],
   );
   const selectedLead = myLeads.find((lead) => lead.id === selectedLeadId) ?? null;
-  const selectedEntries = uniqueLeadWorkEntries(workEntries.filter((entry) => entry.leadId === selectedLeadId).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)));
+  const selectedEntries = attributedLeadWorkEntries(uniqueLeadWorkEntries(workEntries.filter((entry) => entry.leadId === selectedLeadId).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))));
   const repMissedReviews = useMemo(() => missedReviews.filter((item) => item.leadOwner === signedInRep), [missedReviews, signedInRep]);
   const missedNotifications = useMemo(() => repMissedReviews.filter((item) => item.status === "Reason needed"), [repMissedReviews]);
   const selectedMissedReview = missedNotifications.find((item) => item.leadId === selectedLeadId && item.id === selectedMissedId)
@@ -248,7 +257,7 @@ export default function RepLeadViewPage() {
   const completedActionRows: QueueTableRow[] = [];
   if (organizerView === "queue") {
     const today = sydneyRecordDate(now.toISOString());
-    const actionNames: Partial<Record<LeadWorkEntry["kind"], string>> = { Call: "Call recorded", Meeting: "Meeting booked", Note: "Lead update saved", Status: "Lead status changed" };
+    const actionNames: Partial<Record<LeadWorkEntry["kind"], string>> = { Call: "Call recorded", Meeting: "Meeting booked", Note: "Lead note saved", "Follow-up": "Follow-up updated", Status: "Lead status changed" };
     for (const entry of workEntries) {
       const lead = actionLeads.get(entry.leadId);
       if (!lead || sydneyRecordDate(entry.createdAt) !== today) continue;
@@ -316,10 +325,15 @@ export default function RepLeadViewPage() {
   const moveLead = (leadId: string, nextStatus: LeadStatus) => {
     const lead = leadRecords.find((row) => row.id === leadId);
     if (!lead || repStatus(lead.leadStatus) === nextStatus) return;
+    const prerequisites = resolveLeadPrerequisites(lead);
+    if (nextStatus === "Qualified" && !prerequisites) {
+      setWorkMessage("Save System Type, Lead Type and Client Type in Lead Details before qualifying.");
+      return;
+    }
     const now = new Date().toISOString();
-    const updated = { ...lead, leadStatus: nextStatus, statusChangedAt: now, lastUpdatedAt: now, lastActivity: `Status changed to ${prospectStatusLabel(nextStatus)}` };
+    const updated = { ...lead, ...(nextStatus === "Qualified" ? prerequisites : {}), leadStatus: nextStatus, statusChangedAt: now, lastUpdatedAt: now, lastActivity: `Status changed to ${prospectStatusLabel(nextStatus)}` };
     setLeadRecords((current) => current.map((row) => row.id === leadId ? updated : row));
-    const entry: LeadWorkEntry = { id: crypto.randomUUID(), leadId, createdAt: now, kind: "Status", actor: signedInRep, detail: `${prospectStatusLabel(lead.leadStatus)} → ${prospectStatusLabel(nextStatus)} · ${signedInRep}` };
+    const entry: AttributedLeadWorkEntry = { id: crypto.randomUUID(), leadId, createdAt: now, kind: "Status", actor: signedInRep, detail: `${prospectStatusLabel(lead.leadStatus)} → ${prospectStatusLabel(nextStatus)} · ${signedInRep}` };
     appendLeadWorkEntry(entry);
     setWorkEntries((current) => [entry, ...current]);
     saveQualifiedLead(updated);
@@ -328,12 +342,36 @@ export default function RepLeadViewPage() {
   const requestLeadStatus = (lead: LeadSummary, to: LeadStatus) => {
     const from = repStatus(lead.leadStatus);
     if (from === to) return;
+    if (to === "Qualified" && !resolveLeadPrerequisites(lead)) {
+      setWorkMessage("Save System Type, Lead Type and Client Type in Lead Details before qualifying.");
+      return;
+    }
     if (reviewedStatuses.has(from) || reviewedStatuses.has(to)) {
       setPendingStatus({ leadId: lead.id, from, to });
     } else {
       moveLead(lead.id, to);
     }
   };
+
+  function saveLeadDetails(lead: LeadSummary, values: LeadPrerequisites) {
+    const latest = leadRecords.find(row => row.id === lead.id);
+    if (!latest) return;
+    const prerequisites = resolveLeadPrerequisites({ ...values, leadSource: latest.leadSource });
+    if (!prerequisites) return;
+    const changes = leadDetailsChanges(latest, prerequisites);
+    if (!changes.length) return;
+    const now = new Date().toISOString();
+    const updated = { ...latest, ...prerequisites, lastUpdatedAt: now, lastActivity: "Lead Details updated" };
+    const entry: AttributedLeadWorkEntry = {
+      id: crypto.randomUUID(), leadId: lead.id, createdAt: now, kind: "Lead Details", actor: signedInRep,
+      detail: "Lead Details updated · " + changes.map(({ label, before, after }) => `${label} ${before} → ${after}`).join(" · "),
+    };
+    appendLeadWorkEntry(entry);
+    setWorkEntries(current => [entry, ...current]);
+    setLeadRecords(current => current.map(row => row.id === lead.id ? updated : row));
+    if (updated.leadStatus === "Qualified") saveQualifiedLead(updated);
+    setWorkMessage("Lead Details saved.");
+  }
 
   const pendingLead = leadRecords.find((lead) => lead.id === pendingStatus?.leadId);
   const leadWorkspaceHref = (search = "") => {
@@ -351,15 +389,11 @@ export default function RepLeadViewPage() {
     if (fromQueue) params.set("view", "queue");
     if (missedReviewId) params.set("missedReviewId", missedReviewId);
     setSelectedMissedId(missedReviewId ?? null);
+    setReturnToWork(false);
     if (hostedReview) return navigateHosted(params.toString());
     setOrganizerView(fromQueue ? "queue" : "list");
     setSelectedLeadId(lead.id);
     setNoteDraft("");
-    setNextActionDraft(lead.nextAction || "");
-    const savedFollowUp = lead.contactDueAt ?? "";
-    const dateOnly = isContactDateOnly(savedFollowUp);
-    setFollowUpDateOnly(dateOnly);
-    setFollowUpDraft(dateOnly ? savedFollowUp : savedFollowUp ? toDateTimeInput(savedFollowUp) : "");
     setWorkMessage("");
     setCallDraft(Math.min((lead.callAttempt ?? 0) + 1, 10));
     setCallOutcome("No answer");
@@ -414,44 +448,90 @@ export default function RepLeadViewPage() {
     });
   };
 
-  const saveLeadWork = () => {
-    if (!selectedLead || !noteDraft.trim()) { setWorkMessage("Write a note before saving this update."); return; }
-    const time = followUpDraft && !followUpDateOnly ? sydneyContactTime(followUpDraft) : undefined;
-    if (time !== undefined && !Number.isFinite(time)) { setWorkMessage("Enter a valid Sydney follow-up time."); return; }
+  const saveLeadNote = (contactMethod: LeadContactMethod) => {
+    if (!selectedLead || !noteDraft.trim() || !leadContactMethods.includes(contactMethod)) return false;
     const now = new Date().toISOString();
-    const entry: LeadWorkEntry = { id: crypto.randomUUID(), leadId: selectedLead.id, createdAt: now, kind: "Note", actor: signedInRep, detail: noteDraft.trim() };
-    appendLeadWorkEntry(entry);
-    setWorkEntries((current) => [entry, ...current]);
-    const nextDueAt = time !== undefined ? new Date(time).toISOString() : followUpDraft || selectedLead.contactDueAt;
-    const updatedLead = { ...selectedLead, leadNotes: entry.detail, lastActivity: "Note saved", lastUpdatedAt: now, nextAction: nextActionDraft.trim() || selectedLead.nextAction, contactDueAt: nextDueAt, contactScheduleSetAt: nextDueAt !== selectedLead.contactDueAt ? now : selectedLead.contactScheduleSetAt };
-    setLeadRecords((current) => current.map((lead) => lead.id === selectedLead.id ? updatedLead : lead));
+    const entry: AttributedLeadWorkEntry = {
+      id: crypto.randomUUID(), leadId: selectedLead.id, createdAt: now,
+      kind: "Note", actor: signedInRep, contactMethod, detail: noteDraft.trim(),
+    };
+    if (!appendLeadWorkEntry(entry)) return false;
+    setWorkEntries(current => [entry, ...current]);
+    const updatedLead = { ...selectedLead, leadNotes: entry.detail, lastActivity: contactMethod + " note saved", lastUpdatedAt: now };
+    setLeadRecords(current => current.map(lead => lead.id === updatedLead.id ? updatedLead : lead));
     if (updatedLead.leadStatus === "Qualified") saveQualifiedLead(updatedLead);
     setNoteDraft("");
-    setWorkMessage("Lead update saved.");
+    setWorkMessage("Lead note saved.");
+    return true;
+  };
+
+  const saveFollowUp = () => {
+    if (!selectedLead) return false;
+    const time = followUpDraft ? sydneyContactTime(followUpDraft) : undefined;
+    if (time !== undefined && !Number.isFinite(time)) {
+      setWorkMessage("Enter a valid Sydney follow-up time.");
+      return false;
+    }
+    const now = new Date().toISOString();
+    const nextAction = nextActionDraft.trim() || selectedLead.nextAction || "";
+    const existingDueAt = selectedLead.contactDueAt ?? "";
+    const existingDateOnly = isContactDateOnly(existingDueAt);
+    const contactDueAt = time === undefined ? (existingDateOnly ? existingDueAt : "") : new Date(time).toISOString();
+    const actionChanged = nextAction !== (selectedLead.nextAction ?? "");
+    const dateChanged = existingDateOnly
+      ? existingDueAt !== contactDueAt
+      : (existingDueAt ? toDateTimeInput(existingDueAt) : "") !== followUpDraft;
+    if (!actionChanged && !dateChanged) { setWorkMessage("No changes to save."); return true; }
+    const changes = [];
+    if (actionChanged) changes.push(`Next Action · ${selectedLead.nextAction || "—"} → ${nextAction || "—"}`);
+    if (dateChanged) changes.push(`Follow-up Date & Time · ${formatWorkTime(existingDueAt)} → ${formatWorkTime(contactDueAt)}`);
+    else if (existingDueAt) changes.push(`Follow-up Date & Time · ${formatWorkTime(existingDueAt)}`);
+    const entry: AttributedLeadWorkEntry = {
+      id: crypto.randomUUID(), leadId: selectedLead.id, createdAt: now,
+      kind: "Follow-up", actor: signedInRep, detail: changes.join("\n"),
+    };
+    if (!appendLeadWorkEntry(entry)) return false;
+    setWorkEntries(current => [entry, ...current]);
+    const updatedLead = {
+      ...selectedLead, nextAction, contactDueAt: dateChanged ? contactDueAt : selectedLead.contactDueAt,
+      contactScheduleSetAt: dateChanged ? now : selectedLead.contactScheduleSetAt,
+      lastActivity: "Follow-up updated", lastUpdatedAt: now,
+    };
+    setLeadRecords(current => current.map(lead => lead.id === updatedLead.id ? updatedLead : lead));
+    if (updatedLead.leadStatus === "Qualified") saveQualifiedLead(updatedLead);
+    setWorkMessage("Follow-up saved.");
+    return true;
   };
 
   const saveMissedReason = () => {
-    if (!selectedMissedReview || !missReasonDraft.trim()) { setWorkMessage("Add the reason for the missed contact time."); return; }
-    const updated = loadMissedContactReviews().map((item) => item.id === selectedMissedReview.id ? { ...item, reason: missReasonDraft.trim(), submittedAt: new Date().toISOString(), status: "Pending management review" as const } : item);
+    if (!selectedMissedReview || !missReasonDraft.trim()) return false;
+    const reviews = loadMissedContactReviews();
+    const target = reviews.find(item => item.id === selectedMissedReview.id && item.leadOwner === signedInRep && item.status === "Reason needed");
+    if (!target) { setMissedReviews(reviews); return false; }
+    const updated = reviews.map(item => item.id === target.id ? {
+      ...item, reason: missReasonDraft.trim(), submittedAt: new Date().toISOString(), status: "Pending management review" as const,
+    } : item);
     saveMissedContactReviews(updated);
     setMissedReviews(updated);
-    const entry: LeadWorkEntry = { id: crypto.randomUUID(), leadId: selectedMissedReview.leadId, createdAt: new Date().toISOString(), kind: "Missed Deadline", detail: `Rep reason submitted for management review: ${missReasonDraft.trim()}` };
+    const entry: AttributedLeadWorkEntry = { id: crypto.randomUUID(), leadId: selectedMissedReview.leadId, createdAt: new Date().toISOString(), kind: "Missed Deadline", actor: signedInRep, detail: `Rep reason submitted for management review: ${missReasonDraft.trim()}` };
     appendLeadWorkEntry(entry);
     setWorkEntries((current) => [entry, ...current]);
     setMissReasonDraft("");
     setWorkMessage("Reason sent for management review.");
+    return true;
   };
 
   const saveCall = () => {
-    if (!selectedLead || repStatus(selectedLead.leadStatus) !== "Working On It" || callDraft !== (selectedLead.callAttempt ?? 0) + 1 || callDraft > 10) return;
+    if (!selectedLead || repStatus(selectedLead.leadStatus) !== "Working On It" || callDraft !== (selectedLead.callAttempt ?? 0) + 1 || callDraft > 10) return false;
     const now = new Date().toISOString();
     const updated = { ...selectedLead, callAttempt: callDraft, lastCallAttemptAt: now, lastContactAt: callOutcome === "Spoke with client" ? now : selectedLead.lastContactAt, lastUpdatedAt: now, lastActivity: `Call ${callDraft} · ${callOutcome}` };
     setLeadRecords((current) => current.map((lead) => lead.id === selectedLead.id ? updated : lead));
-    const entry: LeadWorkEntry = { id: crypto.randomUUID(), leadId: selectedLead.id, createdAt: now, kind: "Call", actor: signedInRep, callOutcome, detail: `Call ${callDraft} · ${callOutcome} (rep recorded)` };
+    const entry: AttributedLeadWorkEntry = { id: crypto.randomUUID(), leadId: selectedLead.id, createdAt: now, kind: "Call", actor: signedInRep, callOutcome, detail: `Call ${callDraft} · ${callOutcome} (rep recorded)` };
     appendLeadWorkEntry(entry);
     setWorkEntries((current) => [entry, ...current]);
     setCallDraft(Math.min(callDraft + 1, 10));
     setWorkMessage(`Call ${callDraft} saved. ${selectedMissedReview?.status === "Reason needed" ? "Add a reason for the missed contact time below." : ""}`);
+    return true;
   };
 
   const blockedMeetingSlots = useMemo(() => new Map(leadRecords.flatMap((lead) => {
@@ -467,16 +547,17 @@ export default function RepLeadViewPage() {
     if (!Number.isFinite(bookingInstant)) return;
     const bookedAt = new Date(bookingInstant).toISOString();
     const bookedLead = leadRecords.find((lead) => lead.id === bookingLeadId);
-    if (bookedLead?.leadStatus === "Qualified") saveQualifiedLead({ ...bookedLead, bookDateTime: bookedAt });
-    setLeadRecords((current) => current.map((lead) => lead.id === bookingLeadId ? {
-      ...lead,
-      bookDateTime: bookedAt,
-      lastActivity: "Meeting booked",
-      lastUpdatedAt: new Date().toISOString(),
-      nextAction: `Meeting · ${dateTimeFormatter.format(new Date(bookedAt))}`,
-    } : lead));
-    const entry: LeadWorkEntry = { id: crypto.randomUUID(), leadId: bookingLeadId, createdAt: new Date().toISOString(), kind: "Meeting", actor: signedInRep, detail: `Meeting booked for ${fullDateTime.format(new Date(bookedAt))}` };
-    appendLeadWorkEntry(entry);
+    if (!bookedLead) return;
+    const now = new Date().toISOString();
+    const nextAction = `Meeting · ${dateTimeFormatter.format(new Date(bookedAt))}`;
+    const updated = { ...bookedLead, bookDateTime: bookedAt, lastActivity: "Meeting booked", lastUpdatedAt: now, nextAction };
+    const entry: AttributedLeadWorkEntry = {
+      id: crypto.randomUUID(), leadId: bookingLeadId, createdAt: now, kind: "Meeting", actor: signedInRep,
+      detail: `Meeting booked for ${fullDateTime.format(new Date(bookedAt))}\nNext Action · ${bookedLead.nextAction || "—"} → ${nextAction}`,
+    };
+    if (!appendLeadWorkEntry(entry)) return;
+    if (updated.leadStatus === "Qualified") saveQualifiedLead(updated);
+    setLeadRecords(current => current.map(lead => lead.id === bookingLeadId ? updated : lead));
     setWorkEntries((current) => [entry, ...current]);
     setBookingTime("");
   };
@@ -501,8 +582,8 @@ export default function RepLeadViewPage() {
 
           <section data-crm-hero className={`crm-workspace-hero ${base.hero} ${styles.repHero}`}>
             <div>
-              {selectedLead && <span className={base.kicker}>Prospect Source</span>}
-              <h1>{selectedLead ? selectedLead.clientName : "Prospect Source"}</h1>
+              {selectedLead && <span className={base.kicker}>Lead Management</span>}
+              <h1>{selectedLead ? selectedLead.clientName : "Lead Management"}</h1>
               {selectedLead && <p>{`${selectedLead.id} · ${prospectStatusLabel(selectedLead.leadStatus)} · ${leadLocation(selectedLead)}`}</p>}
             </div>
           </section>
@@ -511,7 +592,7 @@ export default function RepLeadViewPage() {
             <ClientRegisterBack token={registerReturn} className={styles.leadReturnActions}>
               {selectedLead && <button type="button" onClick={closeLead}>← {organizerView === "queue" ? "Back to Work Queue" : "Back to Lead Management"}</button>}
             </ClientRegisterBack>
-            {selectedLead ? <LeadWorkView lead={selectedLead} entries={selectedEntries} missedReview={selectedMissedReview} missReasonDraft={missReasonDraft} callDraft={callDraft} callOutcome={callOutcome} noteDraft={noteDraft} nextActionDraft={nextActionDraft} followUpDraft={followUpDraft} followUpDateOnly={followUpDateOnly} message={workMessage} onMissReasonChange={setMissReasonDraft} onSaveMissReason={saveMissedReason} onCallChange={setCallDraft} onCallOutcomeChange={setCallOutcome} onSaveCall={saveCall} onNoteChange={setNoteDraft} onNextActionChange={setNextActionDraft} onFollowUpChange={setFollowUpDraft} onFollowUpModeChange={(dateOnly) => { setFollowUpDateOnly(dateOnly); setFollowUpDraft((value) => dateOnly ? value.slice(0, 10) : value); }} onSave={saveLeadWork} onStatusChange={(next) => requestLeadStatus(selectedLead, next)} onBook={() => openBooking(selectedLead)} /> : <>
+            {selectedLead ? <LeadWorkView key={selectedLead.id} startInWork={returnToWork || organizerView === "queue" || Boolean(selectedMissedId)} returnToQueue={organizerView === "queue"} lead={selectedLead} originalLead={originalLeads.get(selectedLead.id)} onSaveLeadDetails={values => saveLeadDetails(selectedLead, values)} entries={selectedEntries} missedReview={selectedMissedReview} missReasonDraft={missReasonDraft} callDraft={callDraft} callOutcome={callOutcome} noteDraft={noteDraft} nextActionDraft={nextActionDraft} followUpDraft={followUpDraft} message={workMessage} onMissReasonChange={setMissReasonDraft} onSaveMissReason={saveMissedReason} onCallChange={setCallDraft} onCallOutcomeChange={setCallOutcome} onSaveCall={saveCall} onNoteChange={setNoteDraft} onNextActionChange={setNextActionDraft} onFollowUpChange={setFollowUpDraft} onSaveNote={saveLeadNote} onSaveFollowUp={saveFollowUp} onStatusChange={(next) => requestLeadStatus(selectedLead, next)} onBook={() => openBooking(selectedLead)} /> : <>
             <header className={styles.registerHeading}>
               <h2>My Leads</h2>
               <div className={styles.headingActions}>
@@ -621,7 +702,7 @@ export default function RepLeadViewPage() {
               </div>
             </div> : <section className={styles.frontRegister} aria-label="Lead register">
               <CrmScrollArea className={`crm-register-grid ${styles.leadRegister}`} role="table" aria-label="My lead register">
-              <div className={`crm-register-heading ${styles.leadRegisterHead}`} role="row">{["Client Name", "Lead ID", "Lead Status", "Lead Source", "Creation Log", "Last Update"].map((label) => <span role="columnheader" key={label}>{label}</span>)}</div>
+              <div className={`crm-register-heading ${styles.leadRegisterHead}`} role="row">{["Client Name", "Lead ID", "Lead Status", "Lead Source", LEAD_TYPE_LABEL, "Creation Log", "Last Update"].map((label) => <span role="columnheader" key={label}>{label}</span>)}</div>
               {filteredLeads.map((lead) => {
                 const lastSavedAt = lead.lastUpdatedAt || lead.statusChangedAt || lead.leadCreationDate;
                 const latestMiss = missedReviews.filter((item) => item.leadId === lead.id).sort((a, b) => Date.parse(b.detectedAt) - Date.parse(a.detectedAt))[0];
@@ -638,6 +719,7 @@ export default function RepLeadViewPage() {
                 <span role="cell">{lead.id}</span>
                 <span role="cell"><span className={styles.leadStatusBadge}>{prospectStatusLabel(lead.leadStatus)}</span></span>
                 <span role="cell"><span className={styles.leadSourceBadge} title={lead.leadSource}>{lead.leadSource}</span></span>
+                <span role="cell"><span className={styles.leadSourceBadge}>{getLeadSourceType(lead.leadSource, lead.leadRelationship) ?? "Not recorded"}</span></span>
                 <span role="cell"><time className={styles.leadDate}>{fullDateTime.format(new Date(lead.leadCreationDate))}</time></span>
                 <div role="cell">{latestUpdate.missed ? <span className={`${styles.leadDate} ${styles.latestMissed}`}>Missed contact time</span> : <time className={styles.leadDate}>{fullDateTime.format(new Date(latestUpdate.at))}</time>}</div>
               </article>})}
@@ -726,47 +808,227 @@ function LeadStatusReview({ clientName, change, onCancel, onConfirm }: {
   </dialog>;
 }
 
-function LeadWorkView({ lead, entries, missedReview, missReasonDraft, callDraft, callOutcome, noteDraft, nextActionDraft, followUpDraft, followUpDateOnly, message, onMissReasonChange, onSaveMissReason, onCallChange, onCallOutcomeChange, onSaveCall, onNoteChange, onNextActionChange, onFollowUpChange, onFollowUpModeChange, onSave, onStatusChange, onBook }: {
-  lead: LeadSummary; entries: LeadWorkEntry[]; missedReview: MissedContactReview | null; missReasonDraft: string; callDraft: number; callOutcome: string; noteDraft: string; nextActionDraft: string; followUpDraft: string; followUpDateOnly: boolean; message: string;
-  onMissReasonChange: (value: string) => void; onSaveMissReason: () => void; onCallChange: (value: number) => void; onCallOutcomeChange: (value: string) => void; onSaveCall: () => void;
-  onNoteChange: (value: string) => void; onNextActionChange: (value: string) => void; onFollowUpChange: (value: string) => void; onFollowUpModeChange: (dateOnly: boolean) => void;
-  onSave: () => void; onStatusChange: (value: LeadStatus) => void; onBook: () => void;
+function LeadWorkView({ lead, startInWork, returnToQueue, originalLead, onSaveLeadDetails, entries, missedReview, missReasonDraft, callDraft, callOutcome, noteDraft, nextActionDraft, followUpDraft, message, onMissReasonChange, onSaveMissReason, onCallChange, onCallOutcomeChange, onSaveCall, onNoteChange, onNextActionChange, onFollowUpChange, onSaveNote, onSaveFollowUp, onStatusChange, onBook }: {
+  lead: LeadSummary; startInWork: boolean; returnToQueue: boolean; originalLead?: LeadSummary; onSaveLeadDetails: (values: LeadPrerequisites) => void; entries: AttributedLeadWorkEntry[]; missedReview: MissedContactReview | null; missReasonDraft: string; callDraft: number; callOutcome: string; noteDraft: string; nextActionDraft: string; followUpDraft: string; message: string;
+  onMissReasonChange: (value: string) => void; onSaveMissReason: () => boolean; onCallChange: (value: number) => void; onCallOutcomeChange: (value: string) => void; onSaveCall: () => boolean;
+  onNoteChange: (value: string) => void; onNextActionChange: (value: string) => void; onFollowUpChange: (value: string) => void;
+  onSaveNote: (method: LeadContactMethod) => boolean; onSaveFollowUp: () => boolean; onStatusChange: (value: LeadStatus) => void; onBook: () => void;
 }) {
-  return <div className={styles.leadWork}>
+  const [tab, setTab] = useState<"snapshot" | "work">(startInWork ? "work" : "snapshot");
+  const [action, setAction] = useState<"status" | "call" | "requirements" | "followUp" | "missed" | null>(null);
+  const [reviewNote, setReviewNote] = useState(false);
+  const [reviewMissedReason, setReviewMissedReason] = useState(false);
+  const shownMissedReview = useRef<string>(null);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const addNoteButton = useRef<HTMLButtonElement>(null);
+  const noteMethodField = useRef<HTMLSelectElement>(null);
+  const [contactMethod, setContactMethod] = useState<LeadContactMethod | "">("");
+  const actionDialog = useRef<HTMLDialogElement>(null);
+  const status = repStatus(lead.leadStatus);
+  const actionTitles = { status: "Change Lead Status", call: "Record Call", requirements: "Edit Lead", followUp: "Set Follow-up", missed: "Missed contact time" };
+  useEffect(() => { if (action) actionDialog.current?.showModal(); }, [action]);
+  useEffect(() => {
+    if (tab !== "work" || !missedReview || action || shownMissedReview.current === missedReview.id) return;
+    shownMissedReview.current = missedReview.id;
+    setAction("missed");
+  }, [action, missedReview, tab]);
+  useEffect(() => { if (noteOpen) noteMethodField.current?.focus(); }, [noteOpen]);
+  const closeNote = () => {
+    setNoteOpen(false);
+    setReviewNote(false);
+    addNoteButton.current?.focus({ preventScroll: true });
+  };
+  const profile = useSavedClientDetails(lead.id);
+  const clientName = profile?.preferredName || lead.clientName;
+  const phone = profile?.phone || lead.contact;
+  const email = profile?.email || lead.email;
+  const location = profile?.address
+    ? [profile.address, profile.suburb, profile.postcode].filter(Boolean).join(", ")
+    : leadLocation(lead);
+  const profileParams = new URLSearchParams({ leadId: lead.id, rep: lead.leadOwner, from: "rep-leads" });
+  if (returnToQueue) profileParams.set("returnView", "queue");
+  const notes = entries.filter(entry => entry.kind === "Note" && entry.actor !== "System" && !entry.detail.startsWith("Lead Details updated · "));
+  const nextActionHistory = entries.filter(entry =>
+    entry.kind === "Follow-up" || (entry.kind === "Meeting" && entry.detail.startsWith("Meeting booked for ")),
+  );
+  const tabs = [{ key: "snapshot", label: "Client Snapshot" }, { key: "work", label: "Work Lead" }] as const;
 
-    <nav className={styles.leadWorkLinks} aria-label="Lead actions">
-      {lead.contact && <><a href={`tel:${lead.contact}`} title="Call">☎ Call</a>
-      <a href={`sms:${lead.contact}`} title="SMS">▣ SMS</a></>}
-      {lead.email && <a href={`mailto:${lead.email}`} title="Email">✉ Email</a>}
-      <Link href={`/client-profile?leadId=${encodeURIComponent(lead.id)}&from=rep-leads`}>◆ Client Profile</Link>
-      <button type="button" onClick={onBook}>▦ Book in Calendar</button>
-    </nav>
-    <div className={styles.leadWorkGrid}>
-      <section className={styles.leadWorkMain}>
-        <header><h3>Lead Update</h3></header>
-        <div className={styles.leadWorkFields}>
-          <label><span>Lead Status</span><select value={repStatus(lead.leadStatus)} onChange={(event) => onStatusChange(event.target.value as LeadStatus)}>{leadStages.map((stage) => <option key={stage} value={stage}>{prospectStatusLabel(stage)}</option>)}</select></label>
-          <label><span>Next Action</span><input value={nextActionDraft} onChange={(event) => onNextActionChange(event.target.value)} placeholder="What needs to happen next?" /></label>
-          <div className={styles.followUpField}>
-            <label><span>{followUpDateOnly ? "Follow-up Date" : "Follow-up Date & Time"}</span><input type={followUpDateOnly ? "date" : "datetime-local"} value={followUpDateOnly || followUpDraft.includes("T") ? followUpDraft : ""} onChange={(event) => onFollowUpChange(event.target.value)} /></label>
-            <label><input type="checkbox" checked={followUpDateOnly} onChange={(event) => onFollowUpModeChange(event.target.checked)} />Date only · by 8:00 pm Sydney time</label>
+  return <div className={styles.leadWork}>
+    <div className={styles.leadRecordTabs} role="tablist" aria-label="Prospect record" onKeyDown={event => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === "Home" ? "snapshot" : event.key === "End" ? "work" : tab === "snapshot" ? "work" : "snapshot";
+      setTab(next);
+      event.currentTarget.querySelector<HTMLButtonElement>("#prospect-tab-" + next)?.focus();
+    }}>
+      {tabs.map(({ key, label }) => <button id={"prospect-tab-" + key} key={key} type="button" role="tab"
+        aria-selected={tab === key} aria-controls={"prospect-panel-" + key}
+        tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}>{label}</button>)}
+    </div>
+    <section id="prospect-panel-snapshot" role="tabpanel" aria-labelledby="prospect-tab-snapshot" hidden={tab !== "snapshot"}>
+      <div className={styles.prospectSnapshot}>
+        <header className={styles.prospectSnapshotHeader}>
+          <div><h3>{clientName}</h3><span>{lead.id}</span></div>
+          <LeadDetailsPopup lead={lead} originalLeadNotes={originalLead?.leadNotes} />
+        </header>
+        <div className={styles.intakeGrid}>
+          <LeadDetailsGroup title="Client & Contact" rows={[[CLIENT_TYPE_LABEL, profile?.siteType || lead.siteType], ["Contact 1", phone], ["Email 1", email]]} />
+          <LeadDetailsGroup title="Lead & Site" rows={[["Lead Source", lead.leadSource], [LEAD_TYPE_LABEL, getLeadSourceType(lead.leadSource, lead.leadRelationship)], ["Location", location], ["System Type", profile?.systemType || lead.systemType]]} />
+        </div>
+      </div>
+    </section>
+    <section id="prospect-panel-work" role="tabpanel" aria-labelledby="prospect-tab-work" hidden={tab !== "work"}>
+      <div className={styles.leadActionBar}>
+        <div className={styles.leadActionGroup} role="group" aria-label="Contact and appointments">
+          {phone && <><a className={styles.boardAction} href={`tel:${phone}`}>☎ Call</a>
+            <a className={styles.boardAction} href={`sms:${phone}`}>▣ SMS</a></>}
+          {email && <a className={styles.boardAction} href={`mailto:${email}`}>✉ Email</a>}
+          <button type="button" className={styles.boardAction} onClick={onBook}>▦ Book in Calendar</button>
+        </div>
+        <div className={styles.leadActionGroup} role="group" aria-label="Lead actions">
+          {status === "Working On It" && <button type="button" className={styles.boardAction} aria-haspopup="dialog"
+            disabled={(lead.callAttempt ?? 0) >= 10} onClick={() => setAction("call")}>Record Call</button>}
+          <button type="button" className={styles.boardAction} aria-haspopup="dialog" onClick={() => setAction("requirements")}>Edit Lead</button>
+          <Link className={styles.boardAction} href={"/client-profile?" + profileParams}>Edit Client Profile</Link>
+          <button type="button" className={styles.boardAction} aria-haspopup="dialog" onClick={() => {
+            const savedDate = lead.contactDueAt || "";
+            onNextActionChange("");
+            onFollowUpChange(savedDate && !isContactDateOnly(savedDate) ? toDateTimeInput(savedDate) : "");
+            setAction("followUp");
+          }}>Set Follow-up</button>
+          <button type="button" className={styles.boardAction} aria-haspopup="dialog" onClick={() => setAction("status")}>Change Status</button>
+          {missedReview && <button type="button" className={styles.boardAction} aria-haspopup="dialog" onClick={() => setAction("missed")}>Review missed contact</button>}
+          <button type="button" className={`${styles.boardAction} ${styles.intakePrimary}`} ref={addNoteButton} aria-expanded={noteOpen} aria-controls="lead-notes" onClick={() => {
+            if (!noteOpen) { setContactMethod(""); onNoteChange(""); }
+            setReviewNote(false);
+            setNoteOpen(!noteOpen);
+          }}>Add Note</button>
+        </div>
+      </div>
+      <section className={styles.leadWorkMain} aria-label="Lead activity">
+        <header className={styles.leadActivityHeader}>
+          <h3>Lead Progress</h3>
+          <span className={styles.leadStatusBadge}>{prospectStatusLabel(status)}</span>
+        </header>
+        <dl className={styles.leadWorkSummary}>
+          <div><dt>Next Action</dt><dd>{lead.nextAction || "—"}</dd></div>
+          <div><dt>Follow-up Date &amp; Time</dt><dd>{lead.contactDueAt ? <time dateTime={lead.contactDueAt}>{formatWorkTime(lead.contactDueAt)}</time> : "—"}</dd></div>
+        </dl>
+        {message && <p className={styles.leadActionFeedback} role="status">{message}</p>}
+        {repStatus(lead.leadStatus) === "Qualified" && <div className={styles.qualifiedNotice}><strong>Qualified prospect</strong><span>This client is ready for Deal Management.</span><Link href={"/deals?" + new URLSearchParams({ rep: lead.leadOwner, dealId: dealIdForLead(lead.id) })}>Open Deal Management →</Link></div>}
+        <details className={styles.nextActionHistory} open>
+          <summary>Next Action &amp; Follow-up History ({nextActionHistory.length})</summary>
+          {nextActionHistory.length ? <ol className={styles.savedNotes}>
+            {nextActionHistory.map(entry => <li key={entry.id}>
+              <header className={styles.nextActionMeta}>
+                <span>Recorded <time dateTime={entry.createdAt}>{formatWorkTime(entry.createdAt)}</time></span>
+                <strong>{entry.actor}</strong>
+              </header>
+              <p className={styles.savedNoteText}>{entry.detail}</p>
+            </li>)}
+          </ol> : <p className={styles.savedNotesEmpty}>No follow-up changes recorded yet.</p>}
+        </details>
+        <div className={styles.leadActivityPanels}>
+          <div id="lead-notes">
+            {noteOpen && <form className={`${styles.leadActionFields} ${styles.inlineNoteForm}`} onSubmit={event => {
+              event.preventDefault();
+              if (!contactMethod || !noteDraft.trim()) return;
+              if (!reviewNote) { setReviewNote(true); return; }
+              if (onSaveNote(contactMethod)) closeNote();
+            }}>
+              <label><span>Contact Method</span><select ref={noteMethodField} value={contactMethod} disabled={reviewNote} required onChange={event => {
+                setContactMethod(leadContactMethods.find(method => method === event.target.value) ?? "");
+              }}>
+                <option value="">Select a contact method</option>
+                {leadContactMethods.map(method => <option key={method}>{method}</option>)}
+              </select></label>
+              <label><span>Responsible</span><input value={lead.leadOwner} readOnly /></label>
+              <label className={styles.leadActionWide}><span>Conversation Notes / Summary</span><textarea value={noteDraft} readOnly={reviewNote} onChange={event => onNoteChange(event.target.value)} required /></label>
+              <footer><button type="button" className={styles.boardAction} onClick={reviewNote ? () => setReviewNote(false) : closeNote}>{reviewNote ? "Back to edit" : "Cancel"}</button><button type="submit" className={`${styles.boardAction} ${styles.intakePrimary}`} disabled={!noteDraft.trim() || !contactMethod}>{reviewNote ? "Confirm and save note" : "Review note"}</button></footer>
+            </form>}
+            <section className={styles.leadHistory} aria-labelledby="lead-notes-heading">
+              <header className={styles.notesHistoryHeading}>
+                <h3 id="lead-notes-heading">Saved Notes</h3>
+                <Link className={styles.boardAction} href={"/client-activity?" + new URLSearchParams({ view: "rep", rep: lead.leadOwner, leadId: lead.id })}>Open Client Activity Log</Link>
+              </header>
+              {notes.length ? <ol className={styles.savedNotes}>
+                {notes.map(entry => <li key={entry.id}>
+                  <dl className={styles.savedNoteDetails}>
+                    <div><dt>Timestamp</dt><dd><time dateTime={entry.createdAt}>{formatWorkTime(entry.createdAt)}</time></dd></div>
+                    <div><dt>Contact Method</dt><dd>{entry.contactMethod ?? "—"}</dd></div>
+                    <div><dt>Responsible</dt><dd>{entry.actor}</dd></div>
+                  </dl>
+                  <p className={styles.savedNoteText}>{entry.detail}</p>
+                </li>)}
+              </ol> : <p className={styles.savedNotesEmpty}>No notes recorded.</p>}
+            </section>
           </div>
         </div>
-        {repStatus(lead.leadStatus) === "Working On It" && <div className={styles.callWork}><div><span>CALL PROGRESS</span><strong>Lead Follow Up</strong></div><label>Call <select value={callDraft} onChange={(event) => onCallChange(Number(event.target.value))}>{Array.from({ length: 10 }, (_, index) => index + 1).map((attempt) => <option key={attempt} value={attempt} disabled={attempt !== (lead.callAttempt ?? 0) + 1}>Call {attempt}</option>)}</select></label><label>Outcome <select value={callOutcome} onChange={(event) => onCallOutcomeChange(event.target.value)}><option>No answer</option><option>Left message</option><option>Spoke with client</option></select></label><button type="button" disabled={(lead.callAttempt ?? 0) >= 10} onClick={onSaveCall}>Save Call</button></div>}
-        <label className={styles.leadNoteField}><span>Conversation Notes / Summary</span><textarea value={noteDraft} onChange={(event) => onNoteChange(event.target.value)} placeholder="What did the client say? Record their needs, questions and your next commitment." /></label>
-        <div className={styles.leadSaveRow}><p role="status">{message || "A saved note becomes part of this lead’s history."}</p><button type="button" onClick={onSave}>Save Lead Update</button></div>
-        {repStatus(lead.leadStatus) === "Qualified" && <div className={styles.qualifiedNotice}><strong>Qualified prospect</strong><span>This client is ready for Deal Source.</span><Link href={"/deals?" + new URLSearchParams({ rep: lead.leadOwner })}>Open Deal Source →</Link></div>}
-        {missedReview && <section className={styles.missedReasonInline} aria-label="Missed contact reason">
-          <strong>Missed contact time</strong>
-          <time dateTime={missedReview.dueAt}>{fullDateTime.format(new Date(missedReview.dueAt))}</time>
-          {missedReview.lateContactAt && <span>Client reached {lateContactDelay(missedReview.dueAt, missedReview.lateContactAt)} · {fullDateTime.format(new Date(missedReview.lateContactAt))}</span>}
-          {missedReview.lateAttemptAt && !missedReview.lateContactAt && <span>Call attempted {lateContactDelay(missedReview.dueAt, missedReview.lateAttemptAt)} · {fullDateTime.format(new Date(missedReview.lateAttemptAt))}</span>}
-          <textarea value={missReasonDraft} onChange={(event) => onMissReasonChange(event.target.value)} placeholder="Why was this contact time missed?" aria-label="Reason for missed contact" />
-          <button type="button" onClick={onSaveMissReason}>Send Reason for Review</button>
-        </section>}
-        <section className={styles.leadHistory}><header><span>LEAD HISTORY</span><h3>Latest updates first</h3></header>{entries.length ? entries.map((entry) => <article key={entry.id} className={entry.kind === "Missed Deadline" ? styles.missedHistoryEntry : ""}><time>{fullDateTime.format(new Date(entry.createdAt))}</time><strong>{entry.kind === "Missed Deadline" ? "Missed contact time" : entry.kind}</strong><div><p>{entry.detail}</p></div></article>) : <p className={styles.emptyHistory}>No updates saved yet. The original lead summary is shown alongside.</p>}</section>
       </section>
-      <aside className={styles.leadWorkAside}><span>CLIENT SNAPSHOT</span><dl><div><dt>Phone</dt><dd>{lead.contact || "Not recorded"}</dd></div><div><dt>Email</dt><dd>{lead.email || "Not recorded"}</dd></div><div><dt>Location</dt><dd>{leadLocation(lead)}</dd></div><div><dt>{CLIENT_TYPE_LABEL}</dt><dd>{lead.siteType}</dd></div><div><dt>Lead Source</dt><dd>{lead.leadSource}</dd></div><div><dt>Next Action</dt><dd>{lead.nextAction || "Not set"}</dd></div><div><dt>Meeting</dt><dd>{lead.bookDateTime ? fullDateTime.format(new Date(lead.bookDateTime)) : "Not booked"}</dd></div></dl><div><span>LATEST LEAD SUMMARY</span><p>{lead.leadNotes || "No summary recorded."}</p></div></aside>
-    </div>
+      {action && <dialog ref={actionDialog} className={styles.intakeDialog} aria-labelledby="prospect-action-title" onClose={() => { setAction(null); setReviewMissedReason(false); }}>
+        <header>
+          <h2 id="prospect-action-title">{actionTitles[action]}</h2>
+          <button type="button" className={styles.boardAction} onClick={() => actionDialog.current?.close()}>Close</button>
+        </header>
+        <div className={styles.leadActionBody}>
+          {action === "requirements" && <LeadPrerequisitesEditor lead={lead} onCancel={() => actionDialog.current?.close()} onSave={values => {
+            onSaveLeadDetails(values);
+            actionDialog.current?.close();
+          }} />}
+          {action === "status" && <div className={styles.leadActionFields}>
+            <label><span>Lead Status</span><select value={status} onChange={event => {
+              const next = event.target.value as LeadStatus;
+              actionDialog.current?.close();
+              onStatusChange(next);
+            }}>{leadStages.map(stage => <option key={stage} value={stage}>{prospectStatusLabel(stage)}</option>)}</select></label>
+          </div>}
+          {action === "call" && <div className={styles.leadActionFields}>
+            <label><span>Call</span><select value={callDraft} onChange={event => onCallChange(Number(event.target.value))}>{Array.from({ length: 10 }, (_, index) => index + 1).map(attempt =>
+              <option key={attempt} value={attempt} disabled={attempt !== (lead.callAttempt ?? 0) + 1}>Call {attempt}</option>,
+            )}</select></label>
+            <label><span>Outcome</span><select value={callOutcome} onChange={event => onCallOutcomeChange(event.target.value)}>
+              <option>No answer</option><option>Left message</option><option>Spoke with client</option>
+            </select></label>
+            <footer><button type="button" className={`${styles.boardAction} ${styles.intakePrimary}`} onClick={() => {
+              if (onSaveCall()) actionDialog.current?.close();
+            }}>Save Call</button></footer>
+          </div>}
+          {action === "missed" && missedReview && <form className={styles.leadActionFields} onSubmit={event => {
+            event.preventDefault();
+            if (!missReasonDraft.trim()) return;
+            if (!reviewMissedReason) { setReviewMissedReason(true); return; }
+            if (onSaveMissReason()) actionDialog.current?.close();
+          }}>
+            <div className={styles.leadActionWide}>
+              <strong>Contact was due </strong><time dateTime={missedReview.dueAt}>{formatWorkTime(missedReview.dueAt)}</time>
+              {missedReview.lateContactAt && <p>Client reached {lateContactDelay(missedReview.dueAt, missedReview.lateContactAt)} · {formatWorkTime(missedReview.lateContactAt)}</p>}
+              {missedReview.lateAttemptAt && !missedReview.lateContactAt && <p>Call attempted {lateContactDelay(missedReview.dueAt, missedReview.lateAttemptAt)} · {formatWorkTime(missedReview.lateAttemptAt)}</p>}
+            </div>
+            <label className={styles.leadActionWide}><span>Reason for missed contact</span>
+              <textarea value={missReasonDraft} readOnly={reviewMissedReason} onChange={event => onMissReasonChange(event.target.value)} required />
+            </label>
+            <footer className={styles.missedReasonActions}>
+              <button type="button" className={styles.boardAction} onClick={() => {
+                if (reviewMissedReason) setReviewMissedReason(false);
+                else actionDialog.current?.close();
+              }}>{reviewMissedReason ? "Back to edit" : "Later"}</button>
+              <button type="submit" className={`${styles.boardAction} ${styles.intakePrimary}`} disabled={!missReasonDraft.trim()}>
+                {reviewMissedReason ? "Send Reason for Review" : "Review reason"}
+              </button>
+            </footer>
+          </form>}
+          {action === "followUp" && <form className={styles.leadActionFields} onSubmit={event => {
+            event.preventDefault();
+            if (onSaveFollowUp()) actionDialog.current?.close();
+          }}>
+            <label><span>Next Action</span><input value={nextActionDraft} onChange={event => onNextActionChange(event.target.value)} /></label>
+            <label><span>Follow-up Date & Time</span><input type="datetime-local"
+              value={followUpDraft} onChange={event => onFollowUpChange(event.target.value)} /></label>
+            {message && <p className={styles.leadActionWide} role="status">{message}</p>}
+            <footer><button type="submit" className={`${styles.boardAction} ${styles.intakePrimary}`}>Save Follow-up</button></footer>
+          </form>}
+        </div>
+      </dialog>}
+    </section>
   </div>;
 }

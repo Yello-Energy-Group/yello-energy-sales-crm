@@ -1,5 +1,6 @@
+import { crmDateFormatter } from "./crm-date.mjs";
 import { users } from "./access-control-data";
-import { dealOutcomeStorageKey, type StoredDealOutcome } from "./deal-outcome";
+import { dealIdForLead, dealOutcomeStorageKey, type StoredDealOutcome } from "./deal-outcome";
 import type { LeadSummary } from "./leads/lead-management";
 import { type Deal, type DealStage } from "./preview-deals";
 
@@ -108,18 +109,18 @@ function applyStoredDealStage(deal: Deal, after = ""): Deal {
 }
 
 export function loadPreviewDeals(qualifiedLeads: LeadSummary[], events = loadReactivationEvents()): Deal[] {
-  const qualifiedDeals: Deal[] = qualifiedLeads.map((lead) => ({
-    id: `DEAL-${lead.id.match(/\d+$/)?.[0] ?? lead.id}`,
+  const qualifiedDeals: Deal[] = qualifiedLeads.filter((lead) => lead.leadStatus === "Qualified").map((lead) => ({
+    id: dealIdForLead(lead.id),
     leadId: lead.id,
     createdAt: lead.statusChangedAt,
     client: lead.clientName,
     rep: lead.leadOwner,
-    system: "To be selected",
+    system: lead.systemType || "To be selected",
     value: 0,
     stage: "New Deal",
     progress: 10,
     next: "Start project assessment",
-    due: lead.contactDueAt ? new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric" }).format(new Date(lead.contactDueAt)) : "Follow-up to arrange",
+    due: lead.contactDueAt ? crmDateFormatter({ day: "numeric", month: "short", year: "numeric" }).format(new Date(lead.contactDueAt)) : "Follow-up to arrange",
     proposal: "Not started",
     signal: "Qualified lead",
     comms: 0,

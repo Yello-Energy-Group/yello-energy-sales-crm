@@ -1,11 +1,12 @@
 import { dealWork, dueDealReminders, workLink, type DealWorkItem } from "@/lib/deal-reminders";
-import { getLeadActionFlag, isContactDateOnly, leadContactWasAttempted, leadContactWindows, sydneyContactTime, visibleLeadsForViewer } from "@/lib/leads/lead-management";
+import { getLeadActionFlag, getLeadSourceType, leadRelationships, isContactDateOnly, leadContactWasAttempted, leadContactWindows, sydneyContactTime, visibleLeadsForViewer } from "@/lib/leads/lead-management";
 import { loadCreatedRepLeads, loadLeadWorkEntries, loadQualifiedLeads, loadRepWorkspace, recordedLeadCalls } from "@/lib/leads/rep-workspace-storage";
 import { syncMissedLeadContacts } from "@/lib/leads/missed-contact";
-import { buildNotificationInbox, type Notification } from "@/lib/notifications";
+import { buildNotificationInbox, rememberClientNotifications, type Notification } from "@/lib/notifications";
 import { applyLeadReactivation, loadPreviewDeals, loadReactivationEvents } from "@/lib/reactivation";
 import { updateMeetingReminderLog, type MeetingReminderBooking } from "@/lib/meeting-reminders";
 import { sydneyRecordDate } from "@/lib/register-period";
+import { buildRepLeadFunnel } from "@/lib/leads/rep-lead-funnel";
 import { loadRepNotes, repNoteLink } from "@/lib/rep-personal-work";
 
 export type DashboardItem = { id: string; title: string; subtitle: string; href: string };
@@ -23,8 +24,9 @@ export function readRepDashboard(rep: string) {
   const assignments = loadReactivationEvents();
   const created = loadCreatedRepLeads();
   const stored = loadRepWorkspace();
+  const leadRecords = created.map(lead => ({ ...lead, ...stored[lead.id] }));
   const leads = visibleLeadsForViewer(
-    created.map(lead => applyLeadReactivation({ ...lead, ...stored[lead.id] }, assignments)),
+    leadRecords.map(lead => applyLeadReactivation(lead, assignments)),
     { role: "rep", repName: rep },
   );
   const missedReviews = syncMissedLeadContacts(leads, new Date(now)).reviews;
@@ -32,7 +34,25 @@ export function readRepDashboard(rep: string) {
   const attempts = recordedLeadCalls(entries);
   const leadHref = (leadId: string) => "/rep-leads?" + new URLSearchParams({ rep, leadId });
   const dealHref = (dealId: string) => "/deals?" + new URLSearchParams({ rep, dealId });
-  const deals = loadPreviewDeals(loadQualifiedLeads(), assignments).filter(deal => deal.rep === rep);
+  const qualifiedLeads = loadQualifiedLeads();
+  const deals = loadPreviewDeals(qualifiedLeads, assignments).filter(deal => deal.rep === rep);
+  const leadFunnel = buildRepLeadFunnel({ rep, leads: leadRecords, qualifiedLeads, assignments, entries, deals, now });
+  const leadTypeById = new Map(leadRecords.map(lead => [lead.id, getLeadSourceType(lead.leadSource, lead.leadRelationship)]));
+  const month = sydneyRecordDate(new Date(now).toISOString()).slice(0, 7);
+  const isThisMonth = (date?: string) => sydneyRecordDate(date).startsWith(month + "-") && Date.parse(date ?? "") <= now;
+  const closed = deals.filter(deal => deal.stage === "Sale Won" || deal.stage === "Sale Lost");
+  const leadTypeMetrics = leadRelationships.map(type => {
+    const assigned = leads.filter(lead => leadTypeById.get(lead.id) === type);
+    const closures = closed.filter(deal => deal.leadId && leadTypeById.get(deal.leadId) === type);
+    const monthlyClosures = closures.filter(deal => isThisMonth(deal.closedAt ?? deal.wonAt));
+    return {
+      type,
+      leadsOverall: assigned.length,
+      leadsThisMonth: assigned.filter(lead => isThisMonth(lead.leadCreationDate)).length,
+      overall: { successes: closures.filter(deal => deal.stage === "Sale Won").length, total: closures.length },
+      thisMonth: { successes: monthlyClosures.filter(deal => deal.stage === "Sale Won").length, total: monthlyClosures.length },
+    };
+  });
   const linkedLeads = new Set(deals.map(deal => deal.leadId));
   const prospects = leads.filter(lead => !linkedLeads.has(lead.id) && lead.leadStatus !== "Rejected" && lead.leadStatus !== "Nurture");
   const work = dealWork(rep);
@@ -129,12 +149,13 @@ export function readRepDashboard(rep: string) {
     })),
   ];
   notifications.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  rememberClientNotifications(rep, notifications);
 
   const approvals = deals.filter(deal => deal.managerApproval).map(deal => ({
     id: deal.id, title: deal.client, subtitle: "No Response review awaiting management", href: dealHref(deal.id),
   }));
 
-  return { now, deals, prospects, work, tasks, notes, meetings, meetingReminders, notifications, approvals };
+  return { now, deals, prospects, leadTypeMetrics, leadFunnel, work, tasks, notes, meetings, meetingReminders, notifications, approvals };
 }
 
 export type RepDashboardData = ReturnType<typeof readRepDashboard>;

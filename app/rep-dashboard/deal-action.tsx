@@ -7,6 +7,7 @@ export function DealAction({draft, token, mode}: {draft: DealDashboardDraft; tok
   const [note, setNote] = useState(draft.note);
   const [action, setAction] = useState(draft.action);
   const [date, setDate] = useState(draft.dates?.[mode] ?? "");
+  const [review, setReview] = useState(false);
   const [error, setError] = useState("");
   const scheduled = mode === "calendar" || mode === "reminders";
   const params = new URLSearchParams({rep:draft.rep,dealId:draft.dealId});
@@ -27,11 +28,12 @@ export function DealAction({draft, token, mode}: {draft: DealDashboardDraft; tok
       setError("Enter an action and a future date and time."); return;
     }
     if (!scheduled && !note.trim()) { setError("Enter a note first."); return; }
+    if (!review) { setError(""); setReview(true); return; }
     const text = [note.trim(), draft.type === "Timeframe" && draft.timeframeReason && "Reason: " + draft.timeframeReason,
       draft.type === "Timeframe" && draft.decisionDate && "Expected decision: " + draft.decisionDate].filter(Boolean).join(" ");
     try {
       writeDealWork({id:token, rep:draft.rep, dealId:draft.dealId, client:draft.client, created:new Date().toISOString(),
-        type:draft.type, note:text, action:action.trim(), ...(scheduled ? {[mode === "calendar" ? "calendar" : "reminder"]:at.toISOString()} : {})});
+        type:draft.type, actor:draft.management ? "Management" : draft.rep, note:text, action:action.trim(), ...(scheduled ? {[mode === "calendar" ? "calendar" : "reminder"]:at.toISOString()} : {})});
     } catch { setError("Unable to save. Your entry is still here."); return; }
     sessionStorage.removeItem("deal-dashboard:" + token);
     if (mode === "calendar") {
@@ -51,10 +53,10 @@ export function DealAction({draft, token, mode}: {draft: DealDashboardDraft; tok
   }
   return <section><h3>{mode === "calendar" ? "Add to Calendar" : scheduled ? "Set Reminder" : "Deal Notes"} · {draft.client}</h3>
     <form onSubmit={save} style={{display:"grid",gap:10}}>
-      <label>Note <textarea value={note} onChange={e=>setNote(e.target.value)} required={!scheduled} /></label>
-      <label>Next action <input value={action} onChange={e=>setAction(e.target.value)} required={scheduled} /></label>
-      {scheduled && <label>Date and time (local) <input type="datetime-local" required value={date} onChange={e=>setDate(e.target.value)} /></label>}
-      <div><button type="submit">Save and return to deal</button> <button type="button" onClick={backToDeal}>Back to {draft.client}’s deal</button></div>
+      <label>Note <textarea readOnly={review} value={note} onChange={e=>setNote(e.target.value)} required={!scheduled} /></label>
+      <label>Next action <input readOnly={review} value={action} onChange={e=>setAction(e.target.value)} required={scheduled} /></label>
+      {scheduled && <label>Date and time (local) <input type="datetime-local" readOnly={review} required value={date} onChange={e=>setDate(e.target.value)} /></label>}
+      <div><button type="submit">{review ? "Confirm and return to deal" : "Review entry"}</button> {review ? <button type="button" onClick={() => setReview(false)}>Back to edit</button> : <button type="button" onClick={backToDeal}>Back to {draft.client}’s deal</button>}</div>
       {error && <p role="alert">{error}</p>}
     </form></section>;
 }

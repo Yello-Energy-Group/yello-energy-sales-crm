@@ -21,7 +21,7 @@ const pages = [
 
 type PageId = (typeof pages)[number]["id"];
 
-const proposal = { client: "Aarav Sharma", address: "21 Harbour Street, Parramatta NSW", deal: "YEG-D-1048", system: "PV + Battery", prepared: "4 November 2026", rep: "Jack" };
+const proposal = { client: "Aarav Sharma", address: "21 Harbour Street, Parramatta NSW", deal: "YEG-D-1048", system: "PV + Battery", prepared: "4 Nov 2026", rep: "Jack" };
 const demo = { nmi: "4312345678", annualUsage: 12400, usageRate: .31, supplyCharge: 1.05, annualBill: 4227, systemSize: 10.8, panelCount: 24, panelWattage: 450, inverterSize: 8, batterySize: 20, annualSolar: 14460, selfConsumption: 78, gridImport: 1121, exportRate: .04, newBill: 604, annualSavings: 3623, payback: 5.1 };
 const monthly = [
   ["Jan",1050,1220,320,45],["Feb",980,1160,330,48],["Mar",940,1120,315,42],["Apr",870,1030,300,38],

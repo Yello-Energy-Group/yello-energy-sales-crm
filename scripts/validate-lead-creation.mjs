@@ -1,19 +1,20 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { getLeadSourceType, leadRelationships, resolveLeadPrerequisites, SELF_GENERATED_LEAD_SOURCE, selfGeneratedLeadTypes } from "../lib/leads/lead-management.ts";
 
 const source = readFileSync(new URL("../app/lead-creation/page.tsx", import.meta.url), "utf8");
 const referenceSource = readFileSync(new URL("../lib/leads/lead-reference.ts", import.meta.url), "utf8");
 const leadFields = readFileSync(new URL("../lib/leads/lead-management.ts", import.meta.url), "utf8");
 
-const requiredFields = ["Lead Type", "System Type", "Appointment Type", "Lead Notes", "Client Name", "Contact 1", "Lead Source"];
+const requiredFields = ["LEAD_TYPE_LABEL", "Project Type", "System Type", "Appointment Type", "Lead Notes", "Client Name", "Contact 1", "Lead Source"];
 const optionalFields = ["Appointment Date", "Location", "Suburb", "Postcode", "Contact 2", "Email 1", "Email 2", "Company Name", "Business Name", "Position", "ABN", "Bill Amount", "Preferred Contact Method"];
 const leadDetails = source.slice(source.indexOf('aria-labelledby="lead-details-heading"'), source.indexOf('aria-labelledby="client-details-heading"'));
-const leadOrder = ['label="Lead Source"', 'label="Lead Type"', "label={CLIENT_TYPE_LABEL}", 'label="Appointment Type"', "Appointment Date", "Bill Amount"];
+const leadOrder = ['label="Lead Source"', "label={LEAD_TYPE_LABEL}", "label={CLIENT_TYPE_LABEL}", 'label="Appointment Type"', "Appointment Date", "Bill Amount"];
 assert.ok(leadOrder.every((field, index) => leadDetails.includes(field) && (index === 0 || leadDetails.indexOf(leadOrder[index - 1]) < leadDetails.indexOf(field))), "Lead Details must keep the six approved fields together and in order");
 const workbookOptions = [
   "New Site", "Existing PV", "ADD PV", "New Construction", "Not Given",
   "Phone Consultation", "Site Consultation", "Both Phone + Visit", "Internet - Solar Choice", "Internet - Energy Smart",
-  "Yello - Internal", "Yello - Referral", "Yello - Self Generated", "Advert - Newspaper",
+  "Yello - Internal", "Yello - Referral", "Advert - Newspaper",
   "Advert - SEO", "Advert - Meta Ad", "Call Centre - 1", "Call Centre - 2",
 ];
 
@@ -24,6 +25,34 @@ for (const option of workbookOptions) {
   assert.ok(source.includes(`\"${option}\"`), `Missing approved option: ${option}`);
 }
 assert.doesNotMatch(source, /Activity Log|styles.sideColumn/, "Lead Form must stay focused on lead entry");
+assert.equal(SELF_GENERATED_LEAD_SOURCE, "Yello - Self Generated");
+assert.match(source, /const repLeadSources = \[SELF_GENERATED_LEAD_SOURCE\];/);
+assert.deepEqual(selfGeneratedLeadTypes, ["Upgrade", "Referral", "Repeat"]);
+assert.deepEqual(leadRelationships, ["Upgrade", "Referral", "Repeat", "New Client"]);
+const validLead = { systemType: "PV Only", siteType: "Residential", leadSource: SELF_GENERATED_LEAD_SOURCE };
+for (const leadRelationship of selfGeneratedLeadTypes) {
+  assert.equal(getLeadSourceType(SELF_GENERATED_LEAD_SOURCE, leadRelationship), leadRelationship);
+  assert.deepEqual(resolveLeadPrerequisites({ ...validLead, leadRelationship }), {
+    systemType: "PV Only", siteType: "Residential", leadRelationship,
+  });
+}
+for (const leadRelationship of [undefined, "", "Not Given", "New Client"]) {
+  assert.equal(getLeadSourceType(SELF_GENERATED_LEAD_SOURCE, leadRelationship), null);
+  assert.equal(resolveLeadPrerequisites({ ...validLead, leadRelationship }), undefined);
+}
+for (const leadSource of ["Yello - Referral", "Internet - Solar Choice", "Yello - Internal"]) {
+  assert.equal(getLeadSourceType(leadSource), "New Client");
+  assert.equal(getLeadSourceType(leadSource, "Referral"), "New Client");
+  assert.equal(resolveLeadPrerequisites({ ...validLead, leadSource, leadRelationship: "Repeat" })?.leadRelationship, "New Client");
+}
+assert.equal(getLeadSourceType("Self-generated", "Repeat"), "Repeat");
+assert.equal(getLeadSourceType("", "Repeat"), null);
+assert.match(source, /resolveLeadPrerequisites\(form\)/, "Lead Form must validate all three prerequisites");
+assert.match(source, /\.\.\.prerequisites,/, "Lead Form must save the validated prerequisites");
+for (const field of Object.keys(validLead)) {
+  assert.equal(resolveLeadPrerequisites({ ...validLead, leadRelationship: "Upgrade", [field]: "" }), undefined);
+  assert.equal(resolveLeadPrerequisites({ ...validLead, leadRelationship: "Upgrade", [field]: "Not Given" }), undefined);
+}
 assert.match(source, /options={contractSystemTypes}/, "Lead Form must reuse the CRM System Type choices");
 assert.ok(source.indexOf('label="Lead Source"') < source.indexOf("Client Name<b"), "Lead Source belongs above the contact fields");
 assert.ok(source.includes("billAmount: form.billAmount ? Number(form.billAmount)"), "The entered bill amount must be saved as a number");

@@ -40,7 +40,8 @@ for (const [label, href] of [
   ["Product Database", "/rep-database"],
   ["Proposal Templates", "/proposal-templates?view=management"],
   ["Deal Management", "/deals?view=management"],
-  ["Deal Source", "/deals"],
+  ["Deal Management", "/deals"],
+  ["Lead Management", "/rep-leads"],
   ["Site Assessment", "/deals?workspace=assessment"],
   ["Users & Access", "/access-control"],
   ["My Access", "/my-access?role=Sales%20Rep"],
@@ -55,6 +56,8 @@ const managementNav = nav.slice(nav.indexOf("const managementItems"), nav.indexO
 assert.doesNotMatch(managementNav, /PRICING & GP|href: "\/(?:gp-protection|inventory|extras-addons|contractors)"/, "Management Pricing & GP must be hidden from the sidebar");
 assert.match(nav, /const repItems/);
 const repNav = nav.slice(nav.indexOf("const repItems"), nav.indexOf("export function"));
+assert.match(repNav, /href: "\/rep-leads", label: "Lead Management"/);
+assert.match(repNav, /href: "\/deals", label: "Deal Management"/);
 const sectionLabels = ["CENTRAL VIEW", "SALES MATRIX", "PRICE MATRIX", "CONTROL MATRIX", "KNOWLEDGE MATRIX"];
 for (const [role, source] of [["Management", managementNav], ["Rep", repNav]]) {
   assert.deepEqual([...source.matchAll(/label: "\d · ([A-Z ]+)"/g)].map(match => match[1]), sectionLabels, role + " sidebar must use the five agreed sections");
@@ -67,7 +70,7 @@ assert.match(repNav, /4 · CONTROL MATRIX[\s\S]*?label: "My Approval Requests"[\
 assert.match(repNav, /5 · KNOWLEDGE MATRIX[\s\S]*?label: "Documents"[\s\S]*?label: "Training"[\s\S]*?label: "Product Database"/);
 assert.match(repNav, /label: "Price List", status: "on-hold"/);
 assert.doesNotMatch(repNav, /label: "Proposal Templates"/, "Rep Proposal Templates must open from Site Assessment");
-assert.ok(!repNav.includes("/client-activity"), "The rep workspace must not expose the management Activity Log");
+assert.match(repNav, /4 · CONTROL MATRIX[\s\S]*?href: "\/client-activity\?view=rep", label: "Activity Log"/);
 assert.doesNotMatch(repNav, /label: "5 · PRICING"|href: "\/"/, "Rep Pricing must be hidden from the sidebar");
 
 for (const [page, href] of [["management-dashboard", "/gp-protection"], ["rep-dashboard", "/"]]) {

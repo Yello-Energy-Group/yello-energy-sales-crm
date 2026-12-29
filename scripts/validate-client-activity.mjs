@@ -14,7 +14,7 @@ import {
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const page = readFileSync(join(root, "app", "client-activity", "page.tsx"), "utf8");
 
-assert.deepEqual(ACTIVITY_SOURCES, ["Call", "SMS", "Change Field", "WhatsApp", "Email", "Calendar", "Document", "System"]);
+assert.deepEqual(ACTIVITY_SOURCES, ["Call", "SMS", "Change Field", "WhatsApp", "Email", "Calendar", "Document", "Notification", "System"]);
 assert.equal(formatCallDuration(89), "1 minute 29 seconds");
 assert.equal(calculateDelayMinutes("2026-10-12T10:00:00+11:00", "2026-10-12T11:00:00+11:00"), 60);
 
@@ -48,7 +48,7 @@ assert.deepEqual(sortActivityEventsChronologically([later, base]).map((event) =>
 
 for (const protectedText of [
   "Date & Time",
-  "Person",
+  "Responsible",
   "Source",
   "What Happened",
   "MANAGEMENT VIEW",

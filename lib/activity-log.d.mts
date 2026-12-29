@@ -6,6 +6,7 @@ export type ActivitySource =
   | "Email"
   | "Calendar"
   | "Document"
+  | "Notification"
   | "System";
 
 export type ActivityDirection = "Inbound" | "Outbound" | "System";
