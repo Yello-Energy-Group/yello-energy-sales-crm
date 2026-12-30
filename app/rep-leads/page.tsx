@@ -726,7 +726,7 @@ export default function RepLeadViewPage() {
                     {lead.location?.trim() ? <a href={"https://www.google.com/maps/search/?" + new URLSearchParams({ api: "1", query: lead.location.trim() })} target="_blank" rel="noreferrer" aria-label={"Location for " + lead.clientName} title={leadLocation(lead)}>⌖</a> : <span title="Location not recorded">⌖</span>}
                   </div>
                 </div>
-                <span role="cell">{lead.leadNumber ?? lead.id}</span>
+                <span role="cell"><span className={styles.leadIdBadge} title={lead.leadNumber ?? lead.id}>{lead.leadNumber ?? lead.id}</span></span>
                 <span role="cell"><span className={styles.leadStatusBadge}>{prospectStatusLabel(lead.leadStatus)}</span></span>
                 <span role="cell"><span className={styles.leadSourceBadge} title={lead.leadSource}>{lead.leadSource}</span></span>
                 <span role="cell"><span className={styles.leadSourceBadge}>{getLeadSourceType(lead.leadSource, lead.leadRelationship) ?? "Not recorded"}</span></span>
