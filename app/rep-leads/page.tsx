@@ -832,9 +832,6 @@ function LeadWorkView({ lead, startInWork, returnToQueue, originalLead, onSaveLe
   const [reviewNote, setReviewNote] = useState(false);
   const [reviewMissedReason, setReviewMissedReason] = useState(false);
   const shownMissedReview = useRef<string>(null);
-  const [noteOpen, setNoteOpen] = useState(false);
-  const addNoteButton = useRef<HTMLButtonElement>(null);
-  const noteMethodField = useRef<HTMLSelectElement>(null);
   const [contactMethod, setContactMethod] = useState<LeadContactMethod | "">("");
   const actionDialog = useRef<HTMLDialogElement>(null);
   const status = repStatus(lead.leadStatus);
@@ -845,11 +842,10 @@ function LeadWorkView({ lead, startInWork, returnToQueue, originalLead, onSaveLe
     shownMissedReview.current = missedReview.id;
     setAction("missed");
   }, [action, missedReview, tab]);
-  useEffect(() => { if (noteOpen) noteMethodField.current?.focus(); }, [noteOpen]);
-  const closeNote = () => {
-    setNoteOpen(false);
+  const resetNote = () => {
     setReviewNote(false);
-    addNoteButton.current?.focus({ preventScroll: true });
+    setContactMethod("");
+    onNoteChange("");
   };
   const profile = useSavedClientDetails(lead.id);
   const clientName = profile?.preferredName || lead.clientName;
@@ -911,26 +907,37 @@ function LeadWorkView({ lead, startInWork, returnToQueue, originalLead, onSaveLe
           }}>Set Follow-up</button>
           <button type="button" className={styles.boardAction} aria-haspopup="dialog" onClick={() => setAction("status")}>Change Status</button>
           {missedReview && <button type="button" className={styles.boardAction} aria-haspopup="dialog" onClick={() => setAction("missed")}>Review missed contact</button>}
-          <button type="button" className={`${styles.boardAction} ${styles.intakePrimary}`} ref={addNoteButton} aria-expanded={noteOpen} aria-controls="lead-notes" onClick={() => {
-            if (!noteOpen) { setContactMethod(""); onNoteChange(""); }
-            setReviewNote(false);
-            setNoteOpen(!noteOpen);
-          }}>Add Note</button>
         </div>
       </div>
-      <section className={styles.leadWorkMain} aria-label="Lead activity">
+      <section className={styles.leadWorkMain} aria-labelledby="lead-notes-heading">
         <header className={styles.leadActivityHeader}>
-          <h3>Lead Progress</h3>
+          <h3 id="lead-notes-heading">Notes</h3>
           <span className={styles.leadStatusBadge}>{prospectStatusLabel(status)}</span>
         </header>
-        <dl className={styles.leadWorkSummary}>
-          <div><dt>Next Action</dt><dd>{lead.nextAction || "—"}</dd></div>
-          <div><dt>Follow-up Date &amp; Time</dt><dd>{lead.contactDueAt ? <time dateTime={lead.contactDueAt}>{formatWorkTime(lead.contactDueAt)}</time> : "—"}</dd></div>
-        </dl>
+        <form className={`${styles.leadActionFields} ${styles.inlineNoteForm}`} onSubmit={event => {
+          event.preventDefault();
+          if (!contactMethod || !noteDraft.trim()) return;
+          if (!reviewNote) { setReviewNote(true); return; }
+          if (onSaveNote(contactMethod)) resetNote();
+        }}>
+          <label><span>Contact Method</span><select value={contactMethod} disabled={reviewNote} required onChange={event => {
+            setContactMethod(leadContactMethods.find(method => method === event.target.value) ?? "");
+          }}>
+            <option value="">Select a contact method</option>
+            {leadContactMethods.map(method => <option key={method}>{method}</option>)}
+          </select></label>
+          <label><span>Responsible</span><input value={lead.leadOwner} readOnly /></label>
+          <label className={styles.leadActionWide}><span>Conversation Notes / Summary</span><textarea value={noteDraft} readOnly={reviewNote} onChange={event => onNoteChange(event.target.value)} required /></label>
+          <footer><button type="button" className={styles.boardAction} onClick={reviewNote ? () => setReviewNote(false) : resetNote}>{reviewNote ? "Back to edit" : "Cancel"}</button><button type="submit" className={`${styles.boardAction} ${styles.intakePrimary}`} disabled={!noteDraft.trim() || !contactMethod}>{reviewNote ? "Confirm and save note" : "Review note"}</button></footer>
+        </form>
         {message && <p className={styles.leadActionFeedback} role="status">{message}</p>}
         {repStatus(lead.leadStatus) === "Qualified" && <div className={styles.qualifiedNotice}><strong>Qualified prospect</strong><span>This client is ready for Deal Management.</span><Link href={"/deals?" + new URLSearchParams({ rep: lead.leadOwner, dealId: lead.dealNumber ?? dealIdForLead(lead.id) })}>Open Deal Management →</Link></div>}
-        <details className={styles.nextActionHistory} open>
-          <summary>Next Action &amp; Follow-up History ({nextActionHistory.length})</summary>
+        <details className={styles.nextActionHistory}>
+          <summary>Activity · Next Action &amp; Follow-up History ({nextActionHistory.length})</summary>
+          <dl className={styles.leadWorkSummary}>
+            <div><dt>Next Action</dt><dd>{lead.nextAction || "—"}</dd></div>
+            <div><dt>Follow-up Date &amp; Time</dt><dd>{lead.contactDueAt ? <time dateTime={lead.contactDueAt}>{formatWorkTime(lead.contactDueAt)}</time> : "—"}</dd></div>
+          </dl>
           {nextActionHistory.length ? <ol className={styles.savedNotes}>
             {nextActionHistory.map(entry => <li key={entry.id}>
               <header className={styles.nextActionMeta}>
@@ -941,42 +948,20 @@ function LeadWorkView({ lead, startInWork, returnToQueue, originalLead, onSaveLe
             </li>)}
           </ol> : <p className={styles.savedNotesEmpty}>No follow-up changes recorded yet.</p>}
         </details>
-        <div className={styles.leadActivityPanels}>
-          <div id="lead-notes">
-            {noteOpen && <form className={`${styles.leadActionFields} ${styles.inlineNoteForm}`} onSubmit={event => {
-              event.preventDefault();
-              if (!contactMethod || !noteDraft.trim()) return;
-              if (!reviewNote) { setReviewNote(true); return; }
-              if (onSaveNote(contactMethod)) closeNote();
-            }}>
-              <label><span>Contact Method</span><select ref={noteMethodField} value={contactMethod} disabled={reviewNote} required onChange={event => {
-                setContactMethod(leadContactMethods.find(method => method === event.target.value) ?? "");
-              }}>
-                <option value="">Select a contact method</option>
-                {leadContactMethods.map(method => <option key={method}>{method}</option>)}
-              </select></label>
-              <label><span>Responsible</span><input value={lead.leadOwner} readOnly /></label>
-              <label className={styles.leadActionWide}><span>Conversation Notes / Summary</span><textarea value={noteDraft} readOnly={reviewNote} onChange={event => onNoteChange(event.target.value)} required /></label>
-              <footer><button type="button" className={styles.boardAction} onClick={reviewNote ? () => setReviewNote(false) : closeNote}>{reviewNote ? "Back to edit" : "Cancel"}</button><button type="submit" className={`${styles.boardAction} ${styles.intakePrimary}`} disabled={!noteDraft.trim() || !contactMethod}>{reviewNote ? "Confirm and save note" : "Review note"}</button></footer>
-            </form>}
-            <section className={styles.leadHistory} aria-labelledby="lead-notes-heading">
-              <header className={styles.notesHistoryHeading}>
-                <h3 id="lead-notes-heading">Saved Notes</h3>
-                <Link className={styles.boardAction} href={"/client-activity?" + new URLSearchParams({ view: "rep", rep: lead.leadOwner, leadId: lead.id })}>Open Client Activity Log</Link>
-              </header>
-              {notes.length ? <ol className={styles.savedNotes}>
-                {notes.map(entry => <li key={entry.id}>
-                  <dl className={styles.savedNoteDetails}>
-                    <div><dt>Timestamp</dt><dd><time dateTime={entry.createdAt}>{formatWorkTime(entry.createdAt)}</time></dd></div>
-                    <div><dt>Contact Method</dt><dd>{entry.contactMethod ?? "—"}</dd></div>
-                    <div><dt>Responsible</dt><dd>{entry.actor}</dd></div>
-                  </dl>
-                  <p className={styles.savedNoteText}>{entry.detail}</p>
-                </li>)}
-              </ol> : <p className={styles.savedNotesEmpty}>No notes recorded.</p>}
-            </section>
-          </div>
-        </div>
+        <details className={styles.nextActionHistory}>
+          <summary>Saved Notes ({notes.length})</summary>
+          <Link className={styles.boardAction} href={"/client-activity?" + new URLSearchParams({ view: "rep", rep: lead.leadOwner, leadId: lead.id })}>Open Client Activity Log</Link>
+          {notes.length ? <ol className={styles.savedNotes}>
+            {notes.map(entry => <li key={entry.id}>
+              <dl className={styles.savedNoteDetails}>
+                <div><dt>Timestamp</dt><dd><time dateTime={entry.createdAt}>{formatWorkTime(entry.createdAt)}</time></dd></div>
+                <div><dt>Contact Method</dt><dd>{entry.contactMethod ?? "—"}</dd></div>
+                <div><dt>Responsible</dt><dd>{entry.actor}</dd></div>
+              </dl>
+              <p className={styles.savedNoteText}>{entry.detail}</p>
+            </li>)}
+          </ol> : <p className={styles.savedNotesEmpty}>No notes recorded.</p>}
+        </details>
       </section>
       {action && <dialog ref={actionDialog} className={styles.intakeDialog} aria-labelledby="prospect-action-title" onClose={() => { setAction(null); setReviewMissedReason(false); }}>
         <header>
