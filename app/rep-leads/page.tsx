@@ -290,7 +290,7 @@ export default function RepLeadViewPage() {
     return { id: notice.id, lead, action, at: notice.dueAt, missedReviewId: notice.status === "Reason needed" ? notice.id : undefined };
   }) : openQueuePanel === pendingActionsPanel ? dueActionRows : completedActionRows;
   const clientTypeCounts = Object.fromEntries(clientTypes.map((type) => [type, matchingLeads.filter((lead) => lead.siteType === type && (appliedStatus === "All" || repStatus(lead.leadStatus) === appliedStatus)).length]));
-  const statusCounts = Object.fromEntries(statusFilters.map((stage) => [stage, leadsOfSelectedType.filter((lead) => stage === "All" || repStatus(lead.leadStatus) === stage).length]));
+  const statusCounts = Object.fromEntries(statusFilters.map((stage) => [stage, stage === "All" ? matchingLeads.length : leadsOfSelectedType.filter((lead) => repStatus(lead.leadStatus) === stage).length]));
 
   const applyLeadFilters = (change: () => void) => {
     if (organizerView === "list") {
@@ -632,7 +632,10 @@ export default function RepLeadViewPage() {
             {organizerView === "list" && <>
             <div className={styles.filterDeck}>
               <div className={styles.statusOverview} aria-label="Lead status totals">
-                {statusFilters.map((stage) => <button key={stage} type="button" aria-pressed={appliedStatus === stage} onClick={() => applyLeadFilters(() => setAppliedStatus((current) => current === stage ? "All" : stage))}>
+                {statusFilters.map((stage) => <button key={stage} type="button" aria-pressed={appliedStatus === stage && (stage !== "All" || !clientType)} onClick={() => applyLeadFilters(() => {
+                  if (stage === "All") setClientType("");
+                  setAppliedStatus((current) => current === stage ? "All" : stage);
+                })}>
                   <span>{stage === "All" ? "Total Leads" : prospectStatusLabel(stage)}</span><strong>{statusCounts[stage]}</strong>
                 </button>)}
               </div>
