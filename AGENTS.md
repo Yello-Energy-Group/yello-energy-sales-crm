@@ -14,6 +14,8 @@ The Client Register layout and workspace navigation are approved and locked. Fol
 
 The Lead Form layout and field flow are approved and locked. Follow the 27 December 2026 Lead Form entry in `docs/DECISIONS.md` and change the locked form only when the user reopens its scope.
 
+Rep Lead Management is approved and locked. Preserve the register, Work Queue, Client Snapshot and Work Lead behaviour recorded in the 2026-12-31 Lead Management decision. Reopen this section only at the owner's request.
+
 ## After a feature is approved and locked
 
 - Run the relevant automated tests, TypeScript checks, production build and final visual review before recording completion.
