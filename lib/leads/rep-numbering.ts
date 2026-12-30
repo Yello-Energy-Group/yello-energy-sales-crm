@@ -4,6 +4,11 @@ export function allocationYear(at: string) {
   return new Intl.DateTimeFormat("en-AU", { year: "numeric", timeZone: "Australia/Sydney" }).format(new Date(at));
 }
 
+export function reservedRepNumbers(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  return JSON.parse(localStorage.getItem("yeg-sales-numbering-v1") ?? "{}").numbers ?? {};
+}
+
 // The prototype stores records on this device. Web Locks serialise reservations across tabs.
 // A record key can reclaim its reservation if its save is retried.
 export function reserveRepNumber(kind: Kind, recordKey: string, rep: string, at: string): Promise<string> {

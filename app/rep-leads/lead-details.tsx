@@ -172,7 +172,7 @@ export function LeadDetailsPopup({ lead, originalLeadNotes, showLeadPreview = fa
         <button type="button" className={styles.boardAction} onClick={() => dialog.current?.close()}>Close</button>
       </header>
       <LeadDetails lead={lead} originalLeadNotes={originalLeadNotes} profile={profile} />
-      {showLeadPreview && <section aria-label="Saved lead notes">
+      {showLeadPreview && <section className={styles.previewNotes} aria-label="Saved lead notes">
         <h3>Saved Notes ({notes.length})</h3>
         {notes.length ? <ol className={styles.savedNotes}>{notes.map(note => <li key={note.id}>
           <strong>{note.actor}</strong> · <time dateTime={note.createdAt}>{crmDateFormatter({ dateStyle: "medium", timeStyle: "short" }).format(new Date(note.createdAt))}</time>

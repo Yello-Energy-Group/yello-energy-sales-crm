@@ -1,4 +1,4 @@
-import { reserveRepNumber } from "./leads/rep-numbering";
+import { reservedRepNumbers, reserveRepNumber } from "./leads/rep-numbering";
 import { crmDateFormatter } from "./crm-date.mjs";
 import { users } from "./access-control-data";
 import { dealIdForLead, dealOutcomeStorageKey, type StoredDealOutcome } from "./deal-outcome";
@@ -119,8 +119,10 @@ function applyStoredDealStage(deal: Deal, after = ""): Deal {
 }
 
 export function loadPreviewDeals(qualifiedLeads: LeadSummary[], events = loadReactivationEvents()): Deal[] {
+  const numbers = reservedRepNumbers();
   const qualifiedDeals: Deal[] = qualifiedLeads.filter((lead) => lead.leadStatus === "Qualified").map((lead) => ({
     id: lead.dealNumber ?? dealIdForLead(lead.id),
+    displayNumber: numbers["D:" + lead.id] ?? lead.dealNumber,
     leadId: lead.id,
     createdAt: lead.statusChangedAt,
     client: lead.clientName,
