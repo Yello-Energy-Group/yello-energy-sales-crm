@@ -27,8 +27,8 @@ body[data-crm-theme] {
   --team-banner-ink: #fff;
 }
 :is(body[data-crm-theme], body:not([data-crm-theme]) :is(.cp-profile-theme, .db-rep)) {
-  --team-nav-deep: var(--team-deep, #64250e);
-  --team-nav-primary: var(--team-primary, #a9420b);
+  --team-nav-deep: var(--sidebar-deep-override, var(--team-deep, #64250e));
+  --team-nav-primary: var(--sidebar-primary-override, var(--team-primary, #a9420b));
   --team-nav-accent: var(--team-bright, #ffc58c);
   --team-nav-background: linear-gradient(165deg, color-mix(in srgb, var(--team-nav-primary) 65%, var(--team-nav-deep)), var(--team-nav-deep) 76%);
   --team-nav-active: color-mix(in srgb, var(--team-nav-deep) 78%, var(--team-nav-accent));
@@ -172,12 +172,17 @@ body:is([data-crm-theme="systems"], [data-crm-theme="accounts"], [data-crm-theme
   --team-banner: linear-gradient(112deg, var(--team-primary), color-mix(in srgb, var(--team-primary) 74%, var(--team-bright)));
 }
 body[data-crm-theme="company"] {
+  --sidebar-deep-override: #19222c;
+  --sidebar-primary-override: #38434e;
   --team-banner: linear-gradient(112deg, #ffd000 0%, #fff02e 58%, #fff895 100%);
   --team-banner-ink: #2d2200;
 }
 body:is([data-crm-theme="projects"], [data-crm-theme="original-orange"]) {
   --team-banner: linear-gradient(112deg, #ff7200, #ff9d34);
   --team-banner-ink: #301400;
+}
+body[data-crm-theme="rich-red"] {
+  --team-banner: linear-gradient(112deg, #bc0016, #e00019);
 }
 body:is([data-crm-theme="graphite"], [data-crm-theme="ocean"], [data-crm-theme="plum"]) {
   --team-banner: linear-gradient(112deg, var(--team-deep), var(--team-primary) 48%, color-mix(in srgb, var(--team-primary) 82%, var(--team-bright)) 57%, var(--team-deep));
