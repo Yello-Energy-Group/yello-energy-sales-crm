@@ -639,7 +639,7 @@ export default function RepLeadViewPage() {
               <label className={styles.searchField}><span>Search Leads</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, Lead ID, phone or location" /></label>
               <div className={styles.monthFilter}>
                 <span id="prospect-months">Months</span>
-                <details ref={monthPicker}><summary aria-labelledby="prospect-months prospect-month-selection"><span id="prospect-month-selection">{draftMonths.length === allMonths.length ? "All Months" : draftMonths.length === 1 ? registerMonths.find(({ value }) => value === draftMonths[0])?.label : draftMonths.length ? draftMonths.length + " months selected" : "Select months"}</span></summary>
+                <details ref={monthPicker} data-close-on-outside="true"><summary aria-labelledby="prospect-months prospect-month-selection"><span id="prospect-month-selection">{draftMonths.length === allMonths.length ? "All Months" : draftMonths.length === 1 ? registerMonths.find(({ value }) => value === draftMonths[0])?.label : draftMonths.length ? draftMonths.length + " months selected" : "Select months"}</span></summary>
                   <fieldset aria-label="Months">
                     <label><input type="checkbox" checked={draftMonths.length === allMonths.length} onChange={(event) => setDraftMonths(event.target.checked ? allMonths : [])} />All Months</label>
                     {registerMonths.map(({ value, label }) => <label key={value}><input type="checkbox" checked={draftMonths.includes(value)} onChange={(event) => {

@@ -22,10 +22,10 @@ export function DropdownOutsideClose() {
       });
     }
 
-    document.addEventListener("pointerdown", closeOutsideDropdowns);
+    document.addEventListener("pointerdown", closeOutsideDropdowns, true);
     document.addEventListener("keydown", closeDropdownsWithEscape);
     return () => {
-      document.removeEventListener("pointerdown", closeOutsideDropdowns);
+      document.removeEventListener("pointerdown", closeOutsideDropdowns, true);
       document.removeEventListener("keydown", closeDropdownsWithEscape);
     };
   }, []);

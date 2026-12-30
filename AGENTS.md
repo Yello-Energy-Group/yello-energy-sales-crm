@@ -178,3 +178,5 @@ Offer a single Colour Theme dropdown on the Rep Dashboard, including Work Manage
 ## Rep dashboard and Deal Space handoff
 
 Keep Calendar, Notes, Reminders and Commissions in the rep dashboard. Carry the rep and deal ID when opening a dashboard action from Deal Space. Back to deal preserves the edited draft. Save and return records the activity once and reopens the originating deal. The local prototype stores saved deal activity in browser storage and temporary return drafts in session storage.
+
+- CRM dropdowns must close on an outside click. Use native selects, automatic popovers, or the shared DropdownOutsideClose handler (data-close-on-outside="true" on a details-based picker). Keep multi-select menus open while selecting options inside.
