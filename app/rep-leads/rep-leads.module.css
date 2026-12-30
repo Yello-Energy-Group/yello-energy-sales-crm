@@ -268,7 +268,7 @@
   margin: 0 22px 12px;
   padding: 12px;
   display: grid;
-  grid-template-columns: minmax(160px, min(32%, 24rem)) repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(160px, min(38%, 28rem)) repeat(2, minmax(0, 1fr)) repeat(2, minmax(0, .8fr));
   gap: var(--crm-column-gap);
   align-items: end;
   border: 1px solid var(--team-line, #cbd7df);
@@ -502,8 +502,8 @@
 @media (max-width: 1050px) {
   .actionMetrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .filterDeck { grid-template-columns: minmax(0, 1fr); }
-  .toolbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .toolbar .searchField { grid-column: span 2; }
+  .toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)) repeat(2, minmax(0, .8fr)); }
+  .toolbar .searchField { grid-column: 1 / -1; }
 }
 
 @media (max-width: 720px) {
@@ -512,7 +512,7 @@
   .repHero { grid-template-columns:1fr; }
   .repHero > div:first-child { width: auto; }
   .toolbar { grid-template-columns: 1fr 1fr; }
-  .toolbar .searchField { grid-column:span 2; }
+  .frontBoard .toolbar > button { width: 85%; justify-self: center; }
   .statusOverview { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .leadWorkFields { grid-template-columns:1fr; }
   .headingActions { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
