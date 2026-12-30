@@ -821,6 +821,50 @@ function LeadStatusReview({ clientName, change, onCancel, onConfirm }: {
   </dialog>;
 }
 
+function ClientContactActions({ phone, email, address }: { phone?: string; email?: string; address?: string }) {
+  const options = [
+    { label: "Call", icon: "☎", value: phone, href: "tel:" + phone, action: "Call number" },
+    { label: "SMS", icon: "▣", value: phone, href: "sms:" + phone, action: "Write SMS" },
+    { label: "Email", icon: "✉", value: email, href: "mailto:" + email, action: "Write email" },
+    { label: "Location", icon: "⌖", value: address, href: "https://www.google.com/maps/search/?" + new URLSearchParams({ api: "1", query: address ?? "" }), action: "Open map" },
+  ];
+  const [selected, setSelected] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const detail = options.find(option => option.label === selected);
+  useEffect(() => { if (selected) dialog.current?.showModal(); }, [selected]);
+
+  async function copyDetail() {
+    if (!detail?.value) return;
+    try {
+      await navigator.clipboard.writeText(detail.value);
+      setFeedback("Copied");
+    } catch {
+      field.current?.focus();
+      field.current?.select();
+      setFeedback("Text selected. Use your device’s Copy command.");
+    }
+  }
+
+  return <>
+    {options.map(option => <button key={option.label} type="button" className={styles.boardAction} aria-haspopup="dialog"
+      onClick={() => { setFeedback(""); setSelected(option.label); }}><span aria-hidden="true">{option.icon}</span> {option.label}</button>)}
+    {detail && <dialog ref={dialog} className={styles.intakeDialog} aria-labelledby="contact-detail-heading" onClose={() => setSelected("")}>
+      <header><h2 id="contact-detail-heading">{detail.label}</h2><button type="button" className={styles.boardAction} onClick={() => dialog.current?.close()}>Close</button></header>
+      <div className={styles.leadActionBody}>
+        {detail.value ? <div className={styles.leadActionFields}>
+          <label className={styles.leadActionWide}><span>{selected === "Location" ? "Client address" : selected === "Email" ? "Email address" : "Phone number"}</span>
+            <input ref={field} value={detail.value} readOnly onFocus={event => event.target.select()} /></label>
+          <footer><button type="button" className={styles.boardAction} onClick={copyDetail}>Copy</button>
+            <a className={styles.boardAction} href={detail.href} target={selected === "Location" ? "_blank" : undefined} rel={selected === "Location" ? "noreferrer" : undefined}>{detail.action}</a></footer>
+          <span role="status">{feedback}</span>
+        </div> : <p>No {selected === "Location" ? "address" : selected === "Email" ? "email address" : "phone number"} recorded for this client.</p>}
+      </div>
+    </dialog>}
+  </>;
+}
+
 function LeadWorkView({ lead, startInWork, returnToQueue, originalLead, onSaveLeadDetails, entries, missedReview, missReasonDraft, callDraft, callOutcome, noteDraft, nextActionDraft, followUpDraft, message, onMissReasonChange, onSaveMissReason, onCallChange, onCallOutcomeChange, onSaveCall, onNoteChange, onNextActionChange, onFollowUpChange, onSaveNote, onSaveFollowUp, onStatusChange, onBook }: {
   lead: LeadSummary; startInWork: boolean; returnToQueue: boolean; originalLead?: LeadSummary; onSaveLeadDetails: (values: LeadPrerequisites) => void; entries: AttributedLeadWorkEntry[]; missedReview: MissedContactReview | null; missReasonDraft: string; callDraft: number; callOutcome: string; noteDraft: string; nextActionDraft: string; followUpDraft: string; message: string;
   onMissReasonChange: (value: string) => void; onSaveMissReason: () => boolean; onCallChange: (value: number) => void; onCallOutcomeChange: (value: string) => void; onSaveCall: () => boolean;
@@ -889,9 +933,7 @@ function LeadWorkView({ lead, startInWork, returnToQueue, originalLead, onSaveLe
     <section id="prospect-panel-work" role="tabpanel" aria-labelledby="prospect-tab-work" hidden={tab !== "work"}>
       <div className={styles.leadActionBar}>
         <div className={styles.leadActionGroup} role="group" aria-label="Contact and appointments">
-          {phone && <><a className={styles.boardAction} href={`tel:${phone}`}>☎ Call</a>
-            <a className={styles.boardAction} href={`sms:${phone}`}>▣ SMS</a></>}
-          {email && <a className={styles.boardAction} href={`mailto:${email}`}>✉ Email</a>}
+          <ClientContactActions phone={phone} email={email} address={profile?.address ? location : lead.location?.trim()} />
           <button type="button" className={styles.boardAction} onClick={onBook}>▦ Book in Calendar</button>
         </div>
         <div className={styles.leadActionGroup} role="group" aria-label="Lead actions">
