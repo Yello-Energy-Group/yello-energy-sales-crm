@@ -161,7 +161,7 @@ Give wide CRM registers and boards synchronised top and bottom horizontal scroll
 
 Use the shared CRM type scale across all workspaces and roles. Keep ordinary text, controls, register headings and register values at the same 14 px default, including Client Name and Client ID. Use the shared heading and metric sizes for hierarchy.
 
-Use the same five sidebar sections in Rep View and Management View, in order from Central View to Sales, Price, Control and Knowledge Matrix. Show role-specific links within those sections and use the solid rectangle icon throughout the sidebar.
+Use the same five sidebar sections in Rep View and Management View, in order from Central View to Sales, Price, Control and Knowledge Matrix. Show role-specific links within those sections and use Work Management typography, independently expandable sections, a mobile Menu button and an outline icon suited to each destination.
 
 Offer a single Colour Theme dropdown on the Rep Dashboard, including Work Management’s Yello palette. Selecting a palette saves it in this browser and applies it across Sales CRM. Offer 11 spiritually named themes, including the original Flow palette. Abundance uses the Company Yellow palette with a graphite sidebar and gold accents. Courage uses bright racing red.
 
