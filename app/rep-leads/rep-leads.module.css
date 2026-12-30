@@ -268,7 +268,7 @@
   margin: 0 22px 12px;
   padding: 12px;
   display: grid;
-  grid-template-columns: minmax(160px, 1fr) 10rem minmax(104px, auto) auto auto;
+  grid-template-columns: minmax(160px, min(32%, 24rem)) repeat(4, minmax(0, 1fr));
   gap: var(--crm-column-gap);
   align-items: end;
   border: 1px solid var(--team-line, #cbd7df);
