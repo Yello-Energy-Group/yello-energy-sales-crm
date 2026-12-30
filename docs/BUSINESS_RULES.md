@@ -137,6 +137,10 @@ Monthly targets, qualification rules, retrospective/prospective treatment, cance
 | Client Activity Log is the final Client Profile tab. Outcome remains connected to Deals later and protected Product/Price/Outcome tabs remain locked until their approved trigger is met. | Approved |
 | Client Profile and Client Activity are approved and locked as the first-release foundation. Product, Price and Outcome remain visibly locked until a genuine signed contract is uploaded; no seeded or placeholder contract may unlock them. Later Deal, notification and Client Journey integrations may connect to this foundation without changing its approved identity, document, save or Activity Log rules. | Approved |
 
+## Rep allocation numbers
+
+Lead and deal references use the allocating rep’s name, the two-digit Sydney calendar year and independent annual sequences (for example, Jack-27-L0001 and Jack-27-D0001). An unassigned intake receives its rep reference on first allocation. A transfer retains the original lead reference. The annual allocation count is the distinct leads received by each rep in the selected year, including transfers, regardless of current owner. The full local prototype stores its reservations and records in the browser. Production issuance requires a shared atomic database counter.
+
 ## Rep Lead Workspace
 
 **Review status:** Prospect Source is locked as of 28 December 2026. The approved November handover below is historical where the current rules differ. Production scheduling, persistence and access integration remain open.

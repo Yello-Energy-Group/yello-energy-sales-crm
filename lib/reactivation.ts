@@ -1,3 +1,4 @@
+import { reserveRepNumber } from "./leads/rep-numbering";
 import { crmDateFormatter } from "./crm-date.mjs";
 import { users } from "./access-control-data";
 import { dealIdForLead, dealOutcomeStorageKey, type StoredDealOutcome } from "./deal-outcome";
@@ -19,6 +20,7 @@ export type ReactivationRecord = {
   client: string;
   owner: string;
   stage: string;
+  leadNumber?: string;
   createdAt?: string;
 };
 
@@ -29,6 +31,7 @@ export type ReactivationEvent = {
   at: string;
   action: "Reassign" | "Reopen" | "New Deal";
   resultId: string;
+  leadNumber?: string;
   notifyOwner?: boolean;
   contactDueAt?: string;
 };
@@ -49,27 +52,33 @@ export function reactivationAction({ kind, stage }: ReactivationRecord): Reactiv
   return "Reassign";
 }
 
-export function allocateForReactivation(record: ReactivationRecord, assignedTo: string, note: string, contactDueAt?: string) {
+export async function allocateForReactivation(record: ReactivationRecord, assignedTo: string, note: string, contactDueAt?: string) {
   const rep = reactivationReps.find((person) => person.id === assignedTo);
   if (!rep || !note.trim()) throw new Error("Select a rep and enter a short handover note.");
-  const history = loadReactivationEvents();
-  const action = reactivationAction(record);
-  if (action === "Reassign" && record.owner === rep.shortName) throw new Error("This record is already assigned to that rep.");
-  if (action === "New Deal" && history.some((entry) => entry.record.kind === "Deal" && entry.record.id === record.id && entry.action === "New Deal")) {
-    throw new Error("A follow-up deal already exists. Select that deal to reassign it.");
-  }
-  const event: ReactivationEvent = {
-    record,
-    assignedTo: rep.shortName,
-    note: note.trim(),
-    at: new Date().toISOString(),
-    action,
-    notifyOwner: true,
-    contactDueAt,
-    resultId: action === "New Deal" ? `DEAL-LOCAL-${crypto.randomUUID().slice(0, 8).toUpperCase()}` : record.id,
-  };
-  window.localStorage.setItem(storageKey, JSON.stringify([event, ...history]));
-  return event;
+  return navigator.locks.request("yeg-reactivation-write", async () => {
+    const history = loadReactivationEvents();
+    const previous = history.find(e => e.record.kind === record.kind && e.resultId === record.id);
+    if (previous && previous.assignedTo !== record.owner) throw new Error("The owner changed. Refresh this record.");
+    const action = reactivationAction(record);
+    if (action === "Reassign" && record.owner === rep.shortName) throw new Error("This record is already assigned to that rep.");
+    if (action === "New Deal" && history.some((entry) => entry.record.kind === "Deal" && entry.record.id === record.id && entry.action === "New Deal")) {
+      throw new Error("A follow-up deal already exists. Select that deal to reassign it.");
+    }
+    const at = new Date().toISOString();
+    const event: ReactivationEvent = {
+      record,
+      assignedTo: rep.shortName,
+      note: note.trim(),
+      at,
+      action,
+      notifyOwner: true,
+      contactDueAt,
+      leadNumber: record.kind === "Lead" && record.owner === "Unassigned" ? await reserveRepNumber("L", record.id, rep.shortName, at) : record.leadNumber,
+      resultId: action === "New Deal" ? await reserveRepNumber("D", "followup:" + record.id, rep.shortName, at) : record.id,
+    };
+    window.localStorage.setItem(storageKey, JSON.stringify([event, ...history]));
+    return event;
+  });
 }
 
 export function applyLeadReactivation(lead: LeadSummary, events: ReactivationEvent[]): LeadSummary {
@@ -81,6 +90,7 @@ export function applyLeadReactivation(lead: LeadSummary, events: ReactivationEve
   return {
     ...lead,
     leadOwner: latest.assignedTo,
+    leadNumber: latest.leadNumber ?? lead.leadNumber,
     ...(latest.at >= lastUpdate ? { nextAction: latest.note, lastActivity: "Reactivation assignment", lastUpdatedAt: latest.at } : {}),
     ...(reopened && reopened.at >= lastUpdate ? {
       leadStatus: "Working On It", statusChangedAt: reopened.at,
@@ -110,7 +120,7 @@ function applyStoredDealStage(deal: Deal, after = ""): Deal {
 
 export function loadPreviewDeals(qualifiedLeads: LeadSummary[], events = loadReactivationEvents()): Deal[] {
   const qualifiedDeals: Deal[] = qualifiedLeads.filter((lead) => lead.leadStatus === "Qualified").map((lead) => ({
-    id: dealIdForLead(lead.id),
+    id: lead.dealNumber ?? dealIdForLead(lead.id),
     leadId: lead.id,
     createdAt: lead.statusChangedAt,
     client: lead.clientName,

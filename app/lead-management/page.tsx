@@ -3,6 +3,7 @@
 import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { RegisterPeriodSelects } from "@/components/register-period-selects";
+import { annualLeadAllocations, allocationYear } from "@/lib/leads/rep-numbering";
 import { fitsRegisterPeriod, registerMonths, sydneyRecordDate } from "@/lib/register-period";
 import Image from "next/image";
 import Link from "@/components/review-link";
@@ -106,7 +107,7 @@ export default function LeadManagementPage() {
       if (registerView !== "Total Leads" && lead.siteType !== registerView) return false;
       if (!normalizedQuery) return true;
       return [
-        lead.id,
+        lead.leadNumber ?? lead.id,
         lead.clientName,
         lead.companyName,
         lead.leadOwner,
@@ -144,6 +145,8 @@ export default function LeadManagementPage() {
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   }, [actionFlags, filteredLeads]);
 
+  const reportYear = year || allocationYear(new Date().toISOString());
+  const allocations = useMemo(() => annualLeadAllocations(createdRepLeads, reactivationEvents, reportYear), [createdRepLeads, reactivationEvents, reportYear]);
   const teamAllocationSummary = useMemo(() => {
     return teamRepSlots.map((name, index) => {
       const leads = name === "New User" ? [] : periodLeads.filter((lead) => lead.leadOwner === name);
@@ -188,8 +191,10 @@ export default function LeadManagementPage() {
   const generateReport = () => {
     if (registerView === "Total Leads") {
       const csv = [
-        ["Rep Name", "Number of Leads"],
-        ...allocationSummary.map((rep) => [rep.name, rep.count]),
+        ["Rep Name", "Number of Leads", `Allocated in ${reportYear}`],
+        ...Array.from(new Set([...allocationSummary.map(rep => rep.name), ...allocations.keys()]))
+          .filter(name => repName === "All" || name === repName)
+          .map(name => [name, allocationSummary.find(rep => rep.name === name)?.count ?? 0, allocations.get(name)?.size ?? 0]),
       ].map((row) => row.map(csvCell).join(",")).join("\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
       const link = document.createElement("a");
@@ -216,7 +221,7 @@ export default function LeadManagementPage() {
       "Year",
     ];
     const rows = filteredLeads.map((lead) => [
-      lead.id,
+      lead.leadNumber ?? lead.id,
       lead.clientName,
       lead.leadStatus,
       lead.leadOwner,
@@ -297,6 +302,7 @@ export default function LeadManagementPage() {
                   <article key={rep.slotId} className={rep.needsAction ? styles.repNeedsAction : ""}>
                     <div><span><strong>{rep.name}</strong></span></div>
                     <b>{rep.count}</b>
+                    {rep.name !== "New User" && <small>Allocated in {reportYear}: {allocations.get(rep.name)?.size ?? 0}</small>}
                     <div className={styles.allocationBar} aria-label={`${rep.name} lead status mix`}>
                       <span className={styles.barNew} style={{ width: `${rep.count ? (rep.status.newLeads / rep.count) * 100 : 0}%` }} />
                       <span className={styles.barApproved} style={{ width: `${rep.count ? (rep.status.approved / rep.count) * 100 : 0}%` }} />
@@ -341,7 +347,7 @@ export default function LeadManagementPage() {
               <div className={styles.filterPanel}>
                 <label className={styles.searchField}><span>Search Leads</span><div><b>⌕</b><input value={draftQuery} onChange={(event) => setDraftQuery(event.target.value)} placeholder="Lead ID, client, company, phone or email" /></div></label>
                 <div className={styles.filterRow}>
-                  <RegisterPeriodSelects month={draftMonth} year={draftYear} onMonth={setDraftMonth} onYear={setDraftYear} dates={createdRepLeads.map(lead => lead.leadCreationDate)} />
+                  <RegisterPeriodSelects month={draftMonth} year={draftYear} onMonth={setDraftMonth} onYear={setDraftYear} dates={[...createdRepLeads.map(lead => lead.leadCreationDate), ...reactivationEvents.filter(event => event.record.kind === "Lead").map(event => event.at)]} />
                   <label><span>From</span><input ref={fromInputRef} type="date" value={draftDateFrom} onChange={(event) => setDraftDateFrom(event.target.value)} /></label>
                   <label><span>To</span><input ref={toInputRef} type="date" value={draftDateTo} onChange={(event) => setDraftDateTo(event.target.value)} /></label>
                   <label><span>Rep Name</span><select value={draftRep} onChange={(event) => setDraftRep(event.target.value)}><option>All</option>{repNames.map((name) => <option key={name}>{name}</option>)}</select></label>
@@ -418,7 +424,7 @@ export default function LeadManagementPage() {
                 <tbody>
                   {filteredLeads.map((lead) => (
                     <tr key={lead.id}>
-                      <td><strong className={styles.leadId}>{lead.id}</strong></td>
+                      <td><strong className={styles.leadId}>{lead.leadNumber ?? (lead.leadOwner === "Unassigned" ? "Awaiting allocation" : lead.id)}</strong></td>
                       <td><Link className={`${styles.clientLink} crm-record-name`} href={`/client-profile?leadId=${lead.id}`}>{lead.clientName}</Link></td>
                       <td><span className={`${styles.status} ${styles[lead.leadStatus.toLowerCase().replace(/[^a-z0-9]/g, "")]}`}>{lead.leadStatus}</span>{actionFlags.get(lead.id)?.needsAction && <span className={styles.actionFlag} title={actionFlags.get(lead.id)?.reason}>Need Attention</span>}</td>
                       <td><span className={styles.owner}>{lead.leadOwner}</span>{lead.leadOwner === "Unassigned" && <Link href={`/reactivation?leadId=${encodeURIComponent(lead.id)}`}>Allocate lead →</Link>}</td>

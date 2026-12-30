@@ -120,7 +120,7 @@ function LeadDetails({ lead, originalLeadNotes, profile }: {
     <header><h3 id="prospect-lead-details">Client Details</h3></header>
     <div className={styles.intakeGrid}>
       <LeadDetailsGroup title="Lead & Appointment" rows={[
-        ["Lead ID", lead.id], ["Lead Source", lead.leadSource], [LEAD_TYPE_LABEL, leadType],
+        ["Lead ID", lead.leadNumber ?? lead.id], ["Lead Source", lead.leadSource], [LEAD_TYPE_LABEL, leadType],
         [CLIENT_TYPE_LABEL, siteType], ["Appointment Type", lead.appointmentType],
         ["Appointment Date", Number.isFinite(bookedAt) ? appointmentDate.format(bookedAt) : undefined],
       ]} />

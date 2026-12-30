@@ -2,7 +2,7 @@ import type { LeadStatus, LeadSummary } from "./lead-management";
 
 export const REP_WORKSPACE_STORAGE_KEY = "yello-rep-lead-workspace-v1";
 
-export type StoredLeadWorkspace = Pick<LeadSummary, "id" | "clientName" | "contact" | "email" | "leadStatus" | "bookDateTime"> & Partial<Pick<LeadSummary, "leadOwner" | "leadNotes" | "nextAction" | "lastUpdatedAt" | "lastActivity" | "statusChangedAt" | "location" | "contactDueAt" | "contactScheduleSetAt" | "lastContactAt" | "lastCallAttemptAt" | "callAttempt" | "systemType" | "leadRelationship" | "siteType">>;
+export type StoredLeadWorkspace = Pick<LeadSummary, "id" | "clientName" | "contact" | "email" | "leadStatus" | "bookDateTime"> & Partial<Pick<LeadSummary, "leadNumber" | "dealNumber" | "leadOwner" | "leadNotes" | "nextAction" | "lastUpdatedAt" | "lastActivity" | "statusChangedAt" | "location" | "contactDueAt" | "contactScheduleSetAt" | "lastContactAt" | "lastCallAttemptAt" | "callAttempt" | "systemType" | "leadRelationship" | "siteType">>;
 
 export const leadContactMethods = ["Call", "SMS", "Email"] as const;
 export type LeadContactMethod = typeof leadContactMethods[number];
@@ -112,12 +112,21 @@ export function appendLeadWorkEntry(entry: AttributedLeadWorkEntry) {
   return true;
 }
 
+export function storedDealNumber(leadId: string): string | undefined {
+  if (typeof window === "undefined") return;
+  const raw = window.localStorage.getItem(QUALIFIED_LEADS_KEY);
+  const saved = raw ? (JSON.parse(raw) as Record<string, LeadSummary>)[leadId] : undefined;
+  if (saved?.dealNumber) return saved.dealNumber;
+  // Preserve links and activity belonging to deals created before rep numbering.
+  if (saved?.leadStatus === "Qualified") return "DEAL-" + (leadId.match(/\d+$/)?.[0] ?? leadId);
+}
+
 export function saveQualifiedLead(lead: LeadSummary) {
   if (typeof window === "undefined") return;
   try {
     const value: unknown = JSON.parse(window.localStorage.getItem(QUALIFIED_LEADS_KEY) ?? "{}");
     const records = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, LeadSummary> : {};
-    records[lead.id] = lead;
+    records[lead.id] = { ...lead, dealNumber: storedDealNumber(lead.id) ?? lead.dealNumber };
     window.localStorage.setItem(QUALIFIED_LEADS_KEY, JSON.stringify(records));
   } catch {
     window.localStorage.setItem(QUALIFIED_LEADS_KEY, JSON.stringify({ [lead.id]: lead }));
@@ -159,6 +168,8 @@ export function saveRepWorkspace(leads: LeadSummary[]) {
   if (typeof window === "undefined") return;
   const stored = Object.fromEntries(leads.map((lead) => [lead.id, {
     id: lead.id,
+    ...(lead.leadNumber && { leadNumber: lead.leadNumber }),
+    ...(lead.dealNumber && { dealNumber: lead.dealNumber }),
     clientName: lead.clientName,
     leadOwner: lead.leadOwner,
     contact: lead.contact,

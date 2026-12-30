@@ -28,8 +28,9 @@ import {
   LeadSummary,
   visibleLeadsForViewer,
 } from "@/lib/leads/lead-management";
-import { appendLeadWorkEntry, attributedLeadWorkEntries, type AttributedLeadWorkEntry, LeadWorkEntry, leadContactMethods, type LeadContactMethod, loadCreatedRepLeads, loadLeadWorkEntries, loadMissedContactReviews, loadRepWorkspace, MissedContactReview, recordedLeadCalls, saveMissedContactReviews, saveQualifiedLead, saveRepWorkspace, uniqueLeadWorkEntries } from "@/lib/leads/rep-workspace-storage";
+import { appendLeadWorkEntry, attributedLeadWorkEntries, type AttributedLeadWorkEntry, LeadWorkEntry, leadContactMethods, type LeadContactMethod, loadCreatedRepLeads, loadLeadWorkEntries, loadMissedContactReviews, loadRepWorkspace, MissedContactReview, recordedLeadCalls, storedDealNumber, saveMissedContactReviews, saveQualifiedLead, saveRepWorkspace, uniqueLeadWorkEntries } from "@/lib/leads/rep-workspace-storage";
 import { LeadDetailsGroup, LeadDetailsPopup, LeadPrerequisitesEditor, leadDetailsChanges, useSavedClientDetails, type LeadPrerequisites } from "./lead-details";
+import { reserveRepNumber } from "@/lib/leads/rep-numbering";
 import { seedJackLocalLeads } from "@/lib/leads/jack-local-leads";
 import { syncMissedLeadContacts } from "@/lib/leads/missed-contact";
 import base from "../lead-management/lead-management.module.css";
@@ -137,42 +138,48 @@ export default function RepLeadViewPage() {
   const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
 
   useEffect(() => {
-    const locationParams = new URLSearchParams(window.location.search);
-    const requestedView = locationParams.get("view");
-    setRegisterReturn(locationParams.get("registerReturn"));
-    setReturnToWork(locationParams.get("tab") === "work");
-    setSelectedMissedId(locationParams.get("missedReviewId"));
-    if (requestedView === "calendar" || requestedView === "meetings") {
-      window.location.replace(repCalendarHref(previewRepName(locationParams.get("rep"))));
-      return;
+    let cancelled = false;
+    async function loadWorkspace() {
+      const locationParams = new URLSearchParams(window.location.search);
+      const requestedView = locationParams.get("view");
+      setRegisterReturn(locationParams.get("registerReturn"));
+      setReturnToWork(locationParams.get("tab") === "work");
+      setSelectedMissedId(locationParams.get("missedReviewId"));
+      if (requestedView === "calendar" || requestedView === "meetings") {
+        window.location.replace(repCalendarHref(previewRepName(locationParams.get("rep"))));
+        return;
+      }
+      if (requestedView === "queue" || requestedView === "kanban") setOrganizerView("queue");
+      if (requestedView === "book") {
+        setOrganizerView("book");
+        setBookingFromQueue(locationParams.get("returnView") === "queue");
+      }
+      const requestedLeadId = new URLSearchParams(window.location.search).get("leadId");
+      if (requestedLeadId && requestedView === "book") setBookingLeadId(requestedLeadId);
+      else if (requestedLeadId) setSelectedLeadId(requestedLeadId);
+      const rep = previewRepName(new URLSearchParams(window.location.search).get("rep"));
+      const stored = loadRepWorkspace();
+      const events = loadReactivationEvents();
+      if (process.env.NODE_ENV === "development" && !hostedReview && rep === "Jack" && ["127.0.0.1", "localhost"].includes(window.location.hostname)) await seedJackLocalLeads();
+      if (cancelled) return;
+      const unique = new Map(loadCreatedRepLeads().map((lead) => [lead.id, lead]));
+      const records = [...unique.values()].map((lead) => {
+        const saved = stored[lead.id];
+        return applyLeadReactivation(saved ? { ...lead, ...saved, leadStatus: repStatus(saved.leadStatus) } : lead, events);
+      });
+      setSignedInRep(rep);
+      setOriginalLeads(unique);
+      setLeadRecords(visibleLeadsForViewer(records, { role: "rep", repName: rep }));
+      const assignmentEntries: LeadWorkEntry[] = events.filter((event) => event.record.kind === "Lead").map((event) => ({
+        id: `reactivation:${event.resultId}:${event.at}`, leadId: event.resultId, createdAt: event.at, kind: "Status", actor: "Management",
+        detail: `${event.action === "Reopen" ? "Reopened" : "Reassigned"} · ${event.record.stage} · ${event.record.owner} → ${event.assignedTo} · ${event.note}`,
+      }));
+      setWorkEntries([...assignmentEntries, ...loadLeadWorkEntries()]);
+      setMissedReviews(loadMissedContactReviews());
+      setWorkspaceLoaded(true);
     }
-    if (requestedView === "queue" || requestedView === "kanban") setOrganizerView("queue");
-    if (requestedView === "book") {
-      setOrganizerView("book");
-      setBookingFromQueue(locationParams.get("returnView") === "queue");
-    }
-    const requestedLeadId = new URLSearchParams(window.location.search).get("leadId");
-    if (requestedLeadId && requestedView === "book") setBookingLeadId(requestedLeadId);
-    else if (requestedLeadId) setSelectedLeadId(requestedLeadId);
-    const rep = previewRepName(new URLSearchParams(window.location.search).get("rep"));
-    const stored = loadRepWorkspace();
-    const events = loadReactivationEvents();
-    if (process.env.NODE_ENV === "development" && !hostedReview && rep === "Jack" && ["127.0.0.1", "localhost"].includes(window.location.hostname)) seedJackLocalLeads();
-    const unique = new Map(loadCreatedRepLeads().map((lead) => [lead.id, lead]));
-    const records = [...unique.values()].map((lead) => {
-      const saved = stored[lead.id];
-      return applyLeadReactivation(saved ? { ...lead, ...saved, leadStatus: repStatus(saved.leadStatus) } : lead, events);
-    });
-    setSignedInRep(rep);
-    setOriginalLeads(unique);
-    setLeadRecords(visibleLeadsForViewer(records, { role: "rep", repName: rep }));
-    const assignmentEntries: LeadWorkEntry[] = events.filter((event) => event.record.kind === "Lead").map((event) => ({
-      id: `reactivation:${event.resultId}:${event.at}`, leadId: event.resultId, createdAt: event.at, kind: "Status", actor: "Management",
-      detail: `${event.action === "Reopen" ? "Reopened" : "Reassigned"} · ${event.record.stage} · ${event.record.owner} → ${event.assignedTo} · ${event.note}`,
-    }));
-    setWorkEntries([...assignmentEntries, ...loadLeadWorkEntries()]);
-    setMissedReviews(loadMissedContactReviews());
-    setWorkspaceLoaded(true);
+    void loadWorkspace().catch(() => setWorkMessage("Could not load the lead workspace. Refresh to retry."));
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -229,7 +236,7 @@ export default function RepLeadViewPage() {
       if (year && createdDay.slice(0, 4) !== year) return false;
       if (!search) return true;
       return [
-        lead.id,
+        lead.leadNumber ?? lead.id,
         lead.clientName,
         lead.companyName,
         lead.contact,
@@ -324,7 +331,7 @@ export default function RepLeadViewPage() {
     });
   };
 
-  const moveLead = (leadId: string, nextStatus: LeadStatus) => {
+  const moveLead = async (leadId: string, nextStatus: LeadStatus) => {
     const lead = leadRecords.find((row) => row.id === leadId);
     if (!lead || repStatus(lead.leadStatus) === nextStatus) return;
     const prerequisites = resolveLeadPrerequisites(lead);
@@ -333,7 +340,13 @@ export default function RepLeadViewPage() {
       return;
     }
     const now = new Date().toISOString();
-    const updated = { ...lead, ...(nextStatus === "Qualified" ? prerequisites : {}), leadStatus: nextStatus, statusChangedAt: now, lastUpdatedAt: now, lastActivity: `Status changed to ${prospectStatusLabel(nextStatus)}` };
+    let dealNumber = lead.dealNumber ?? storedDealNumber(leadId);
+    if (nextStatus === "Qualified" && !dealNumber) {
+      try { dealNumber = await reserveRepNumber("D", lead.id, signedInRep, now); }
+      catch { setWorkMessage("Could not issue the deal number. Please retry."); return; }
+    }
+    const updated = { ...lead, dealNumber, ...(nextStatus === "Qualified" ? prerequisites : {}), leadStatus: nextStatus, statusChangedAt: now, lastUpdatedAt: now, lastActivity: `Status changed to ${prospectStatusLabel(nextStatus)}` };
+    saveRepWorkspace([updated]);
     setLeadRecords((current) => current.map((row) => row.id === leadId ? updated : row));
     const entry: AttributedLeadWorkEntry = { id: crypto.randomUUID(), leadId, createdAt: now, kind: "Status", actor: signedInRep, detail: `${prospectStatusLabel(lead.leadStatus)} → ${prospectStatusLabel(nextStatus)} · ${signedInRep}` };
     appendLeadWorkEntry(entry);
@@ -586,7 +599,7 @@ export default function RepLeadViewPage() {
             <div>
               {selectedLead && <span className={base.kicker}>Lead Management</span>}
               <h1>{selectedLead ? selectedLead.clientName : "Lead Management"}</h1>
-              {selectedLead && <p>{`${selectedLead.id} · ${prospectStatusLabel(selectedLead.leadStatus)} · ${leadLocation(selectedLead)}`}</p>}
+              {selectedLead && <p>{`${selectedLead.leadNumber ?? selectedLead.id} · ${prospectStatusLabel(selectedLead.leadStatus)} · ${leadLocation(selectedLead)}`}</p>}
             </div>
           </section>
 
@@ -718,7 +731,7 @@ export default function RepLeadViewPage() {
                     {lead.location?.trim() ? <a href={"https://www.google.com/maps/search/?" + new URLSearchParams({ api: "1", query: lead.location.trim() })} target="_blank" rel="noreferrer" aria-label={"Location for " + lead.clientName} title={leadLocation(lead)}>⌖</a> : <span title="Location not recorded">⌖</span>}
                   </div>
                 </div>
-                <span role="cell">{lead.id}</span>
+                <span role="cell">{lead.leadNumber ?? lead.id}</span>
                 <span role="cell"><span className={styles.leadStatusBadge}>{prospectStatusLabel(lead.leadStatus)}</span></span>
                 <span role="cell"><span className={styles.leadSourceBadge} title={lead.leadSource}>{lead.leadSource}</span></span>
                 <span role="cell"><span className={styles.leadSourceBadge}>{getLeadSourceType(lead.leadSource, lead.leadRelationship) ?? "Not recorded"}</span></span>
@@ -870,7 +883,7 @@ function LeadWorkView({ lead, startInWork, returnToQueue, originalLead, onSaveLe
     <section id="prospect-panel-snapshot" role="tabpanel" aria-labelledby="prospect-tab-snapshot" hidden={tab !== "snapshot"}>
       <div className={styles.prospectSnapshot}>
         <header className={styles.prospectSnapshotHeader}>
-          <div><h3>{clientName}</h3><span>{lead.id}</span></div>
+          <div><h3>{clientName}</h3><span>{lead.leadNumber ?? lead.id}</span></div>
           <LeadDetailsPopup lead={lead} originalLeadNotes={originalLead?.leadNotes} />
         </header>
         <div className={styles.intakeGrid}>
@@ -917,7 +930,7 @@ function LeadWorkView({ lead, startInWork, returnToQueue, originalLead, onSaveLe
           <div><dt>Follow-up Date &amp; Time</dt><dd>{lead.contactDueAt ? <time dateTime={lead.contactDueAt}>{formatWorkTime(lead.contactDueAt)}</time> : "—"}</dd></div>
         </dl>
         {message && <p className={styles.leadActionFeedback} role="status">{message}</p>}
-        {repStatus(lead.leadStatus) === "Qualified" && <div className={styles.qualifiedNotice}><strong>Qualified prospect</strong><span>This client is ready for Deal Management.</span><Link href={"/deals?" + new URLSearchParams({ rep: lead.leadOwner, dealId: dealIdForLead(lead.id) })}>Open Deal Management →</Link></div>}
+        {repStatus(lead.leadStatus) === "Qualified" && <div className={styles.qualifiedNotice}><strong>Qualified prospect</strong><span>This client is ready for Deal Management.</span><Link href={"/deals?" + new URLSearchParams({ rep: lead.leadOwner, dealId: lead.dealNumber ?? dealIdForLead(lead.id) })}>Open Deal Management →</Link></div>}
         <details className={styles.nextActionHistory} open>
           <summary>Next Action &amp; Follow-up History ({nextActionHistory.length})</summary>
           {nextActionHistory.length ? <ol className={styles.savedNotes}>

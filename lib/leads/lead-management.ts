@@ -34,6 +34,8 @@ export const preferredContactMethods = ["Phone", "Email", "SMS"] as const;
 export type PreferredContactMethod = typeof preferredContactMethods[number];
 
 export type LeadSummary = {
+  leadNumber?: string;
+  dealNumber?: string;
   id: string;
   leadCost: number;
   leadOwner: string;

@@ -393,6 +393,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
   const [clientLocation, setClientLocation] = useState("");
   const [clientSuburb, setClientSuburb] = useState("");
   const [clientPostcode, setClientPostcode] = useState("");
+  const [selectedLeadNumber, setSelectedLeadNumber] = useState("");
   const [selectedLeadId, setSelectedLeadId] = useState(defaultLeadId);
   const workLeadParams = new URLSearchParams({ leadId: selectedLeadId, rep: account, tab: "work" });
   if (params.get("returnView") === "queue") workLeadParams.set("view", "queue");
@@ -491,6 +492,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
       postcode: "",
     };
     setSelectedLeadId(leadId);
+    setSelectedLeadNumber(selectedLead?.leadNumber ?? leadId);
     setWorkspaceMeetings(workspace);
     if ((params.has("leadId") || salesSubmissionMode) && !selectedLead && !matchedProfile) {
       setSelectionState("missing");
@@ -590,7 +592,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
 
   useEffect(() => {
     if (salesSubmissionMode || !selectedLeadId) return;
-    const id = dealIdForLead(selectedLeadId);
+    const id = loadQualifiedLeads().find(lead => lead.id === selectedLeadId)?.dealNumber ?? dealIdForLead(selectedLeadId);
     const key = dealOutcomeStorageKey(id);
     const loadOutcome = () => {
       const saved = window.localStorage.getItem(key);
@@ -1454,7 +1456,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
             <Link href={saleBoardHref}>← Back to Sale Submission</Link>
           </ClientRegisterBack>}
           <section data-crm-hero className="crm-workspace-hero cp-hero">
-            <div><span>{leadStatus.toUpperCase()} · {salesSubmissionMode ? "SIGNED ORDER REVIEW" : leadBookedAt ? "MEETING BOOKED" : "CLIENT RECORD"}</span><h1>{salesSubmissionMode ? legalClientName || "Sale Submission" : clientName}</h1><p>{salesSubmissionMode ? "Legal Name from the source document · check the signed sale information before handover." : `${clientRecordId} · ${selectedLeadId}`}</p></div>
+            <div><span>{leadStatus.toUpperCase()} · {salesSubmissionMode ? "SIGNED ORDER REVIEW" : leadBookedAt ? "MEETING BOOKED" : "CLIENT RECORD"}</span><h1>{salesSubmissionMode ? legalClientName || "Sale Submission" : clientName}</h1><p>{salesSubmissionMode ? "Legal Name from the source document · check the signed sale information before handover." : `${clientRecordId} · ${selectedLeadNumber || selectedLeadId}`}</p></div>
           </section>
 
           {!salesSubmissionMode && <nav className="cp-client-actions" aria-label="Client actions">

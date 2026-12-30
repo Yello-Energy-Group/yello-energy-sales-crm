@@ -1,0 +1,43 @@
+type Kind = "L" | "D";
+
+export function allocationYear(at: string) {
+  return new Intl.DateTimeFormat("en-AU", { year: "numeric", timeZone: "Australia/Sydney" }).format(new Date(at));
+}
+
+// The prototype stores records on this device. Web Locks serialise reservations across tabs.
+// A record key can reclaim its reservation if its save is retried.
+export function reserveRepNumber(kind: Kind, recordKey: string, rep: string, at: string): Promise<string> {
+  if (!rep.trim() || rep === "Unassigned") throw new Error("Select a rep before assigning a number.");
+  return navigator.locks.request("yeg-sales-numbering", () => {
+    const storageKey = "yeg-sales-numbering-v1";
+    const ledger: { numbers: Record<string, string>; counters: Record<string, number> } =
+      JSON.parse(localStorage.getItem(storageKey) ?? '{"numbers":{},"counters":{}}');
+    const key = kind + ":" + recordKey;
+    if (ledger.numbers[key]) return ledger.numbers[key];
+    const year = allocationYear(at);
+    const group = JSON.stringify([rep, year, kind]);
+    const sequence = (ledger.counters[group] ?? 0) + 1;
+    const number = rep + "-" + year.slice(-2) + "-" + kind + String(sequence).padStart(4, "0");
+    ledger.numbers[key] = number;
+    ledger.counters[group] = sequence;
+    localStorage.setItem(storageKey, JSON.stringify(ledger));
+    return number;
+  });
+}
+
+export function annualLeadAllocations(
+  leads: readonly { id: string; leadOwner: string; leadCreationDate: string }[],
+  transfers: readonly { record: { id: string; kind: string }; assignedTo: string; at: string }[],
+  year: string,
+) {
+  const counts = new Map<string, Set<string>>();
+  function add(rep: string, id: string, at: string) {
+    if (!rep || rep === "Unassigned" || allocationYear(at) !== year) return;
+    const ids = counts.get(rep) ?? new Set<string>();
+    ids.add(id);
+    counts.set(rep, ids);
+  }
+  for (const lead of leads) add(lead.leadOwner, lead.id, lead.leadCreationDate);
+  for (const event of transfers) if (event.record.kind === "Lead") add(event.assignedTo, event.record.id, event.at);
+  return counts;
+}

@@ -7,6 +7,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { CLIENT_TYPE_LABEL, LEAD_TYPE_LABEL, clientTypes, getLeadSourceType, isSelfGeneratedLeadSource, selfGeneratedLeadTypes, SELF_GENERATED_LEAD_SOURCE, preferredContactMethods, resolveLeadPrerequisites, type LeadSummary } from "@/lib/leads/lead-management";
 import { contractSystemTypes } from "@/lib/product-system-groups.mjs";
 import { LocationField } from "./location-field";
+import { reserveRepNumber } from "@/lib/leads/rep-numbering";
 import { appendCreatedRepLead, appendLeadWorkEntry } from "@/lib/leads/rep-workspace-storage";
 import { previewRepName } from "@/lib/reactivation";
 import styles from "./lead-creation.module.css";
@@ -188,52 +189,59 @@ export default function LeadCreationPage() {
     if (formReady && !createdLeadId) setReviewOpen(true);
   };
 
-  const confirmLead = () => {
+  const savingLead = useRef(false);
+  const confirmLead = async () => {
     if (!reviewOpen || !prerequisites || !formReady || createdLeadId) return;
-    const createdAt = new Date();
-    const id = `LOCAL-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-    const lead: LeadSummary = {
-      id,
-      leadCost: 0,
-      leadOwner: repMode ? rep : "Unassigned",
-      leadStatus: "New Lead",
-      leadType: form.leadType,
-      ...prerequisites,
-      leadSource: form.leadSource,
-      clientName: form.clientName.trim(),
-      location: [form.location.trim(), form.suburb.trim(), form.postcode.trim()].filter(Boolean).join(", "),
-      streetAddress: form.location.trim() || undefined,
-      suburb: form.suburb.trim() || undefined,
-      postcode: form.postcode.trim() || undefined,
-      ...(form.siteType === "Commercial" && {
-        companyName: form.companyName.trim() || undefined,
-        businessName: form.businessName.trim() || undefined,
-        position: form.position || undefined,
-        abn: form.abn.trim() || undefined,
-      }),
-      appointmentType: form.appointmentType,
-      leadCreationDate: createdAt.toISOString(),
-      bookDateTime: form.appointmentTimeDate ? new Date(form.appointmentTimeDate).toISOString() : undefined,
-      leadNotes: form.leadNotes.trim(),
-      month: new Intl.DateTimeFormat("en-AU", { month: "long", timeZone: "Australia/Sydney" }).format(createdAt),
-      year: Number(new Intl.DateTimeFormat("en-AU", { year: "numeric", timeZone: "Australia/Sydney" }).format(createdAt)),
-      lastActivity: "Lead created",
-      lastUpdatedAt: createdAt.toISOString(),
-      nextAction: "Contact the client",
-      contact: form.contact1.trim(),
-      email: form.email1.trim() || undefined,
-      contact2: form.contact2.trim() || undefined,
-      email2: form.email2.trim() || undefined,
-      preferredContactMethod: preferredContactMethods.find(method => method === form.preferredContactMethod),
-      billAmount: form.billAmount ? Number(form.billAmount) : undefined,
-      documentsGiven: files.length,
-      documentNames: files.map(file => file.name),
-    };
-    appendCreatedRepLead(lead);
-    appendLeadWorkEntry({ id: crypto.randomUUID(), leadId: id, createdAt: createdAt.toISOString(), kind: "Created", actor: repMode ? rep : "Management", detail: `Lead created by ${repMode ? rep : "Management"} · ${form.leadSource} · ${prerequisites.leadRelationship}` });
-    reviewDialog.current?.close();
-    setCreatedLeadId(id);
-    setSubmitted(true);
+    if (savingLead.current) return;
+    savingLead.current = true;
+    try {
+      const createdAt = new Date();
+      const key = crypto.randomUUID();
+      const id = repMode ? await reserveRepNumber("L", key, rep, createdAt.toISOString()) : "LOCAL-" + key;
+      const lead: LeadSummary = {
+        id,
+        leadCost: 0,
+        leadOwner: repMode ? rep : "Unassigned",
+        leadStatus: "New Lead",
+        leadType: form.leadType,
+        ...prerequisites,
+        leadSource: form.leadSource,
+        clientName: form.clientName.trim(),
+        location: [form.location.trim(), form.suburb.trim(), form.postcode.trim()].filter(Boolean).join(", "),
+        streetAddress: form.location.trim() || undefined,
+        suburb: form.suburb.trim() || undefined,
+        postcode: form.postcode.trim() || undefined,
+        ...(form.siteType === "Commercial" && {
+          companyName: form.companyName.trim() || undefined,
+          businessName: form.businessName.trim() || undefined,
+          position: form.position || undefined,
+          abn: form.abn.trim() || undefined,
+        }),
+        appointmentType: form.appointmentType,
+        leadCreationDate: createdAt.toISOString(),
+        bookDateTime: form.appointmentTimeDate ? new Date(form.appointmentTimeDate).toISOString() : undefined,
+        leadNotes: form.leadNotes.trim(),
+        month: new Intl.DateTimeFormat("en-AU", { month: "long", timeZone: "Australia/Sydney" }).format(createdAt),
+        year: Number(new Intl.DateTimeFormat("en-AU", { year: "numeric", timeZone: "Australia/Sydney" }).format(createdAt)),
+        lastActivity: "Lead created",
+        lastUpdatedAt: createdAt.toISOString(),
+        nextAction: "Contact the client",
+        contact: form.contact1.trim(),
+        email: form.email1.trim() || undefined,
+        contact2: form.contact2.trim() || undefined,
+        email2: form.email2.trim() || undefined,
+        preferredContactMethod: preferredContactMethods.find(method => method === form.preferredContactMethod),
+        billAmount: form.billAmount ? Number(form.billAmount) : undefined,
+        documentsGiven: files.length,
+        documentNames: files.map(file => file.name),
+      };
+      appendCreatedRepLead(lead);
+      appendLeadWorkEntry({ id: crypto.randomUUID(), leadId: id, createdAt: createdAt.toISOString(), kind: "Created", actor: repMode ? rep : "Management", detail: `Lead created by ${repMode ? rep : "Management"} · ${form.leadSource} · ${prerequisites.leadRelationship}` });
+      reviewDialog.current?.close();
+      setCreatedLeadId(id);
+      setSubmitted(true);
+    } catch { setFileError("Could not save the lead on this device. Please retry."); reviewDialog.current?.close(); }
+    finally { savingLead.current = false; }
   };
 
   return (
@@ -378,10 +386,10 @@ export default function LeadCreationPage() {
                 {repMode && <div className={styles.success}><b>✓</b><div><strong>This lead will be allocated to {rep} automatically.</strong><span>Rep-created leads use Self Generated as their Lead Source. Lead Owner is assigned by the system and cannot be changed here.</span></div></div>}
 
                 {attempted && !formReady && <div className={styles.formError}>Complete the required fields and fix any errors.</div>}
-                {submitted && <div className={styles.success}><b>✓</b><div><strong>{`Lead created for review · ${createdLeadId}`}</strong><span>{repMode ? <>This lead now appears in your Lead Management on this device. <Link href={`/rep-leads?${new URLSearchParams({ rep, leadId: createdLeadId })}`}>Open in Lead Management →</Link> Shared CRM saving and file uploads are still pending connection.</> : <>Saved on this device. The Admin and Manager inboxes show this lead. Saving to the live CRM will be connected after approval. In the live CRM, the number stays fixed while PL changes to NL, AL, DEAL or DC. <Link href={`/reactivation?leadId=${encodeURIComponent(createdLeadId)}`}>Allocate the lead →</Link></>}</span></div></div>}
+                {submitted && <div className={styles.success}><b>✓</b><div><strong>{`Lead created for review · ${repMode ? createdLeadId : "Awaiting allocation"}`}</strong><span>{repMode ? <>This lead now appears in your Lead Management on this device. <Link href={`/rep-leads?${new URLSearchParams({ rep, leadId: createdLeadId })}`}>Open in Lead Management →</Link> Shared CRM saving and file uploads are still pending connection.</> : <>Saved on this device. The Admin and Manager inboxes show this lead. Saving to the live CRM will be connected after approval. The rep lead number is issued on allocation. <Link href={`/reactivation?leadId=${encodeURIComponent(createdLeadId)}`}>Allocate the lead →</Link></>}</span></div></div>}
 
                 <div className={styles.actions}>
-                  <div className={styles.leadId}><span>Lead ID</span><strong>{createdLeadId || "Assigned on creation"}</strong></div>
+                  <div className={styles.leadId}><span>Lead ID</span><strong>{repMode ? createdLeadId || "Assigned on creation" : "Assigned on allocation"}</strong></div>
                   <button type="button" className={styles.secondary} onClick={() => { setForm(initialForm); setAttempted(false); setSubmitted(false); setCreatedLeadId(""); setFiles([]); setFileError(""); }}>Clear</button>
                   <button type="submit" className={styles.primary} disabled={Boolean(createdLeadId) || submitted}>Review Lead <b>→</b></button>
                 </div>

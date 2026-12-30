@@ -73,10 +73,10 @@ assert.ok(source.includes('normalized.includes(firstName)'), "Files must contain
 assert.ok(source.includes('normalized.includes("bill") || normalized.includes("meter")'), "Files must be restricted to bill or meter naming");
 assert.ok(source.includes('createdLeadId || "Assigned on creation"'), "Lead ID should identify a record only after creation");
 assert.ok(source.includes("Lead ID"), "The automatic lead reference must appear beside the form actions");
-assert.ok(source.includes("the number stays fixed while PL changes to NL, AL, DEAL or DC"), "The UI must explain the approved journey-reference rule");
+assert.ok(source.includes("The rep lead number is issued on allocation."), "The UI must explain allocation numbering");
 for (const stage of ["PL", "NL", "AL", "DEAL", "DC"]) {
   assert.ok(referenceSource.includes(` ${stage}:`), `Missing lead journey stage: ${stage}`);
 }
-assert.ok(referenceSource.includes('padStart(6, "0")'), "Lead sequence must use one consistent six-digit display");
+assert.ok(referenceSource.includes('padStart(6, "0")'), "Legacy stage references must remain compatible");
 
 console.log("Lead Creation field contract validated.");

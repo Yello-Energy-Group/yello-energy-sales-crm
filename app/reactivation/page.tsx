@@ -29,7 +29,7 @@ function readRecords(events: ReactivationEvent[]): ReactivationRecord[] {
   const workspace = loadRepWorkspace();
   const leads = loadCreatedRepLeads().map((lead): ReactivationRecord => {
     const current = applyLeadReactivation({ ...lead, ...workspace[lead.id] }, events);
-    return { kind: "Lead", id: current.id, client: current.clientName, owner: current.leadOwner, stage: current.leadStatus, createdAt: current.leadCreationDate };
+    return { kind: "Lead", leadNumber: current.leadNumber, id: current.id, client: current.clientName, owner: current.leadOwner, stage: current.leadStatus, createdAt: current.leadCreationDate };
   });
   const deals = loadPreviewDeals(loadQualifiedLeads(), events).map((deal): ReactivationRecord => ({
     kind: "Deal", id: deal.id, client: deal.client, owner: deal.rep, stage: deal.stage, createdAt: deal.createdAt,
@@ -52,7 +52,7 @@ function matchesFilters(record: ReactivationRecord, { kind, status, owner, query
   return fitsRegisterPeriod(record.createdAt, month, year) && (kind === "All" || record.kind === kind) &&
     (status === "All" || record.stage === status) &&
     (owner === "All" || record.owner === owner) &&
-    (record.client + " " + record.id).toLowerCase().includes(query.trim().toLowerCase());
+    (record.client + " " + (record.leadNumber ?? record.id)).toLowerCase().includes(query.trim().toLowerCase());
 }
 
 function linkedFollowUp(record: ReactivationRecord, events: ReactivationEvent[]) {
@@ -172,7 +172,7 @@ export default function ReactivationPage() {
     });
   }
 
-  function assign(event: FormEvent<HTMLFormElement>) {
+  async function assign(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected) return;
     try {
@@ -187,7 +187,7 @@ export default function ReactivationPage() {
       const timed = contactDue && !contactDateOnly ? sydneyContactTime(contactDue) : undefined;
       if (timed !== undefined && !Number.isFinite(timed)) throw new Error("Enter a valid Sydney contact time.");
       const due = timed === undefined ? contactDue || undefined : new Date(timed).toISOString();
-      const saved = allocateForReactivation(current, rep, note, due);
+      const saved = await allocateForReactivation(current, rep, note, due);
       const updated = loadReactivationEvents();
       setRecords(readRecords(updated));
       setEvents(updated);
@@ -211,7 +211,7 @@ export default function ReactivationPage() {
           <div><h1>Reactivation</h1><p>Find an old lead or deal and give it to a rep to follow up.</p></div>
 
         </header>
-        {lastSaved && <p className={styles.saved} role="status">Assigned {lastSaved.resultId} to {lastSaved.assignedTo}. <Link href={repHref(lastSaved)}>Open in {lastSaved.assignedTo}’s rep view →</Link></p>}
+        {lastSaved && <p className={styles.saved} role="status">Assigned {lastSaved.leadNumber ?? lastSaved.resultId} to {lastSaved.assignedTo}. <Link href={repHref(lastSaved)}>Open in {lastSaved.assignedTo}’s rep view →</Link></p>}
         <div className={styles.grid}>
           <section className={styles.panel} aria-labelledby="records-heading">
             <h2 id="records-heading">Leads and deals</h2>
@@ -228,7 +228,7 @@ export default function ReactivationPage() {
                 <thead><tr><th scope="col">Client Name</th><th scope="col">Type</th><th scope="col">Stage</th><th scope="col">Rep Name</th></tr></thead>
                 <tbody>{visible.map((record) => (
                   <tr key={recordKey(record)} className={selection === recordKey(record) ? styles.selected : undefined}>
-                    <td><button type="button" className="crm-record-name" onClick={() => selectRecord(record)}>{record.client}</button><small>{record.id}</small></td><td>{record.kind}</td><td>{record.stage}</td><td>{record.owner || "Unassigned"}</td>
+                    <td><button type="button" className="crm-record-name" onClick={() => selectRecord(record)}>{record.client}</button><small>{record.leadNumber ?? record.id}</small></td><td>{record.kind}</td><td>{record.stage}</td><td>{record.owner || "Unassigned"}</td>
                   </tr>
                 ))}
                 {!visible.length && <tr><td colSpan={4}>No matching records.</td></tr>}</tbody>
@@ -240,7 +240,7 @@ export default function ReactivationPage() {
             <h2 id="assignment-heading">Assign to a rep</h2>
             {selected ? (
               <>
-                <p className={styles.client}><strong>{selected.client}</strong><small>{selected.id} · {selected.stage} · {selected.owner || "Unassigned"}</small></p>
+                <p className={styles.client}><strong>{selected.client}</strong><small>{selected.leadNumber ?? selected.id} · {selected.stage} · {selected.owner || "Unassigned"}</small></p>
                 {existingFollowUp ? <p>Follow-up deal {existingFollowUp} already exists. Select it from the list to assign it again.</p> : (
                   <form className={styles.form} onSubmit={assign}>
                     <p>{action === "New Deal" ? "Create a linked follow-up deal and keep the original sale closed." : action === "Reopen" ? "Reopen this record and keep its previous notes and outcome in history." : "Keep the current stage and change who owns the record."}</p>
@@ -267,7 +267,7 @@ export default function ReactivationPage() {
                 <tbody>{events.map((event, index) => (
                   <tr key={`${event.at}:${event.resultId}:${index}`}>
                     <td>{dateTime.format(new Date(event.at))}</td>
-                    <td><strong>{event.record.client}</strong><small>{event.record.id}</small></td>
+                    <td><strong>{event.record.client}</strong><small>{event.leadNumber ?? event.record.leadNumber ?? event.record.id}</small></td>
                     <td>{event.record.stage}</td>
                     <td>{event.action} · {event.record.owner || "Unassigned"} → {event.assignedTo}<small>{event.resultId !== event.record.id && event.resultId}</small></td>
                     <td>{event.note}</td>
