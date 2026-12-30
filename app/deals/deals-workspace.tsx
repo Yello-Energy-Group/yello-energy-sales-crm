@@ -14,6 +14,8 @@ import { calculateAverageUsageRate, calculateFullSiteUsage } from "@/lib/assessm
 import { saleSubmissionHref } from "@/lib/client-register";
 import { dealNurtureReasons, dealOutcomeFromStage, dealOutcomeStorageKey, dealStatusLabel, dealStatuses, dealStatusWithReason, type DealNurtureReason, type DealStatus } from "@/lib/deal-outcome";
 import { assessmentProposalPages, getProposalTemplate, proposalTemplates } from "@/lib/proposal-templates";
+import { hostedReview } from "@/lib/hosting/profile";
+import { seedJackLocalDeals } from "@/lib/leads/jack-local-deals";
 import { loadCreatedRepLeads, loadQualifiedLeads, loadRepWorkspace } from "@/lib/leads/rep-workspace-storage";
 import { resolveFoundation, readSavedProfiles, clientProfileStorageKey, type FoundationProfile } from "@/lib/client-foundation";
 import { type AssessmentType, type Deal, type DealStage } from "@/lib/preview-deals";
@@ -125,14 +127,23 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
   const [stageMessage, setStageMessage] = useState("");
   const [pendingStage, setPendingStage] = useState<{ deal: Deal; status: DealStatus } | null>(null);
   useEffect(() => {
-    const current = readDealRows();
-    const requested = current.find((deal) => deal.id === requestedDealId && (initialView === "management" || deal.rep === repName));
-    const nextDeal = requested ?? current.find((deal) => initialView === "management" || deal.rep === repName);
-    setDealRows(current);
-    setSelected(nextDeal);
-    if (requestedWorkspace === "assessment") setPage("assessment");
-    else if (requestedWorkspace === "queue" && !requested) setPage("queue");
-    else setPage(requestedWorkspace === "performance" || !requested ? "summary" : "space");
+    let active = true;
+    async function initialise() {
+      if (process.env.NODE_ENV === "development" && !hostedReview && repName === "Jack" && ["localhost", "127.0.0.1"].includes(window.location.hostname)) {
+        await seedJackLocalDeals();
+      }
+      if (!active) return;
+      const current = readDealRows();
+      const requested = current.find((deal) => deal.id === requestedDealId && (initialView === "management" || deal.rep === repName));
+      const nextDeal = requested ?? current.find((deal) => initialView === "management" || deal.rep === repName);
+      setDealRows(current);
+      setSelected(nextDeal);
+      if (requestedWorkspace === "assessment") setPage("assessment");
+      else if (requestedWorkspace === "queue" && !requested) setPage("queue");
+      else setPage(requestedWorkspace === "performance" || !requested ? "summary" : "space");
+    }
+    void initialise();
+    return () => { active = false; };
   }, [initialView, repName, requestedDealId, requestedWorkspace]);
   const [proposalReview, setProposalReview] = useState<ProposalReviewData | null>(null);
   useEffect(() => {
