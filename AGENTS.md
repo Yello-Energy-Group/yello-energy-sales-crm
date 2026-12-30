@@ -146,7 +146,7 @@ Use the Work Management [shared visual rules](https://github.com/Yello-Energy-Gr
 10. Use the same visible field label wherever the same data field appears. Preserve distinctions between different data fields, such as Preferred Name and Legal Name.
 11. Apply the shared CRM rules to every workspace and role.
 12. Use the shared CRM hero dimensions and responsive spacing.
-13. Use white text throughout CRM hero banners. Choose a background with adequate contrast.
+13. Use white text on dark CRM hero banners. Use the Work CRM dark text on Company Yellow, Projects Orange and Job Schedule Orange banners for contrast.
 14. Keep workbook references and demonstration or sample records out of the live CRM. Show a clear empty state when operational data is unavailable.
 15. Show rep initials or identity icons only at the bottom of the sidebar.
 16. Provide Month and Year filters on date-based register searches with All Months and All Years. Offer calendar years through five years ahead in Australia/Sydney and retain years already present in the data.

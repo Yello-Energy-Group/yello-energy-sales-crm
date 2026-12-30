@@ -12,12 +12,12 @@
   padding: var(--crm-hero-padding) !important;
   border-radius: 12px !important;
   align-content: center !important;
-  color: #fff !important;
-  background: linear-gradient(115deg, var(--team-deep, #102b45), var(--team-primary, #15566a)) !important;
+  color: var(--team-banner-ink, #fff) !important;
+  background: var(--team-banner, linear-gradient(115deg, #102b45, #15566a)) !important;
 }
 
 .crm-workspace-hero[data-crm-hero] :is(h1, h2, h3, p, span, strong, small, b, a, button, label, mark) {
-  color: #fff !important;
+  color: var(--team-banner-ink, #fff) !important;
 }
 
 .crm-workspace-hero[data-crm-hero] h1 {
@@ -28,7 +28,7 @@
 .crm-workspace-hero[data-crm-hero] p { margin-block: 4px !important; }
 .crm-workspace-hero[data-crm-hero] mark { background: transparent; }
 .crm-workspace-hero[data-crm-hero] :is(a, button) {
-  background: color-mix(in srgb, black 22%, transparent) !important;
+  background: color-mix(in srgb, var(--team-banner-ink, white) 10%, transparent) !important;
   border-color: #ffffff80 !important;
 }
 @media (max-width: 900px) {

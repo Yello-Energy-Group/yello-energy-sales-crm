@@ -166,10 +166,19 @@ body[data-crm-theme]:has(.crm-view-rep) .cp-profile-theme .cp-register-table the
   .crm-theme-picker { display: none !important; }
 }
 
-/* Work Management's Yello accent uses the dark companion colour for white banner text. */
-body[data-crm-theme="yello"] .crm-workspace-hero[data-crm-hero] {
-  box-shadow: inset 0 4px var(--team-bright) !important;
+
+/* Banners use the Work CRM department and System Job Schedule palettes. */
+body:is([data-crm-theme="systems"], [data-crm-theme="accounts"], [data-crm-theme="admin"]) {
+  --team-banner: linear-gradient(112deg, var(--team-primary), color-mix(in srgb, var(--team-primary) 74%, var(--team-bright)));
 }
-body[data-crm-theme="yello"] .crm-theme-picker select {
-  border-inline-start: 4px solid var(--team-bright);
+body[data-crm-theme="company"] {
+  --team-banner: linear-gradient(112deg, #ffd000 0%, #fff02e 58%, #fff895 100%);
+  --team-banner-ink: #2d2200;
+}
+body:is([data-crm-theme="projects"], [data-crm-theme="original-orange"]) {
+  --team-banner: linear-gradient(112deg, #ff7200, #ff9d34);
+  --team-banner-ink: #301400;
+}
+body:is([data-crm-theme="graphite"], [data-crm-theme="ocean"], [data-crm-theme="plum"]) {
+  --team-banner: linear-gradient(112deg, var(--team-deep), var(--team-primary) 48%, color-mix(in srgb, var(--team-primary) 82%, var(--team-bright)) 57%, var(--team-deep));
 }

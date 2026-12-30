@@ -1,17 +1,20 @@
 export const crmThemes = [
-  { id: "projects", label: "Vitality", primary: "#a9420b", deep: "#64250e", bright: "#ffc58c", canvas: "#faf4ef" },
-  { id: "systems", label: "Stillness", primary: "#08646d", deep: "#07383e", bright: "#87e1dc", canvas: "#edf7f6" },
-  { id: "admin", label: "Clarity", primary: "#245691", deep: "#172f52", bright: "#a5c9f7", canvas: "#eff5fb" },
-  { id: "company", label: "Abundance", primary: "#77530b", deep: "#473207", bright: "#ffdc75", canvas: "#fbf6e7" },
-  { id: "accounts", label: "Grounding", primary: "#236544", deep: "#123c29", bright: "#a5e1b6", canvas: "#eef7ee" },
-  { id: "plum", label: "Intuition", primary: "#70406e", deep: "#432540", bright: "#e2b2df", canvas: "#f7eff7" },
-  { id: "indigo", label: "Wisdom", primary: "#4b4e9d", deep: "#2e315f", bright: "#bec2ff", canvas: "#f2f1fb" },
-  { id: "rose", label: "Compassion", primary: "#943e63", deep: "#582039", bright: "#ffc2da", canvas: "#fbf0f4" },
-  { id: "ocean", label: "Flow", primary: "#11688b", deep: "#093b54", bright: "#a2def4", canvas: "#edf7fb" },
-  { id: "graphite", label: "Balance", primary: "#4d5864", deep: "#252e38", bright: "#c7d2df", canvas: "#f1f3f5" },
-  { id: "original-orange", label: "Awakening", primary: "#a63d00", deep: "#6c2607", bright: "#ffad56", canvas: "#fff4e6" },
-  { id: "yello", label: "Yello", primary: "#554000", deep: "#2d2200", bright: "#ffd000", canvas: "#fffbe5" },
-  { id: "rich-red", label: "Courage", primary: "#db363a", deep: "#ad2925", bright: "#ffc4b8", canvas: "#fff4f2" },
+  { id: "projects", label: "Projects Orange", primary: "#853600", deep: "#64250e", bright: "#ff7200", canvas: "#fff0e4" },
+  { id: "company", label: "Company Yellow", primary: "#554000", deep: "#2d2200", bright: "#ffd000", canvas: "#fffae0" },
+  { id: "systems", label: "Systems Teal", primary: "#004856", deep: "#003541", bright: "#39f5ff", canvas: "#e7feff" },
+  { id: "admin", label: "Admin Blue", primary: "#17388c", deep: "#112863", bright: "#77a6ff", canvas: "#eff4ff" },
+  { id: "accounts", label: "Accounts Green", primary: "#075039", deep: "#053c2b", bright: "#78ff9c", canvas: "#effff3" },
+  { id: "original-orange", label: "Job Schedule Orange", primary: "#853600", deep: "#301400", bright: "#ff7200", canvas: "#fff3e6" },
+  { id: "rich-red", label: "Schedule Red", primary: "#921f36", deep: "#661626", bright: "#ebafba", canvas: "#fff1f3" },
+  { id: "graphite", label: "Brushed Titanium", primary: "#495765", deep: "#293541", bright: "#b7c3cf", canvas: "#f1f4f6" },
+  { id: "ocean", label: "Midnight Sapphire", primary: "#184e76", deep: "#102a49", bright: "#91b9d5", canvas: "#eff4f8" },
+  { id: "plum", label: "Smoked Amethyst", primary: "#624765", deep: "#362b42", bright: "#c2abca", canvas: "#f6f1f6" },
 ] as const;
 
 export type CrmTheme = typeof crmThemes[number];
+
+export function savedCrmTheme(id: unknown) {
+  const replacements: Record<string, string> = { yello: "company", indigo: "admin", rose: "plum" };
+  if (typeof id !== "string") return undefined;
+  return crmThemes.find(theme => theme.id === (replacements[id] ?? id));
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { crmThemes, type CrmTheme } from "../lib/crm-themes";
+import { crmThemes, savedCrmTheme, type CrmTheme } from "../lib/crm-themes";
 
 const preferenceKey = "yeg-sales-crm-colour-theme";
 const defaultTheme = crmThemes[0];
@@ -14,7 +14,7 @@ const ThemeContext = createContext<{
 function storedTheme() {
   try {
     const saved = localStorage.getItem(preferenceKey);
-    const chosen = crmThemes.find(theme => theme.id === saved);
+    const chosen = savedCrmTheme(saved);
     if (chosen) return chosen;
     const legacyDashboard = localStorage.getItem("yeg-rep-dashboard-theme:Jack");
     let previousCentral: unknown;
@@ -22,8 +22,8 @@ function storedTheme() {
       const sections = JSON.parse(localStorage.getItem("yeg-sales-crm-section-themes") ?? "null");
       previousCentral = sections?.central;
     } catch { /* A malformed legacy setting does not affect the global palette. */ }
-    return crmThemes.find(theme => theme.id === previousCentral) ??
-      crmThemes.find(theme => theme.id === legacyDashboard) ?? defaultTheme;
+    return savedCrmTheme(previousCentral) ??
+      savedCrmTheme(legacyDashboard) ?? defaultTheme;
   } catch {
     return defaultTheme;
   }
