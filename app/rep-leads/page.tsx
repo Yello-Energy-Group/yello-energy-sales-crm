@@ -8,7 +8,7 @@ import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { registerMonths, registerYears, sydneyRecordDate } from "@/lib/register-period";
 import { prospectRegisterStatus } from "@/lib/client-register";
 import { buildLeadWorkQueue, workQueueSections, type WorkQueueEntry } from "@/lib/leads/lead-management";
-import { CLIENT_TYPE_LABEL, LEAD_TYPE_LABEL, clientTypes, getLeadSourceType, resolveLeadPrerequisites } from "@/lib/leads/lead-management";
+import { LEAD_TYPE_LABEL, clientTypes, getLeadSourceType, resolveLeadPrerequisites } from "@/lib/leads/lead-management";
 
 import Image from "next/image";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
@@ -100,7 +100,6 @@ export default function RepLeadViewPage() {
   const [signedInRep, setSignedInRep] = useState(defaultPreviewRep);
   const [query, setQuery] = useState("");
   const [clientType, setClientType] = useState<LeadSiteType | "">("");
-  const [draftClientType, setDraftClientType] = useState<LeadSiteType | "">("");
   const [needsAttention, setNeedsAttention] = useState(false);
   const [openQueuePanel, setOpenQueuePanel] = useState<typeof missedPanel | typeof pendingActionsPanel | typeof completedActionsPanel | null>(null);
   const [queueCategory, setQueueCategory] = useState<QueueCategory | null>(null);
@@ -309,7 +308,6 @@ export default function RepLeadViewPage() {
     if (monthPicker.current) monthPicker.current.open = false;
     applyLeadFilters(() => {
       setAppliedQuery(query);
-      setClientType(draftClientType);
       setMonths(draftMonths);
       setYear(draftYear);
     });
@@ -318,7 +316,6 @@ export default function RepLeadViewPage() {
   const clearFilters = () => {
     if (monthPicker.current) monthPicker.current.open = false;
     setQuery("");
-    setDraftClientType("");
     setDraftMonths(allMonths);
     setDraftYear("");
     applyLeadFilters(() => {
@@ -643,7 +640,6 @@ export default function RepLeadViewPage() {
                 {clientTypes.map((type) => <button key={type} type="button" aria-pressed={clientType === type} onClick={() => applyLeadFilters(() => {
                   const next = clientType === type ? "" : type;
                   setClientType(next);
-                  setDraftClientType(next);
                 })}><span>{type}</span><strong>{clientTypeCounts[type]}</strong></button>)}
               </div>
             </div>
@@ -663,7 +659,6 @@ export default function RepLeadViewPage() {
                 </details>
               </div>
               <label><span>Year</span><select value={draftYear} onChange={(event) => setDraftYear(event.target.value)}><option value="">All Years</option>{registerYears(myLeads.map(lead => lead.leadCreationDate)).map((option) => <option key={option}>{option}</option>)}</select></label>
-              <label><span>{CLIENT_TYPE_LABEL}</span><select value={draftClientType} onChange={(event) => setDraftClientType(event.target.value as LeadSiteType | "")}><option value="">All client types</option>{clientTypes.map((type) => <option key={type}>{type}</option>)}</select></label>
               <button type="submit" className={styles.searchButton} disabled={!draftMonths.length}>Submit</button>
               <button type="button" className={base.clearButton} onClick={clearFilters}>Clear</button>
             </form>
@@ -735,8 +730,8 @@ export default function RepLeadViewPage() {
                 <span role="cell"><span className={styles.leadStatusBadge}>{prospectStatusLabel(lead.leadStatus)}</span></span>
                 <span role="cell"><span className={styles.leadSourceBadge} title={lead.leadSource}>{lead.leadSource}</span></span>
                 <span role="cell"><span className={styles.leadSourceBadge}>{getLeadSourceType(lead.leadSource, lead.leadRelationship) ?? "Not recorded"}</span></span>
-                <span role="cell"><time className={styles.leadDate}>{fullDateTime.format(new Date(lead.leadCreationDate))}</time></span>
-                <div role="cell">{latestUpdate.missed ? <span className={`${styles.leadDate} ${styles.latestMissed}`}>Missed contact time</span> : <time className={styles.leadDate}>{fullDateTime.format(new Date(latestUpdate.at))}</time>}</div>
+                <span role="cell"><time className={styles.leadDate} title={fullDateTime.format(new Date(lead.leadCreationDate))}>{fullDateTime.format(new Date(lead.leadCreationDate))}</time></span>
+                <div role="cell">{latestUpdate.missed ? <span className={`${styles.leadDate} ${styles.latestMissed}`}>Missed contact time</span> : <time className={styles.leadDate} title={fullDateTime.format(new Date(latestUpdate.at))}>{fullDateTime.format(new Date(latestUpdate.at))}</time>}</div>
               </article>})}
               {!filteredLeads.length && <div className={base.emptyState}><strong>No leads match this search.</strong><span>Clear the filters and try again.</span></div>}
             </CrmScrollArea></section>}
