@@ -8,7 +8,7 @@ import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { registerMonths, registerYears, sydneyRecordDate } from "@/lib/register-period";
 import { prospectRegisterStatus } from "@/lib/client-register";
 import { buildLeadWorkQueue, workQueueSections, type WorkQueueEntry } from "@/lib/leads/lead-management";
-import { LEAD_TYPE_LABEL, clientTypes, getLeadSourceType, resolveLeadPrerequisites } from "@/lib/leads/lead-management";
+import { CLIENT_TYPE_LABEL, LEAD_TYPE_LABEL, clientTypes, getLeadSourceType, resolveLeadPrerequisites } from "@/lib/leads/lead-management";
 
 import Image from "next/image";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
