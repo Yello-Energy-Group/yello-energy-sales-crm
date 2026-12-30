@@ -267,11 +267,12 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
     setPendingStage({ deal, status });
   };
 
+  const workspaceTabs = <nav className={styles.dealTabs} aria-label="Deal workspace pages">{tabs.map((tab) => <button aria-current={page === tab.key ? "page" : undefined} key={tab.key} disabled={!selected && tab.key !== "summary"} className={page === tab.key ? styles.activeTab : ""} onClick={() => changePage(tab.key)}><i>{tab.number}</i><span>{tab.label}</span></button>)}</nav>;
+
   return <main className={styles.app} data-rep={view === "rep" ? repName : undefined}>
     <aside className={styles.sidebar}><div className={styles.logo}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div><CrmSidebarNav active={view === "rep" && page === "assessment" ? "site-assessment" : "deals"} view={view} previewRep={repName} /></aside>
     <section className={styles.workspace}>
       <header className={styles.topbar}><div><span>SALES MATRIX</span><strong>{page === "assessment" ? "Site Assessment" : page === "space" ? "Deal Space" : "Deal Management"}</strong></div><div className={styles.switch}><button className={view === "rep" ? styles.active : ""} onClick={() => changeView("rep")}>Rep view</button><button className={view === "management" ? styles.active : ""} onClick={() => changeView("management")}>Management</button></div></header>
-      {!front && <nav className={styles.dealTabs} aria-label="Deal workspace pages">{tabs.map((tab) => <button key={tab.key} disabled={!selected && tab.key !== "summary"} className={page === tab.key ? styles.activeTab : ""} onClick={() => changePage(tab.key)}><i>{tab.number}</i><span>{tab.label}</span></button>)}</nav>}
       <div className={styles.content}>
         {stageMessage && <p role="status">{stageMessage}</p>}
         <ClientRegisterBack token={registerReturn}>
@@ -290,6 +291,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
         ) : page === "assessment" && selected ? null : (
           <section data-crm-hero className={`crm-workspace-hero ${styles.hero}`}><div><h1>{front ? "Deal Management" : page === "assessment" ? "Site Assessment" : selected?.client ?? "No assigned deals"}</h1>{!front && selected && <p>{selected.displayNumber ?? selected.id} · {selected.system} · {dealStatusLabel(selected.stage)}</p>}</div></section>
         )}
+        {!front && !(page === "assessment" && selected) && workspaceTabs}
         {page === "assessment" && !selected && <p role="status">No deals are assigned to this rep yet. A deal must be assigned before you can start a site assessment.</p>}
         {page === "summary" && performance && <section id="sales-performance" className={styles.salesMetrics} aria-label="Sales performance">
           <header><h2>{view === "management" ? "Team sales" : repName + "’s sales"}</h2><span>Target month · {monthLabel}</span></header>
@@ -351,7 +353,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
         {page === "summary" && <DealsSummary deals={registerDeals} onOpen={openDeal} />}
         {page === "queue" && <DealWorkQueue deals={visibleDeals} management={view === "management"} onOpen={openDeal} />}
         {(page === "space" || page === "workspace" || page === "conversation") && selected && <DealSpace key={selected.id} deal={selected} management={view === "management"} onStatusChange={status => changeStatus(selected.id, status)} />}
-        {page === "assessment" && selected && <Assessment key={selected.id} deals={visibleDeals} onSelect={setSelected} deal={selected} management={view === "management"} onNavigate={changePage} admitSelection={admitSelection} />}
+        {page === "assessment" && selected && <Assessment workspaceTabs={workspaceTabs} key={selected.id} deals={visibleDeals} onSelect={setSelected} deal={selected} management={view === "management"} onNavigate={changePage} admitSelection={admitSelection} />}
         {page === "proposal" && selected && <Proposal deal={selected} onNavigate={changePage} onGenerate={proposal => {
           const entry = { at: new Date().toISOString(), prices: proposal.options.map(option => option.price) };
           const previous = readProposalLog(selected.id);
@@ -554,6 +556,7 @@ function ConversationSummary({ deal, onNavigate }: { deal:Deal; onNavigate:(page
 type DealNote = { id:number; when:string; type:string; text:string; next:string; private:boolean };
 
 function DealSpace({ deal, management, onStatusChange }: { deal: DealRegisterRow; management: boolean; onStatusChange: (status: DealStatus) => void }) {
+  const [section, setSection] = useState<"snapshot" | "work">("work");
   const noteTypes = ["Call / Conversation", "Email, SMS or WhatsApp", "Client Request", "Objection / Reason", "Follow-Up", "Timeframe", "Private Rep Note"];
   const [noteType, setNoteType] = useState(noteTypes[0]);
   const [note, setNote] = useState("");
@@ -634,24 +637,38 @@ function DealSpace({ deal, management, onStatusChange }: { deal: DealRegisterRow
   }, [deal.id, deal.rep, management]);
   const changes = saved.filter(item => !management || item.type !== "Private Rep Note").flatMap(item => (item.changes || []).map((change, index) => ({id:item.id + "-" + index, at:change.at, when:dealLogTime.format(new Date(change.at)), type:change.done ? "Task completed" : "Task reopened", text:item.action, next:"", private:item.type === "Private Rep Note"})));
   const recent = [...entries.filter(entry => "at" in entry), ...changes].sort((a,b) => b.at.localeCompare(a.at));
-  const activityEntries = management ? [...recent, ...assignmentHistory, ...entries.filter((entry) => typeof entry.id === "number")]
-    : recent.filter(entry => saved.some(item => item.id === entry.id && item.note.trim() && !item.calendar && !item.reminder));
+  const activityEntries = [...recent, ...assignmentHistory];
+  const noteEntries = entries.filter(entry => saved.some(item => item.id === entry.id && item.note.trim() && !item.calendar && !item.reminder));
   const nurtureReason = deal.stage === "Timeframe" || deal.stage === "No Response" ? deal.stage : null;
   return <section className={styles.dealSpace}>
+    <div className={styles.recordSwitch} role="group" aria-label="Deal record">
+      <button type="button" aria-pressed={section === "snapshot"} onClick={() => setSection("snapshot")}>Client Snapshot</button>
+      <button type="button" aria-pressed={section === "work"} onClick={() => setSection("work")}>Work Deal</button>
+    </div>
+    <section className={styles.clientSnapshot} hidden={section !== "snapshot"}><header><span>CLIENT SNAPSHOT</span><h3>{deal.client}</h3></header>{deal.clientLead && <div className={styles.clientDetailsAction}><LeadDetailsPopup showLeadPreview key={deal.id} lead={deal.clientLead} originalLeadNotes={deal.originalLeadNotes} /></div>}<dl><div><dt>Location</dt><dd>{deal.location}</dd></div><div><dt>Lead Source</dt><dd>{deal.leadSource || "Not recorded"}</dd></div><div><dt>System Type</dt><dd>{deal.system}</dd></div><div><dt>Assessment</dt><dd>{deal.assessmentType}</dd></div><div><dt>Proposal</dt><dd>{deal.proposal} · {deal.signal}</dd></div>{!management && <div><dt>Estimated Comms</dt><dd className={styles.commissionAmount}>{money.format(deal.comms)}</dd></div>}</dl></section>
+    <div hidden={section !== "work"}>
     <div className={styles.boardTools}><label className={styles.dealStageField}>Deal Status<select value={dealStatusLabel(deal.stage)} onChange={event => onStatusChange(event.target.value as DealStatus)}>{dealStatuses.map(status => <option key={status}>{status}</option>)}</select></label>{nurtureReason && <button type="button" onClick={() => onStatusChange("Deal Nurture")}>Nurture Reason · {nurtureReason}</button>}</div>
     {deal.managerApproval && <div className={styles.managerApproval}><strong>SALES MANAGER APPROVAL REQUESTED</strong><span>No Response cannot be closed by the rep. Management must review the contact history and contact the client.</span></div>}
-    <div className={styles.dealSpaceGrid}><aside className={styles.clientSnapshot}><header><span>CLIENT SNAPSHOT</span><h3>{deal.client}</h3></header>{deal.clientLead && <div className={styles.clientDetailsAction}><LeadDetailsPopup key={deal.id} lead={deal.clientLead} originalLeadNotes={deal.originalLeadNotes} /></div>}<dl><div><dt>Location</dt><dd>{deal.location}</dd></div><div><dt>Lead Source</dt><dd>{deal.leadSource || "Not recorded"}</dd></div><div><dt>System Type</dt><dd>{deal.system}</dd></div><div><dt>Assessment</dt><dd>{deal.assessmentType}</dd></div><div><dt>Proposal</dt><dd>{deal.proposal} · {deal.signal}</dd></div>{!management && <div><dt>Estimated Comms</dt><dd className={styles.commissionAmount}>{money.format(deal.comms)}</dd></div>}</dl></aside>
-      <section className={styles.noteComposer}><header><span>ADD DEAL NOTE</span><h3>Record what happened and what happens next.</h3></header><fieldset className={styles.noteFields} disabled={reviewNote}><label><span>Note Type</span><select value={noteType} onChange={(event) => setNoteType(event.target.value)}>{noteTypes.map((item) => <option key={item}>{item}</option>)}</select></label><label><span>Next Action</span><input value={nextAction} onChange={(event) => setNextAction(event.target.value)} placeholder="One clear action—who will do what?" /></label><label className={styles.noteText}><span>{noteType === "Private Rep Note" ? "Private note" : "Deal Note"}</span><textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Keep it factual, short and useful for the next conversation." /></label>{timeframe && <><label><span>Timeframe Reason</span><input value={timeframeReason} onChange={(event) => setTimeframeReason(event.target.value)} placeholder="Why is the client waiting?" /></label><label><span>Expected Decision Date</span><input type="date" value={decisionDate} onChange={(event) => setDecisionDate(event.target.value)} /></label></>}</fieldset>{reviewNote && <button type="button" onClick={() => setReviewNote(false)}>Back to edit</button>}<button className={styles.addDealNote} disabled={!ready} onClick={addNote}>{reviewNote ? "Confirm and save note" : "Review note"}</button>
+      <section className={styles.noteComposer}><header><h3>Notes</h3></header><fieldset className={styles.noteFields} disabled={reviewNote}><label><span>Note Type</span><select value={noteType} onChange={(event) => setNoteType(event.target.value)}>{noteTypes.map((item) => <option key={item}>{item}</option>)}</select></label><label><span>Next Action</span><input value={nextAction} onChange={(event) => setNextAction(event.target.value)} placeholder="One clear action—who will do what?" /></label><label className={styles.noteText}><span>{noteType === "Private Rep Note" ? "Private note" : "Deal Note"}</span><textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Keep it factual, short and useful for the next conversation." /></label>{timeframe && <><label><span>Timeframe Reason</span><input value={timeframeReason} onChange={(event) => setTimeframeReason(event.target.value)} placeholder="Why is the client waiting?" /></label><label><span>Expected Decision Date</span><input type="date" value={decisionDate} onChange={(event) => setDecisionDate(event.target.value)} /></label></>}</fieldset>{reviewNote && <button type="button" onClick={() => setReviewNote(false)}>Back to edit</button>}<button className={styles.addDealNote} disabled={!ready} onClick={addNote}>{reviewNote ? "Confirm and save note" : "Review note"}</button>
         <button type="button" className={styles.scheduleButton} onClick={() => openDashboard("calendar")}>Add to Calendar</button>
         <button type="button" className={styles.scheduleButton} onClick={() => openDashboard("reminders")}>Set Reminder</button>
         {!management && <button type="button" className={styles.scheduleButton} onClick={() => openDashboard("notes")}>Open Dashboard Notes</button>}
         {feedback && <p role="status">{feedback}</p>}</section>
+      {[
+        { heading: "Deal Activity Log", rows: activityEntries, empty: "No activity recorded yet." },
+        { heading: "Saved Notes", rows: noteEntries, empty: "No saved notes yet." },
+      ].map(({ heading, rows, empty }, index) => <details className={styles.dealActivity} key={heading}>
+        <summary id={index === 0 ? "deal-log-heading" : undefined}>{heading} ({rows.length})</summary>
+        {rows.map(entry => <article key={entry.id}><time>{entry.when}</time><span>{entry.type}</span><p>{entry.text}</p></article>)}
+        {!rows.length && <p>{empty}</p>}
+        {index === 0 && !management && <Link href={"/client-activity?" + new URLSearchParams({ view: "rep", rep: deal.rep, ...(deal.leadId ? { leadId: deal.leadId } : {}) })}>Open Client Activity Log</Link>}
+      </details>)}
     </div>
-    <section className={styles.dealActivity} aria-labelledby="deal-log-heading"><header><h3 id="deal-log-heading" >{management ? "Deal Activity Log" : "Saved Notes"} <span>({activityEntries.length})</span></h3>{!management && <Link href={"/client-activity?" + new URLSearchParams({ view: "rep", rep: deal.rep, ...(deal.leadId ? { leadId: deal.leadId } : {}) })}>Open Client Activity Log</Link>}</header>{activityEntries.map((entry) => <article key={entry.id}><time>{entry.when}</time><span>{entry.type}</span><p>{entry.text}</p></article>)}</section>
   </section>;
 }
 
-function Assessment({ deal, deals, onSelect, management, onNavigate, admitSelection }: {
+function Assessment({ deal, deals, onSelect, management, onNavigate, admitSelection, workspaceTabs }: {
+  workspaceTabs: React.ReactNode;
   deal: Deal;
   deals: Deal[];
   onSelect: (deal: Deal) => void;
@@ -729,6 +746,7 @@ function Assessment({ deal, deals, onSelect, management, onNavigate, admitSelect
         <Link href={management ? "/proposal-templates?view=management" : "/proposal-templates"} className={styles.reportPreviewLink} target="_blank" rel="noopener" title="Opens in a new tab">Proposal Templates</Link>
       </div>
     </header>
+    {workspaceTabs}
     <section className={styles.assessmentV2}>
     <div className={styles.assessmentTypeSelect}>
       <label><span>Assessment Type</span><select value={category} onChange={(event) => setCategory(event.target.value as AssessmentType)}>{categories.map((item) => <option key={item}>{item}</option>)}</select></label>

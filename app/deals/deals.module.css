@@ -607,3 +607,23 @@
 .clientDetailsAction { padding: 10px 12px 0; }
 
 fieldset.noteFields { border: 0; margin: 0; min-inline-size: 0; padding: 0; }
+
+.content .dealTabs {
+  position: static;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  margin-block: 10px;
+}
+.dealSpace { padding: 14px; border-radius: 8px; }
+.recordSwitch { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.recordSwitch button {
+  padding: 8px 16px; min-height: 40px; border: 1px solid var(--team-line);
+  border-radius: 6px; background: white; color: var(--team-deep); font: inherit; cursor: pointer;
+}
+.recordSwitch button[aria-pressed="true"] { background: var(--team-deep); color: white; }
+.dealSpace [hidden] { display: none !important; }
+.dealSpace .noteComposer, .dealSpace details.dealActivity {
+  margin-top: 12px; padding: 14px; border: 1px solid var(--team-line);
+  border-radius: 8px; background: white;
+}
+.dealSpace .dealActivity summary { cursor: pointer; color: var(--team-deep); font-weight: 700; }
+.dealSpace .dealActivity[open] summary { margin-bottom: 12px; }
