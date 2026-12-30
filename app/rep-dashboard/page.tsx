@@ -20,6 +20,7 @@ function RepDashboard() {
   const rep = previewRepName(params.get("rep"));
   const approvalsOpen = params.get("workspace") === "notifications" && params.get("section") === "approvals";
   const theme = useCrmTheme();
+  const leadOrigin = params.get("fromLeads");
   const dealOrigin = params.get("fromDeals");
   const returnDealParams = new URLSearchParams({ rep });
   if (dealOrigin === "queue") returnDealParams.set("workspace", "queue");
@@ -45,6 +46,8 @@ function RepDashboard() {
         </section>
         {params.get("workspace") === "calendar" && (dealOrigin === "list" || dealOrigin === "queue") &&
           <Link className={styles.calendarDealReturn} href={"/deals?" + returnDealParams}>← Back to {dealOrigin === "queue" ? "Deal Work Queue" : "Deal Management"}</Link>}
+        {params.get("workspace") === "calendar" && (leadOrigin === "list" || leadOrigin === "queue") &&
+          <Link className={styles.calendarDealReturn} href={"/rep-leads?" + new URLSearchParams({ rep, view: leadOrigin })}>← Back to Lead Management</Link>}
         <RepWorkspace key={rep} rep={rep} query={params.toString()} />
       </div>
     </section>

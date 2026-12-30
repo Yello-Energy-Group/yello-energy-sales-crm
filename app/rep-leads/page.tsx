@@ -30,6 +30,7 @@ import {
 } from "@/lib/leads/lead-management";
 import { appendLeadWorkEntry, attributedLeadWorkEntries, type AttributedLeadWorkEntry, LeadWorkEntry, leadContactMethods, type LeadContactMethod, loadCreatedRepLeads, loadLeadWorkEntries, loadMissedContactReviews, loadRepWorkspace, MissedContactReview, recordedLeadCalls, saveMissedContactReviews, saveQualifiedLead, saveRepWorkspace, uniqueLeadWorkEntries } from "@/lib/leads/rep-workspace-storage";
 import { LeadDetailsGroup, LeadDetailsPopup, LeadPrerequisitesEditor, leadDetailsChanges, useSavedClientDetails, type LeadPrerequisites } from "./lead-details";
+import { seedJackLocalLeads } from "@/lib/leads/jack-local-leads";
 import { syncMissedLeadContacts } from "@/lib/leads/missed-contact";
 import base from "../lead-management/lead-management.module.css";
 import styles from "./rep-leads.module.css";
@@ -86,8 +87,8 @@ function prospectStatusLabel(status: LeadStatus) {
   return stage === "Qualified" ? "Qualified" : prospectRegisterStatus[stage];
 }
 
-function repCalendarHref(rep: string) {
-  return "/rep-dashboard?" + new URLSearchParams({ rep, workspace: "calendar" });
+function repCalendarHref(rep: string, fromLeads = "list") {
+  return "/rep-dashboard?" + new URLSearchParams({ rep, workspace: "calendar", fromLeads });
 }
 
 function leadLocation(lead: LeadSummary) { return lead.location?.trim() || "Location not recorded"; }
@@ -156,6 +157,7 @@ export default function RepLeadViewPage() {
     const rep = previewRepName(new URLSearchParams(window.location.search).get("rep"));
     const stored = loadRepWorkspace();
     const events = loadReactivationEvents();
+    if (process.env.NODE_ENV === "development" && !hostedReview && rep === "Jack" && ["127.0.0.1", "localhost"].includes(window.location.hostname)) seedJackLocalLeads();
     const unique = new Map(loadCreatedRepLeads().map((lead) => [lead.id, lead]));
     const records = [...unique.values()].map((lead) => {
       const saved = stored[lead.id];
@@ -600,7 +602,7 @@ export default function RepLeadViewPage() {
                   <button type="button" role="tab" aria-selected={organizerView === "list"} className={styles.boardAction} onClick={() => changeOrganizerView("list")}>List View</button>
                   <button type="button" role="tab" aria-selected={organizerView === "queue"} className={styles.boardAction} onClick={() => changeOrganizerView("queue")}>Work Queue</button>
                 </div>
-                <Link href={repCalendarHref(signedInRep)} className={styles.boardAction}>Calendar</Link>
+                <Link href={repCalendarHref(signedInRep, organizerView === "queue" ? "queue" : "list")} className={styles.boardAction}>Calendar</Link>
                 <Link href={"/lead-creation?" + new URLSearchParams({ mode: "rep", rep: signedInRep })} className={`${styles.boardAction} ${styles.createOwnLead}`}>Create Own Lead</Link>
                 {organizerView !== "book" && (missedNotifications.length > 0 || needsAttention || (organizerView === "queue" && repMissedReviews.length > 0)) &&
                   <button type="button" className={styles.attentionFilter}

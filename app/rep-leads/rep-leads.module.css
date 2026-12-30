@@ -269,7 +269,7 @@
   margin: 0 22px 12px;
   padding: 12px;
   display: grid;
-  grid-template-columns: minmax(160px, 1fr) minmax(118px, auto) minmax(104px, auto) minmax(136px, auto) auto auto;
+  grid-template-columns: minmax(160px, 1fr) 10rem minmax(104px, auto) minmax(136px, auto) auto auto;
   gap: var(--crm-column-gap);
   align-items: end;
   border: 1px solid var(--team-line, #cbd7df);
@@ -296,14 +296,15 @@
 .toolbar button:disabled { opacity: .55; cursor: default; }
 
 .monthFilter details { position: relative; min-width: 0; }
-.monthFilter > span { text-align: center; }
+.monthFilter > span { text-align: start; }
 .monthFilter summary {
   position: relative;
   display: grid;
-  place-items: center;
+  align-items: center;
+  justify-items: start;
   list-style: none;
-  padding-inline: 22px;
-  text-align: center;
+  padding-inline: 10px 22px;
+  text-align: start;
   cursor: pointer;
 }
 .monthFilter summary::-webkit-details-marker { display: none; }
@@ -332,7 +333,10 @@
   box-shadow: 0 8px 20px #102b4520;
 }
 .monthFilter fieldset label { display: flex; align-items: center; gap: 8px; padding-block: 3px; white-space: nowrap; }
-.monthFilter fieldset label:first-child { justify-content: center; }
+.monthFilter fieldset input { margin: 0; }
+.frontBoard .toolbar select, .frontBoard .toolbar option, .frontBoard .toolbar label > span {
+  color: var(--team-deep, #15566a) !important;
+}
 
 .attentionFilter {
   display: inline-grid;
