@@ -627,3 +627,19 @@ fieldset.noteFields { border: 0; margin: 0; min-inline-size: 0; padding: 0; }
 }
 .dealSpace .dealActivity summary { cursor: pointer; color: var(--team-deep); font-weight: 700; }
 .dealSpace .dealActivity[open] summary { margin-bottom: 12px; }
+
+.dealBrief {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--crm-column-gap, 12px);
+  margin-top: 12px;
+}
+.dealBrief > div {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--team-line);
+  border-radius: 8px;
+  background: var(--team-soft);
+}
+.dealBrief h3, .dealBrief p { margin: 0 0 4px; }
+.dealBrief p { white-space: pre-wrap; overflow-wrap: anywhere; }

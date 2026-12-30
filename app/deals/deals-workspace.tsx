@@ -98,11 +98,14 @@ function readDealRows(): DealRegisterRow[] {
     const latest = [deal.updatedAt, ...log.map(entry => entry.at), ...activity.map(item => item.changes?.at(-1)?.at ?? item.created)]
       .filter((date): date is string => Boolean(date)).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
     const pending = activity.filter(item => !item.done);
-    const next = pending.find(item => item.action)?.action ?? deal.next;
-    const nextFollowUpAt = pending.flatMap(item => [item.reminder, item.calendar])
-      .filter((date): date is string => Boolean(date) && Number.isFinite(Date.parse(date ?? "")))
-      .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
-    return { ...deal, phone, email, next, nextFollowUpAt, clientLead: lead, originalLeadNotes: intake?.leadNotes, leadSource: lead?.leadSource, leadRelationship: getLeadSourceType(lead?.leadSource, lead?.leadRelationship), updatedAt: latest, proposalPrices: log.length ? [...(deal.proposalPrices ?? []), ...log.map(entry => entry.prices)] : deal.proposalPrices };
+    const scheduled = pending.flatMap(item => [item.reminder, item.calendar]
+      .filter((at): at is string => Boolean(at) && Number.isFinite(Date.parse(at ?? "")))
+      .map(at => ({ at, action: item.action })))
+      .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0];
+    const next = scheduled?.action || pending.find(item => item.action.trim())?.action || deal.next;
+    const nextFollowUpAt = scheduled?.at;
+    const due = nextFollowUpAt ? logDate(nextFollowUpAt) : pending.some(item => item.action.trim()) ? "Not scheduled" : deal.due;
+    return { ...deal, phone, email, next, due, nextFollowUpAt, clientLead: lead, originalLeadNotes: intake?.leadNotes, leadSource: lead?.leadSource, leadRelationship: getLeadSourceType(lead?.leadSource, lead?.leadRelationship), updatedAt: latest, proposalPrices: log.length ? [...(deal.proposalPrices ?? []), ...log.map(entry => entry.prices)] : deal.proposalPrices };
   });
 }
 
@@ -283,7 +286,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
             <div>
               <span>{selected.displayNumber ?? selected.id} · {selected.system} · {dealStatusLabel(selected.stage)}{selected.relatedDealId && ` · Previous deal ${selected.relatedDealId}`}</span>
               <h1>{selected.client}</h1>
-              <p>{selected.location} · {selected.address}</p>
+              <p>{[...new Set([selected.address, selected.location].filter(Boolean))].join(" · ")}</p>
             </div>
             <ContactDetails key={selected.id} deal={selected} />
             <aside><b>Next action</b><strong>{selected.next}</strong><small>{selected.due}</small>{selectedSaleHref && <Link href={selectedSaleHref}>Open Sale Submission</Link>}</aside>
@@ -553,11 +556,11 @@ function ConversationSummary({ deal, onNavigate }: { deal:Deal; onNavigate:(page
   return <section className={styles.conversationPage}><header className={styles.sectionTitle}><div><span>CONVERSATION SUMMARY</span><h2>Remember the person—not just the pipeline stage.</h2><p>Capture what mattered, what was promised and exactly what should happen next.</p></div><b>{saved ? "SAVED" : "REP ACTION"}</b></header><div className={styles.conversationIntro}><div><span>{deal.displayNumber ?? deal.id}</span><h3>{deal.client}</h3><p>{deal.phone} · {deal.email}</p></div><ContactDetails deal={deal} /><aside><strong>LAST CONVERSATION</strong><span>{deal.lastConversation}</span></aside></div><nav className={styles.conversationPrompts} aria-label="Conversation summary starters"><span>QUICK START</span>{quickPrompts.map((prompt) => <button key={prompt} onClick={() => { setOutcome(prompt === "No Response" ? "No Response" : "Follow Up"); setSummary(`${prompt}: `); }}>{prompt}</button>)}</nav><div className={styles.conversationLayout}><section className={styles.conversationForm}><header><span>LOG THE CONVERSATION</span><h3>What did you learn?</h3><p>Connected calls, emails and messages will prefill what the system knows. The rep verifies and adds the human context.</p></header><div className={styles.conversationMeta}><label><span>Contact Method</span><select value={channel} onChange={(event) => setChannel(event.target.value)}><option>Phone Call</option><option>SMS</option><option>Email</option><option>WhatsApp</option><option>Video Meeting</option><option>Face to Face</option><option>No Response Attempt</option></select></label><label><span>Person Spoken To</span><input value={person} onChange={(event) => setPerson(event.target.value)} placeholder="Name and relationship to decision" /></label><label><span>Conversation Outcome</span><select value={outcome} onChange={(event) => setOutcome(event.target.value)}><option>Follow Up</option><option>Project Assessment</option><option>Prepare Proposal</option><option>Proposal Sent</option><option>Negotiation</option><option>Timeframe</option><option>No Response</option><option>Sale Won</option><option>Sale Lost</option></select></label></div><div className={styles.conversationText}><label><span>Conversation Summary</span><textarea value={summary} onChange={(event) => setSummary(event.target.value)} placeholder="What did the client say? What changed since the last conversation?" /></label><label><span>Client Priorities & Buying Signals</span><textarea value={priorities} onChange={(event) => setPriorities(event.target.value)} placeholder="Price, quality, savings, finance, timing, trust, technical detail, urgency or another priority." /></label><label><span>Questions, Concerns or Objections</span><textarea value={objections} onChange={(event) => setObjections(event.target.value)} placeholder="Record the concern in the client's own words where useful." /></label><label><span>Promises & Commitments</span><textarea value={commitments} onChange={(event) => setCommitments(event.target.value)} placeholder="What did we promise? What did the client agree to provide or do?" /></label></div>{timeframeRequired && <div className={styles.conditionalConversation}><strong>TIMEFRAME DETAILS REQUIRED</strong><label><span>Why does the client need more time?</span><input value={timeframeReason} onChange={(event) => setTimeframeReason(event.target.value)} placeholder="Reason given by the client" /></label><label><span>Expected Decision Date</span><input type="date" value={decisionDate} onChange={(event) => setDecisionDate(event.target.value)} /></label></div>}{nextActionRequired && <div className={styles.nextConversation}><label><span>Follow-Up Date & Time</span><input type="datetime-local" value={followUp} onChange={(event) => setFollowUp(event.target.value)} /></label></div>}<div className={styles.saveConversation}><div><b>{ready ? "READY TO SAVE" : "COMPLETE THE CLIENT CONTEXT"}</b><span>Saving updates the Deal summary, stage, next action, reminder and append-only Activity Log.</span></div><button disabled={!ready} onClick={() => setSaved(true)}>Save Conversation</button></div></section><aside className={styles.conversationHistory}><header><span>CLIENT CONVERSATION HISTORY</span><h3>Latest to oldest</h3></header>{history.map((item) => <article key={`${item.when}-${item.title}`}><div><span>{item.channel}</span><time>{item.when}</time></div><h4>{item.title}</h4><p>{item.detail}</p><small>Next: {item.next}</small></article>)}<Link href={"/client-activity?" + new URLSearchParams({ view: "rep", rep: deal.rep, leadId: deal.leadId ?? "" })}>Open Complete Activity Log</Link></aside></div><footer className={styles.stageActions}><button onClick={() => onNavigate("workspace")}>← Return to Deal</button><button onClick={() => onNavigate("assessment")}>Continue to Assessment →</button></footer></section>;
 }
 
-type DealNote = { id:number; when:string; type:string; text:string; next:string; private:boolean };
+type DealNote = { id:number; at:string; when:string; type:string; text:string; next:string; private:boolean };
 
 function DealSpace({ deal, management, onStatusChange }: { deal: DealRegisterRow; management: boolean; onStatusChange: (status: DealStatus) => void }) {
   const [section, setSection] = useState<"snapshot" | "work">("work");
-  const noteTypes = ["Call / Conversation", "Email, SMS or WhatsApp", "Client Request", "Objection / Reason", "Follow-Up", "Timeframe", "Private Rep Note"];
+  const noteTypes = ["Call / Conversation", "Email or SMS", "Client Request", "Objection / Reason", "Follow-Up", "Timeframe", ...(management ? [] : ["Private Rep Note"])];
   const [noteType, setNoteType] = useState(noteTypes[0]);
   const [note, setNote] = useState("");
   const [reviewNote, setReviewNote] = useState(false);
@@ -568,7 +571,7 @@ function DealSpace({ deal, management, onStatusChange }: { deal: DealRegisterRow
   useEffect(() => {
     const draft = readDealDraft(new URLSearchParams(location.search).get("draft"));
     if (!draft || draft.rep !== deal.rep || draft.dealId !== deal.id) return;
-    setNoteType(draft.type); setNote(draft.note); setNextAction(draft.action);
+    setNoteType(draft.type === "Email, SMS or WhatsApp" ? "Email or SMS" : draft.type); setNote(draft.note); setNextAction(draft.action);
     setTimeframeReason(draft.timeframeReason); setDecisionDate(draft.decisionDate);
   }, [deal.id, deal.rep]);
   function openDashboard(workspace: "notes" | "calendar" | "reminders") {
@@ -627,7 +630,7 @@ function DealSpace({ deal, management, onStatusChange }: { deal: DealRegisterRow
       event.record.kind === "Deal" && event.resultId === deal.id && (management || event.assignedTo === deal.rep),
     );
     setAssignmentHistory(relevant.map((event, index) => ({
-      id: -1 - index,
+      id: -1 - index, at: event.at,
       when: formatDate.format(new Date(event.at)),
       type: event.action === "New Deal" ? "Follow-up deal" : event.action === "Reopen" ? "Deal reopened" : "Deal reassigned",
       text: `Previous deal stage: ${event.record.stage}`,
@@ -636,9 +639,12 @@ function DealSpace({ deal, management, onStatusChange }: { deal: DealRegisterRow
     })));
   }, [deal.id, deal.rep, management]);
   const changes = saved.filter(item => !management || item.type !== "Private Rep Note").flatMap(item => (item.changes || []).map((change, index) => ({id:item.id + "-" + index, at:change.at, when:dealLogTime.format(new Date(change.at)), type:change.done ? "Task completed" : "Task reopened", text:item.action, next:"", private:item.type === "Private Rep Note"})));
-  const recent = [...entries.filter(entry => "at" in entry), ...changes].sort((a,b) => b.at.localeCompare(a.at));
-  const activityEntries = [...recent, ...assignmentHistory];
-  const noteEntries = entries.filter(entry => saved.some(item => item.id === entry.id && item.note.trim() && !item.calendar && !item.reminder));
+  const activityEntries = [...entries, ...changes, ...assignmentHistory].sort((a,b) => b.at.localeCompare(a.at));
+  const noteEntries = saved.filter(item => item.note.trim() && (!management || item.type !== "Private Rep Note")).map(item => ({
+    id: item.id, when: dealLogTime.format(new Date(item.created)), type: item.type,
+    text: [item.note, item.actor].filter(Boolean).join(" · "),
+  }));
+  const lastContact = saved.find(item => item.note.trim() && ["Call / Conversation", "Email or SMS", "Email, SMS or WhatsApp"].includes(item.type));
   const nurtureReason = deal.stage === "Timeframe" || deal.stage === "No Response" ? deal.stage : null;
   return <section className={styles.dealSpace}>
     <div className={styles.recordSwitch} role="group" aria-label="Deal record">
@@ -649,6 +655,12 @@ function DealSpace({ deal, management, onStatusChange }: { deal: DealRegisterRow
     <div hidden={section !== "work"}>
     <div className={styles.boardTools}><label className={styles.dealStageField}>Deal Status<select value={dealStatusLabel(deal.stage)} onChange={event => onStatusChange(event.target.value as DealStatus)}>{dealStatuses.map(status => <option key={status}>{status}</option>)}</select></label>{nurtureReason && <button type="button" onClick={() => onStatusChange("Deal Nurture")}>Nurture Reason · {nurtureReason}</button>}</div>
     {deal.managerApproval && <div className={styles.managerApproval}><strong>SALES MANAGER APPROVAL REQUESTED</strong><span>No Response cannot be closed by the rep. Management must review the contact history and contact the client.</span></div>}
+      <section className={styles.dealBrief} aria-label="Client and conversation">
+        <div><h3>Lead notes</h3><p>{deal.originalLeadNotes?.trim() || deal.clientLead?.leadNotes?.trim() || "No lead notes recorded."}</p></div>
+        <div><h3>Last conversation</h3><p>{lastContact?.note || "No conversation recorded yet."}</p>
+          {lastContact && <small>{logDate(lastContact.created)} · {lastContact.actor || deal.rep}</small>}
+        </div>
+      </section>
       <section className={styles.noteComposer}><header><h3>Notes</h3></header><fieldset className={styles.noteFields} disabled={reviewNote}><label><span>Note Type</span><select value={noteType} onChange={(event) => setNoteType(event.target.value)}>{noteTypes.map((item) => <option key={item}>{item}</option>)}</select></label><label><span>Next Action</span><input value={nextAction} onChange={(event) => setNextAction(event.target.value)} placeholder="One clear action—who will do what?" /></label><label className={styles.noteText}><span>{noteType === "Private Rep Note" ? "Private note" : "Deal Note"}</span><textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Keep it factual, short and useful for the next conversation." /></label>{timeframe && <><label><span>Timeframe Reason</span><input value={timeframeReason} onChange={(event) => setTimeframeReason(event.target.value)} placeholder="Why is the client waiting?" /></label><label><span>Expected Decision Date</span><input type="date" value={decisionDate} onChange={(event) => setDecisionDate(event.target.value)} /></label></>}</fieldset>{reviewNote && <button type="button" onClick={() => setReviewNote(false)}>Back to edit</button>}<button className={styles.addDealNote} disabled={!ready} onClick={addNote}>{reviewNote ? "Confirm and save note" : "Review note"}</button>
         <button type="button" className={styles.scheduleButton} onClick={() => openDashboard("calendar")}>Add to Calendar</button>
         <button type="button" className={styles.scheduleButton} onClick={() => openDashboard("reminders")}>Set Reminder</button>
@@ -897,8 +909,10 @@ function ContactDetails({ deal }: { deal: Deal }) {
   const [open, setOpen] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const location = deal.address && deal.address !== "Address pending" ? deal.address : deal.location === "Location pending" ? "" : deal.location;
+  const [copyStatus, setCopyStatus] = useState("");
   const contacts = [
     { label: "Phone", icon: "☎", value: deal.phone, href: "tel:" + deal.phone.replace(/[^+\d]/g, "") },
+    { label: "SMS", icon: "▣", value: deal.phone, href: "sms:" + deal.phone.replace(/[^+\d]/g, "") },
     { label: "Email", icon: "✉", value: deal.email, href: "mailto:" + deal.email },
     { label: "Location", icon: "⌖", value: location, href: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(location) },
   ];
@@ -906,11 +920,16 @@ function ContactDetails({ deal }: { deal: Deal }) {
   useEffect(() => { if (contact) dialog.current?.showModal(); }, [open]);
   return <div className={styles.contactDetails} aria-label={`Contact details for ${deal.client}`}>
     <div>{contacts.map(({ label, icon }) => <button key={label} type="button" aria-label={label + " for " + deal.client} title={label}
-      aria-haspopup="dialog" onClick={() => setOpen(label)}>{icon}</button>)}</div>
+      aria-haspopup="dialog" onClick={() => { setCopyStatus(""); setOpen(label); }}>{icon}</button>)}</div>
     {contact && <dialog ref={dialog} className={styles.queueDialog} aria-label={contact.label + " for " + deal.client} onClose={() => setOpen(null)}>
       <header><h2>{contact.label}</h2><button type="button" onClick={() => setOpen(null)}>Close</button></header>
       <p>{contact.value || "Not recorded"}</p>
-      {contact.value && <a href={contact.href} target={contact.label === "Location" ? "_blank" : undefined} rel={contact.label === "Location" ? "noopener noreferrer" : undefined}>{contact.label === "Phone" ? "Call" : contact.label === "Email" ? "Send email" : "Open map"}</a>}
+      {contact.value && <button type="button" onClick={async () => {
+        try { await navigator.clipboard.writeText(contact.value); setCopyStatus("Copied"); }
+        catch { const value = dialog.current?.querySelector("p"); if (value) window.getSelection()?.selectAllChildren(value); setCopyStatus("Text selected. Use Copy on your device."); }
+      }}>Copy</button>}
+      <span role="status">{copyStatus}</span>
+      {contact.value && <a href={contact.href} target={contact.label === "Location" ? "_blank" : undefined} rel={contact.label === "Location" ? "noopener noreferrer" : undefined}>{contact.label === "Phone" ? "Call" : contact.label === "Email" ? "Send email" : contact.label === "SMS" ? "Write SMS" : "Open map"}</a>}
     </dialog>}
   </div>;
 }
