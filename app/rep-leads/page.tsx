@@ -932,9 +932,9 @@ function LeadWorkView({ lead, startInWork, returnToQueue, originalLead, onSaveLe
     </section>
     <section id="prospect-panel-work" role="tabpanel" aria-labelledby="prospect-tab-work" hidden={tab !== "work"}>
       <div className={styles.leadActionBar}>
-        <div className={styles.leadActionGroup} role="group" aria-label="Contact and appointments">
+        <div className={`${styles.leadActionGroup} ${styles.contactActions}`} role="group" aria-label="Contact and appointments">
           <ClientContactActions phone={phone} email={email} address={profile?.address ? location : lead.location?.trim()} />
-          <button type="button" className={styles.boardAction} onClick={onBook}>▦ Book in Calendar</button>
+          <button type="button" className={`${styles.boardAction} ${styles.bookCalendar}`} onClick={onBook}><span aria-hidden="true">▦</span> Book in Calendar</button>
         </div>
         <div className={styles.leadActionGroup} role="group" aria-label="Lead actions">
           {status === "Working On It" && <button type="button" className={styles.boardAction} aria-haspopup="dialog"

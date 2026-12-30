@@ -648,6 +648,13 @@
 }
 .leadActionBar { justify-content: space-between; margin-bottom: var(--crm-column-gap); }
 .leadActionBar .boardAction { min-height: 40px; }
+.contactActions { --contact-width: 5rem; }
+.contactActions > button {
+  box-sizing: border-box;
+  inline-size: var(--contact-width);
+  padding-inline: 4px;
+}
+.contactActions > .bookCalendar { inline-size: calc(2 * var(--contact-width)); }
 .leadActionBar .intakePrimary, .leadActionBody .intakePrimary, .inlineNoteForm .intakePrimary { color: white; background: var(--team-deep, #102b45); }
 .leadActivityHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .leadWorkMain > .leadActivityHeader h3 { margin: 0; }
