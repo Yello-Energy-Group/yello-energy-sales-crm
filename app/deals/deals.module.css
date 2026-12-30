@@ -549,8 +549,8 @@
 }
 .dealTable .tableHead, .dealTable article {
   box-sizing: border-box;
-  grid-template-columns: var(--deal-client-column) repeat(8, minmax(var(--deal-field-column), 1fr));
-  min-width: calc(var(--deal-client-column) + 8 * var(--deal-field-column));
+  grid-template-columns: var(--deal-client-column) repeat(9, minmax(var(--deal-field-column), 1fr));
+  min-width: calc(var(--deal-client-column) + 9 * var(--deal-field-column));
 }
 .app .workspace .dealTable .tableHead > span { text-align: center; font-size: var(--crm-type-body); }
 .app .workspace .dealTable article {

@@ -368,7 +368,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
 }
 
 function DealsSummary({ deals, onOpen }: { deals: DealRegisterRow[]; onOpen: (deal: Deal) => void }) {
-  const headings = ["Client Name", "Deal ID", "Deal Status", "System Type", CLIENT_TYPE_LABEL, LEAD_TYPE_LABEL, "Next Follow Up", "Creation Log", "Last Update"];
+  const headings = ["Client Name", "Deal ID", "Lead ID", "Deal Status", "System Type", CLIENT_TYPE_LABEL, LEAD_TYPE_LABEL, "Next Follow Up", "Creation Log", "Last Update"];
   return <section className={styles.summaryPanel} aria-label="Deal register">
     <CrmScrollArea className={`crm-register-grid ${styles.dealTable}`} role="table" aria-label="Deal register">
       <div className={`crm-register-heading ${styles.tableHead}`} role="row">{headings.map(heading => <span key={heading} role="columnheader">{heading}</span>)}</div>
@@ -378,7 +378,8 @@ function DealsSummary({ deals, onOpen }: { deals: DealRegisterRow[]; onOpen: (de
           <ContactDetails deal={deal} />
         </div>
         <p role="cell">{deal.id}</p>
-        {[dealStatusLabel(deal.stage), deal.system, dealClientType(deal), deal.leadRelationship ?? "Not recorded"].map((value, index) => <div key={headings[index + 2]} className={styles.stageCell} role="cell"><span className={styles.stageBadge}>{value}</span></div>)}
+        <div role="cell">{deal.clientLead ? <LeadDetailsPopup lead={deal.clientLead} originalLeadNotes={deal.originalLeadNotes} showLeadPreview /> : "—"}</div>
+        {[dealStatusLabel(deal.stage), deal.system, dealClientType(deal), deal.leadRelationship ?? "Not recorded"].map((value, index) => <div key={headings[index + 3]} className={styles.stageCell} role="cell"><span className={styles.stageBadge}>{value}</span></div>)}
         <p role="cell">{deal.nextFollowUpAt ? <time dateTime={deal.nextFollowUpAt}>{logDate(deal.nextFollowUpAt)}</time> : "—"}</p>
         <p role="cell">{logDate(deal.createdAt)}</p>
         <p role="cell">{logDate(deal.updatedAt)}</p>

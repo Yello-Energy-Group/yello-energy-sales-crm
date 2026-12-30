@@ -1,5 +1,7 @@
 "use client";
 
+import { createPortal } from "react-dom";
+import { attributedLeadWorkEntries, loadLeadWorkEntries, uniqueLeadWorkEntries, type AttributedLeadWorkEntry } from "@/lib/leads/rep-workspace-storage";
 import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { clientProfileStorageKey, readSavedProfiles, type FoundationProfile } from "@/lib/client-foundation";
@@ -145,7 +147,8 @@ function LeadDetails({ lead, originalLeadNotes, profile }: {
   </section>;
 }
 
-export function LeadDetailsPopup({ lead, originalLeadNotes }: { lead: LeadSummary; originalLeadNotes?: string }) {
+export function LeadDetailsPopup({ lead, originalLeadNotes, showLeadPreview = false }: { lead: LeadSummary; originalLeadNotes?: string; showLeadPreview?: boolean }) {
+  const [notes, setNotes] = useState<AttributedLeadWorkEntry[]>([]);
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
@@ -156,13 +159,27 @@ export function LeadDetailsPopup({ lead, originalLeadNotes }: { lead: LeadSummar
   }, [open]);
 
   return <>
-    <button type="button" className={styles.boardAction} aria-haspopup="dialog" onClick={() => setOpen(true)}>View Client Details</button>
-    {open && <dialog ref={dialog} className={styles.intakeDialog} aria-labelledby={heading} onClose={() => setOpen(false)}>
+    <button type="button" className={styles.boardAction} aria-haspopup="dialog" onClick={() => {
+      if (showLeadPreview) {
+        const entries = loadLeadWorkEntries().filter(entry => entry.leadId === lead.id && entry.kind === "Note" && entry.actor !== "System" && !entry.detail.startsWith("Lead Details updated · "));
+        setNotes(attributedLeadWorkEntries(uniqueLeadWorkEntries(entries)).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)));
+      }
+      setOpen(true);
+    }}>{showLeadPreview ? lead.leadNumber ?? lead.id : "View Client Details"}</button>
+    {open && createPortal(<dialog ref={dialog} className={styles.intakeDialog} aria-labelledby={heading} onClose={() => setOpen(false)}>
       <header>
         <h2 id={heading}>{profile?.preferredName || lead.clientName}</h2>
         <button type="button" className={styles.boardAction} onClick={() => dialog.current?.close()}>Close</button>
       </header>
       <LeadDetails lead={lead} originalLeadNotes={originalLeadNotes} profile={profile} />
-    </dialog>}
+      {showLeadPreview && <section aria-label="Saved lead notes">
+        <h3>Saved Notes ({notes.length})</h3>
+        {notes.length ? <ol className={styles.savedNotes}>{notes.map(note => <li key={note.id}>
+          <strong>{note.actor}</strong> · <time dateTime={note.createdAt}>{crmDateFormatter({ dateStyle: "medium", timeStyle: "short" }).format(new Date(note.createdAt))}</time>
+          {note.contactMethod && <span> · {note.contactMethod}</span>}
+          <p className={styles.savedNoteText}>{note.detail}</p>
+        </li>)}</ol> : <p>No saved notes for this lead.</p>}
+      </section>}
+    </dialog>, document.body)}
   </>;
 }
