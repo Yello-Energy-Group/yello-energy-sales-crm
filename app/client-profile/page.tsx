@@ -6,6 +6,7 @@ import { locateReturnedClient, readClientRegisterReturn, rememberClientRegister,
 import { CrmScrollArea } from "@/components/crm-scroll-area";
 import { registerMonths, registerYears, sydneyRecordDate } from "@/lib/register-period";
 import { clientProfileStorageKey, defaultClientId, defaultLeadId, readClientProfileHistory, readSavedProfiles, recordClientProfile, type ClientProfileChange } from "@/lib/client-foundation";
+import { reserveRepNumber } from "@/lib/leads/rep-numbering";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "@/components/review-link";
@@ -126,6 +127,7 @@ function describeSubmission(submission: ClientProfileSummary["submission"]) {
 function ConfirmClientChange({ change, client, onCancel }: { change: PendingClientChange; client: string; onCancel: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [reviewed, setReviewed] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => { dialog.current?.showModal(); }, []);
 
@@ -139,10 +141,12 @@ function ConfirmClientChange({ change, client, onCancel }: { change: PendingClie
     {error && <p role="alert">{error}</p>}
     <footer>
       <button type="button" onClick={onCancel}>Cancel</button>
-      <button type="button" className="primary" disabled={Boolean(error)} onClick={() => {
+      <button type="button" className="primary" disabled={saving || Boolean(error)} onClick={async () => {
         if (!reviewed) { setReviewed(true); return; }
-        try { change.confirm(); onCancel(); }
+        setSaving(true);
+        try { await change.confirm(); onCancel(); }
         catch (failure) { setError(failure instanceof Error ? failure.message : "The change could not be recorded."); }
+        finally { setSaving(false); }
       }}>{reviewed ? "Confirm change" : "Continue to confirmation"}</button>
     </footer>
   </dialog>;
@@ -940,10 +944,12 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
     setPendingChange({
       title: "sale submission",
       values,
-      confirm: () => {
+      confirm: async () => {
         const current = findWonDeal(loadPreviewDeals(loadQualifiedLeads()), selectedLeadId, account, wonDeal.id);
         if (!current) throw new Error("This deal must be at Sale Won to submit.");
-        const submission = { at: new Date().toISOString(), path, signed: contractSigned, repName: account, dealId: current.id };
+        const at = new Date().toISOString();
+        const reference = approved ? await reserveRepNumber("DS", current.id, current.rep, at) : undefined;
+        const submission = { at, reference, path, signed: contractSigned, repName: account, dealId: current.id };
         refreshAfterSave(recordClientProfile({ ...currentProfileSummary, wonAt: current.wonAt ?? current.updatedAt, submission }, existing, account, values));
         setDealSubmitted(approved);
         setManualApprovalRequested(!approved);

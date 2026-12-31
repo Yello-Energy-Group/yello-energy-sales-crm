@@ -15,7 +15,7 @@ import { saleSubmissionHref } from "@/lib/client-register";
 import { dealNurtureReasons, dealOutcomeFromStage, dealOutcomeStorageKey, dealStatusLabel, dealStatuses, dealStatusWithReason, type DealNurtureReason, type DealStatus } from "@/lib/deal-outcome";
 import { assessmentProposalPages, getProposalTemplate, proposalTemplates } from "@/lib/proposal-templates";
 import { hostedReview } from "@/lib/hosting/profile";
-import { reserveRepNumber } from "@/lib/leads/rep-numbering";
+import { reserveRepNumber, stageCode } from "@/lib/leads/rep-numbering";
 import { seedJackLocalDeals } from "@/lib/leads/jack-local-deals";
 import { loadCreatedRepLeads, loadQualifiedLeads, loadRepWorkspace } from "@/lib/leads/rep-workspace-storage";
 import { resolveFoundation, readSavedProfiles, clientProfileStorageKey, type FoundationProfile } from "@/lib/client-foundation";
@@ -25,6 +25,7 @@ import { dealWork, readDealDraft, writeDealWork, type DealWorkItem } from "@/lib
 import styles from "./deals.module.css";
 import prospectStyles from "../rep-leads/rep-leads.module.css";
 import { LeadDetailsPopup } from "../rep-leads/lead-details";
+import { ClientAssessment } from "./client-assessment";
 
 type DealPage = "summary" | "queue" | "space" | "workspace" | "conversation" | "assessment" | "proposal" | "review" | "order";
 type ProposalReviewData = { systemType:string; template:string; proposalView:string; clientType:string; decisionMaker:string; clientRequest:string; assessmentReason:string; assessmentPages:string[]; options:Array<{ id:number; configuration:string; price:number }> };
@@ -242,7 +243,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
       setPage("summary");
     });
   };
-  const saveStage = (dealId:string, stage:DealStage) => {
+  const saveStage = async (dealId:string, stage:DealStage) => {
     const deal = loadPreviewDeals(loadQualifiedLeads()).find((row) => row.id === dealId && (view === "management" || row.rep === repName));
     if (!deal || deal.stage === stage) return;
     if (deal.stage === "Sale Won") {
@@ -253,12 +254,18 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
     }
     setStageMessage("");
     const updatedAt = new Date().toISOString();
+    const code = stageCode(dealStatusLabel(stage));
+    let reference = "";
+    if (code) {
+      try { reference = await reserveRepNumber(code, dealId, deal.rep, updatedAt); }
+      catch { setStageMessage("Could not issue the stage reference. Please retry."); return; }
+    }
     window.localStorage.setItem(dealOutcomeStorageKey(dealId), JSON.stringify({
       dealId, repName: deal.rep, dealStage: stage, outcome: dealOutcomeFromStage(stage), updatedAt,
     }));
     writeDealWork({
       id: crypto.randomUUID(), rep: deal.rep, dealId, client: deal.client, created: updatedAt,
-      type: "Stage changed", activity: dealStatusWithReason(deal.stage) + " → " + dealStatusWithReason(stage), actor: view === "management" ? "Management" : repName, note: "", action: "",
+      type: "Stage changed", activity: dealStatusWithReason(deal.stage) + " → " + dealStatusWithReason(stage) + (reference ? " · " + reference : ""), actor: view === "management" ? "Management" : repName, note: "", action: "",
     });
     setDealRows((current) => current.map((row) => row.id === dealId ? { ...row, stage, updatedAt, wonAt: stage === "Sale Won" ? updatedAt : undefined, managerApproval:stage === "No Response" } : row));
     setSelected((current) => current?.id === dealId ? { ...current, stage, managerApproval:stage === "No Response" } : current);
@@ -288,7 +295,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
               <h1>{selected.client}</h1>
               <p>{[...new Set([selected.address, selected.location].filter(Boolean))].join(" · ")}</p>
             </div>
-            <ContactDetails key={selected.id} deal={selected} />
+            <ContactDetails key={selected.id} deal={selected} labelled />
             <aside><b>Next action</b><strong>{selected.next}</strong><small>{selected.due}</small>{selectedSaleHref && <Link href={selectedSaleHref}>Open Sale Submission</Link>}</aside>
           </header>
         ) : page === "assessment" && selected ? null : (
@@ -390,7 +397,7 @@ function DealsSummary({ deals, onOpen }: { deals: DealRegisterRow[]; onOpen: (de
           <ContactDetails deal={deal} />
         </div>
         <p role="cell">{deal.displayNumber ?? deal.id}</p>
-        <div role="cell">{deal.clientLead ? <LeadDetailsPopup lead={deal.clientLead} originalLeadNotes={deal.originalLeadNotes} showLeadPreview /> : "—"}</div>
+        <div role="cell" className={styles.leadIdCell}>{deal.clientLead ? <LeadDetailsPopup lead={deal.clientLead} originalLeadNotes={deal.originalLeadNotes} showLeadPreview /> : "—"}</div>
         {[dealStatusLabel(deal.stage), deal.system, dealClientType(deal), deal.leadRelationship ?? "Not recorded"].map((value, index) => <div key={headings[index + 3]} className={styles.stageCell} role="cell"><span className={styles.stageBadge}>{value}</span></div>)}
         <p role="cell">{deal.nextFollowUpAt ? <time dateTime={deal.nextFollowUpAt}>{logDate(deal.nextFollowUpAt)}</time> : "—"}</p>
         <p role="cell">{logDate(deal.createdAt)}</p>
@@ -559,7 +566,7 @@ function ConversationSummary({ deal, onNavigate }: { deal:Deal; onNavigate:(page
 type DealNote = { id:number; at:string; when:string; type:string; text:string; next:string; private:boolean };
 
 function DealSpace({ deal, management, onStatusChange }: { deal: DealRegisterRow; management: boolean; onStatusChange: (status: DealStatus) => void }) {
-  const [section, setSection] = useState<"snapshot" | "work">("work");
+  const [section, setSection] = useState<"snapshot" | "work" | "discovery">("work");
   const noteTypes = ["Call / Conversation", "Email or SMS", "Client Request", "Objection / Reason", "Follow-Up", "Timeframe", ...(management ? [] : ["Private Rep Note"])];
   const [noteType, setNoteType] = useState(noteTypes[0]);
   const [note, setNote] = useState("");
@@ -584,7 +591,7 @@ function DealSpace({ deal, management, onStatusChange }: { deal: DealRegisterRow
         dates:previous?.dealId === deal.id && previous.rep === deal.rep ? previous.dates : undefined,
       }));
     } catch { setFeedback("Unable to carry this deal to the dashboard. Your draft is still here."); return; }
-    location.assign("/rep-dashboard?" + new URLSearchParams({rep:deal.rep, dealId:deal.id, workspace, draft:key}));
+    location.assign("/rep-dashboard?" + new URLSearchParams({rep:deal.rep, dealId:deal.id, workspace, draft:key, dealView:management ? "management" : "rep"}));
   }
   const [saved, setSaved] = useState<DealWorkItem[]>([]);
   useEffect(() => {
@@ -650,10 +657,15 @@ function DealSpace({ deal, management, onStatusChange }: { deal: DealRegisterRow
     <div className={styles.recordSwitch} role="group" aria-label="Deal record">
       <button type="button" aria-pressed={section === "snapshot"} onClick={() => setSection("snapshot")}>Client Snapshot</button>
       <button type="button" aria-pressed={section === "work"} onClick={() => setSection("work")}>Work Deal</button>
+      <button type="button" aria-pressed={section === "discovery"} onClick={() => setSection("discovery")}>Client Assessment</button>
+      <div className={styles.stageActionsRow}>
+        {nurtureReason && <button type="button" onClick={() => onStatusChange("Deal Nurture")}>Nurture Reason · {nurtureReason}</button>}
+        <label className={styles.dealStageField}>Deal Status<select value={dealStatusLabel(deal.stage)} onChange={event => onStatusChange(event.target.value as DealStatus)}>{dealStatuses.map(status => <option key={status}>{status}</option>)}</select></label>
+      </div>
     </div>
     <section className={styles.clientSnapshot} hidden={section !== "snapshot"}><header><span>CLIENT SNAPSHOT</span><h3>{deal.client}</h3></header>{deal.clientLead && <div className={styles.clientDetailsAction}><LeadDetailsPopup showLeadPreview key={deal.id} lead={deal.clientLead} originalLeadNotes={deal.originalLeadNotes} /></div>}<dl><div><dt>Location</dt><dd>{deal.location}</dd></div><div><dt>Lead Source</dt><dd>{deal.leadSource || "Not recorded"}</dd></div><div><dt>System Type</dt><dd>{deal.system}</dd></div><div><dt>Assessment</dt><dd>{deal.assessmentType}</dd></div><div><dt>Proposal</dt><dd>{deal.proposal} · {deal.signal}</dd></div>{!management && <div><dt>Estimated Comms</dt><dd className={styles.commissionAmount}>{money.format(deal.comms)}</dd></div>}</dl></section>
+    <div hidden={section !== "discovery"}><ClientAssessment deal={deal} management={management} /></div>
     <div hidden={section !== "work"}>
-    <div className={styles.boardTools}><label className={styles.dealStageField}>Deal Status<select value={dealStatusLabel(deal.stage)} onChange={event => onStatusChange(event.target.value as DealStatus)}>{dealStatuses.map(status => <option key={status}>{status}</option>)}</select></label>{nurtureReason && <button type="button" onClick={() => onStatusChange("Deal Nurture")}>Nurture Reason · {nurtureReason}</button>}</div>
     {deal.managerApproval && <div className={styles.managerApproval}><strong>SALES MANAGER APPROVAL REQUESTED</strong><span>No Response cannot be closed by the rep. Management must review the contact history and contact the client.</span></div>}
       <section className={styles.dealBrief} aria-label="Client and conversation">
         <div><h3>Lead notes</h3><p>{deal.originalLeadNotes?.trim() || deal.clientLead?.leadNotes?.trim() || "No lead notes recorded."}</p></div>
@@ -905,7 +917,7 @@ function SubmitOrder({ deal, onNavigate }: { deal:Deal; onNavigate:(page:DealPag
   return <section className={styles.submitPage}><header className={styles.sectionTitle}><div><span>SUBMIT ORDER</span><h2>One final check before the handover.</h2><p>Submit Order uses the approved signed-sale record and never recreates contractual information.</p></div><b>FINAL GATE</b></header><div className={styles.submitGrid}><section><span>{deal.displayNumber ?? deal.id}</span><h3>{deal.client}</h3><p>{deal.system} · {money.format(deal.value)}</p>{checks.map((check) => <label key={check}><input type="checkbox" /> {check}</label>)}</section><aside><strong>NOT READY YET</strong><p>Complete the signed-contract checks in Sale Submission. Any incomplete item must use Management Approval Submission and remain visible until resolved.</p><button onClick={() => onNavigate("review")}>Review Proposal</button>{submissionHref ? <Link href={submissionHref}>Open Sale Submission</Link> : <p>Set this deal to Sale Won to open Sale Submission.</p>}<button onClick={() => onNavigate("workspace")}>Return to Deal</button></aside></div></section>;
 }
 
-function ContactDetails({ deal }: { deal: Deal }) {
+function ContactDetails({ deal, labelled = false }: { deal: Deal; labelled?: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const location = deal.address && deal.address !== "Address pending" ? deal.address : deal.location === "Location pending" ? "" : deal.location;
@@ -919,8 +931,8 @@ function ContactDetails({ deal }: { deal: Deal }) {
   const contact = contacts.find(item => item.label === open);
   useEffect(() => { if (contact) dialog.current?.showModal(); }, [open]);
   return <div className={styles.contactDetails} aria-label={`Contact details for ${deal.client}`}>
-    <div>{contacts.map(({ label, icon }) => <button key={label} type="button" aria-label={label + " for " + deal.client} title={label}
-      aria-haspopup="dialog" onClick={() => { setCopyStatus(""); setOpen(label); }}>{icon}</button>)}</div>
+    <div className={labelled ? styles.labelledContactActions : undefined}>{contacts.map(({ label, icon }) => <button key={label} type="button" aria-label={label + " for " + deal.client} title={label}
+      aria-haspopup="dialog" onClick={() => { setCopyStatus(""); setOpen(label); }}><span aria-hidden="true">{icon}</span>{labelled && (label === "Phone" ? "Call" : label)}</button>)}</div>
     {contact && <dialog ref={dialog} className={styles.queueDialog} aria-label={contact.label + " for " + deal.client} onClose={() => setOpen(null)}>
       <header><h2>{contact.label}</h2><button type="button" onClick={() => setOpen(null)}>Close</button></header>
       <p>{contact.value || "Not recorded"}</p>

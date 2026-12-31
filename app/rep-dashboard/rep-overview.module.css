@@ -1,3 +1,29 @@
+.referenceGroups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 10px;
+}
+@media (max-width: 700px) {
+  .referenceGroups { grid-template-columns: 1fr; }
+}
+.referenceNumbers {
+  display: grid;
+  gap: 6px;
+  margin: 10px;
+}
+.referenceNumbers div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--work-soft);
+  border: 1px solid var(--work-line);
+  border-radius: 6px;
+  padding: 8px;
+}
+.referenceNumbers dd { margin: 0; white-space: nowrap; font-weight: 750; }
+
 .dashboardPage {
   --work-primary: #004856;
   --work-bright: #39f5ff;

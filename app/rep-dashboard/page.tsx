@@ -44,8 +44,8 @@ function RepDashboard() {
             <Link href={`/lead-creation?${new URLSearchParams({ mode: "rep", rep })}`}>Create Lead</Link>
           </div>
         </section>
-        {params.get("workspace") === "calendar" && (dealOrigin === "list" || dealOrigin === "queue") &&
-          <Link className={styles.calendarDealReturn} href={"/deals?" + returnDealParams}>← Back to {dealOrigin === "queue" ? "Deal Work Queue" : "Deal Management"}</Link>}
+        {(params.has("dealId") || dealOrigin === "list" || dealOrigin === "queue") &&
+          <Link className={styles.calendarDealReturn} href={"/deals?" + returnDealParams}>← Back to {dealOrigin === "queue" ? "Deal Work Queue" : "Deals Board"}</Link>}
         {params.get("workspace") === "calendar" && (leadOrigin === "list" || leadOrigin === "queue") &&
           <Link className={styles.calendarDealReturn} href={"/rep-leads?" + new URLSearchParams({ rep, view: leadOrigin })}>← Back to Lead Management</Link>}
         <RepWorkspace key={rep} rep={rep} query={params.toString()} />

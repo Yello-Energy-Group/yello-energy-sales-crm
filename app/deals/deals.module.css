@@ -518,7 +518,20 @@
   background: var(--deal-ink);
   border-color: var(--deal-ink);
 }
-.content .registerSearch { margin: var(--crm-column-gap) 0; }
+.content .registerSearch {
+  margin: var(--crm-column-gap) 0;
+  border: 1px solid var(--team-line, #cbd7df);
+  border-radius: 7px;
+  outline: 1px solid var(--team-line, #cbd7df);
+  outline-offset: -6px;
+}
+.dealTable .leadIdCell > button {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .registerSearch fieldset { max-block-size: min(310px, 48vh); overflow: auto; }
 .registerSearch select { cursor: pointer; }
 .registerSearch .rightSearchField > span { text-align: end; }
@@ -595,8 +608,19 @@
   color: var(--deal-ink);
 }
 .queueDialog::backdrop { background: #1119; }
-.dealStageField { display: flex; gap: 10px; align-items: center; font-weight: 650; }
-.dealStageField select { min-height: 36px; border: 1px solid var(--deal-line); border-radius: var(--deal-radius); color: var(--deal-ink); background: white; }
+.stageActionsRow { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dealStageField { display: flex; gap: 8px; align-items: center; font-weight: 800; color: var(--team-deep); }
+.workspace .recordSwitch .dealStageField select {
+  min-height: 40px; padding-inline: 10px; border: 1px solid var(--team-primary);
+  border-radius: var(--deal-radius); color: #101820; font: inherit; font-weight: 850;
+  background: color-mix(in srgb, var(--team-bright, #4aeb83) 72%, white);
+}
+.workspace .contactDetails .labelledContactActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.workspace .contactDetails .labelledContactActions button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  width: 5rem; height: 40px; background: white; color: var(--team-deep);
+  border: 1px solid var(--team-line); border-radius: 5px; font: inherit; font-weight: 750;
+}
 @media (max-width: 700px) {
   .content .dealCounts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dealQueue .queueFilters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -643,3 +667,30 @@ fieldset.noteFields { border: 0; margin: 0; min-inline-size: 0; padding: 0; }
 }
 .dealBrief h3, .dealBrief p { margin: 0 0 4px; }
 .dealBrief p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.discovery { padding: 16px; color: var(--team-deep); }
+.discovery h3, .discovery h4 { margin: 0 0 6px; }
+.discovery p { margin: 4px 0 12px; }
+.discoveryGrid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 12px; align-items: start; }
+.discoveryGrid label, .discoveryGrid aside, .discovery details {
+  display: block; padding: 12px; margin-bottom: 8px; border: 1px solid var(--team-line); border-radius: 6px;
+}
+.discoveryGrid aside { background: var(--team-soft); }
+.discoveryGrid small { display: block; margin: 4px 0 8px; }
+.discoveryGrid textarea { box-sizing: border-box; width: 100%; padding: 8px; resize: vertical; font: inherit; color: inherit; background: white; border: 1px solid var(--team-line); border-radius: 4px; }
+.discovery > button { margin: 0 8px 10px 0; padding: 8px 14px; border: 1px solid var(--team-line); border-radius: 5px; font: inherit; font-weight: 700; cursor: pointer; }
+.discovery > button:first-of-type { color: white; background: var(--team-deep); }
+.discovery > button:disabled { opacity: .5; cursor: default; }
+.discovery summary { cursor: pointer; font-weight: 750; }
+.discovery article { border-top: 1px solid var(--team-line); margin-top: 10px; padding-top: 10px; }
+.discovery dt { font-weight: 700; }
+.discovery dd { margin: 2px 0 8px; white-space: pre-wrap; }
+@media (max-width: 760px) { .discoveryGrid { grid-template-columns: 1fr; } }
+.investigationPath, .investigationChoices { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.investigationPath button, .investigationChoices button { padding: 7px 10px; border: 1px solid var(--team-line); border-radius: 5px; color: var(--team-deep); background: white; font: inherit; cursor: pointer; }
+.investigationPath button[aria-current], .investigationChoices button[aria-pressed="true"] { background: var(--team-deep); color: white; }
+.investigationPath button:disabled { opacity: .5; cursor: default; }
+.investigationFields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,245px),1fr)); gap: 10px; margin: 16px 0; }
+.investigationFields fieldset { min-width: 0; padding: 12px; background: var(--team-soft); border: 1px solid var(--team-line); border-radius: 6px; }
+.investigationFields legend { font-weight: 800; }
+.investigationFields textarea { display: block; width: 100%; box-sizing: border-box; padding: 8px; margin-top: 8px; font: inherit; color: inherit; background: white; border: 1px solid var(--team-line); border-radius: 4px; resize: vertical; }
+.investigationFields .callPrompt { padding: 8px; background: white; border-inline-start: 3px solid var(--team-primary); }

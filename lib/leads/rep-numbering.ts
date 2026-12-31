@@ -1,4 +1,27 @@
-type Kind = "L" | "D";
+export const referenceLabels = {
+  L: "Leads allocated", LQ: "Leads qualified", LR: "Leads rejected", LN: "Leads moved to nurture",
+  D: "Deals created", DW: "Deals won", DS: "Sales submitted", DL: "Deals lost", DN: "Deals moved to nurture",
+} as const;
+export type Kind = keyof typeof referenceLabels;
+
+export function stageCode(stage: string): Kind | undefined {
+  switch (stage) {
+    case "Qualified": return "LQ";
+    case "Rejected": return "LR";
+    case "Nurture": return "LN";
+    case "Sale Won": return "DW";
+    case "Sale Lost": return "DL";
+    case "Deal Nurture": return "DN";
+  }
+}
+
+export function latestRepNumbers(rep: string, year: string) {
+  const { counters = {} } = JSON.parse(localStorage.getItem("yeg-sales-numbering-v1") ?? "{}");
+  return (Object.keys(referenceLabels) as Kind[]).map(code => {
+    const value = counters[JSON.stringify([rep, year, code])];
+    return { code, label: referenceLabels[code], latest: value ? code + String(value).padStart(3, "0") : "—" };
+  });
+}
 
 export function allocationYear(at: string) {
   return new Intl.DateTimeFormat("en-AU", { year: "numeric", timeZone: "Australia/Sydney" }).format(new Date(at));
@@ -21,8 +44,11 @@ export function reserveRepNumber(kind: Kind, recordKey: string, rep: string, at:
     if (ledger.numbers[key]) return ledger.numbers[key];
     const year = allocationYear(at);
     const group = JSON.stringify([rep, year, kind]);
-    const sequence = (ledger.counters[group] ?? 0) + 1;
-    const number = rep + "-" + year.slice(-2) + "-" + kind + String(sequence).padStart(4, "0");
+    const sequence = Math.max(ledger.counters[group] ?? 0, (Number(year) - 2027) * 500) + 1;
+    const suffix = Number(year) < 2027 && (kind === "L" || kind === "D")
+      ? kind + String(sequence).padStart(4, "0")
+      : kind + "-" + String(sequence).padStart(3, "0");
+    const number = rep + "-" + year.slice(-2) + "-" + suffix;
     ledger.numbers[key] = number;
     ledger.counters[group] = sequence;
     localStorage.setItem(storageKey, JSON.stringify(ledger));

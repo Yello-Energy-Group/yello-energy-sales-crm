@@ -2,7 +2,7 @@
 .workspace h2 {margin:0 0 12px;font-size:var(--crm-type-section);}
 .tabs {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 5px;
   margin-top: 16px;
   padding: 5px;

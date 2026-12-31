@@ -30,7 +30,7 @@ import {
 } from "@/lib/leads/lead-management";
 import { appendLeadWorkEntry, attributedLeadWorkEntries, type AttributedLeadWorkEntry, LeadWorkEntry, leadContactMethods, type LeadContactMethod, loadCreatedRepLeads, loadLeadWorkEntries, loadMissedContactReviews, loadRepWorkspace, MissedContactReview, recordedLeadCalls, storedDealNumber, saveMissedContactReviews, saveQualifiedLead, saveRepWorkspace, uniqueLeadWorkEntries } from "@/lib/leads/rep-workspace-storage";
 import { LeadDetailsGroup, LeadDetailsPopup, LeadPrerequisitesEditor, leadDetailsChanges, useSavedClientDetails, type LeadPrerequisites } from "./lead-details";
-import { reserveRepNumber } from "@/lib/leads/rep-numbering";
+import { reserveRepNumber, stageCode } from "@/lib/leads/rep-numbering";
 import { seedJackLocalLeads } from "@/lib/leads/jack-local-leads";
 import { syncMissedLeadContacts } from "@/lib/leads/missed-contact";
 import base from "../lead-management/lead-management.module.css";
@@ -343,9 +343,16 @@ export default function RepLeadViewPage() {
       catch { setWorkMessage("Could not issue the deal number. Please retry."); return; }
     }
     const updated = { ...lead, dealNumber, ...(nextStatus === "Qualified" ? prerequisites : {}), leadStatus: nextStatus, statusChangedAt: now, lastUpdatedAt: now, lastActivity: `Status changed to ${prospectStatusLabel(nextStatus)}` };
+    const code = stageCode(nextStatus);
+    let reference = "";
+    if (code) {
+      try { reference = await reserveRepNumber(code, lead.id, signedInRep, now); }
+      catch { setWorkMessage("Could not issue the stage reference. Please retry."); return; }
+    }
     saveRepWorkspace([updated]);
     setLeadRecords((current) => current.map((row) => row.id === leadId ? updated : row));
     const entry: AttributedLeadWorkEntry = { id: crypto.randomUUID(), leadId, createdAt: now, kind: "Status", actor: signedInRep, detail: `${prospectStatusLabel(lead.leadStatus)} → ${prospectStatusLabel(nextStatus)} · ${signedInRep}` };
+    if (reference) entry.detail += " · " + reference;
     appendLeadWorkEntry(entry);
     setWorkEntries((current) => [entry, ...current]);
     saveQualifiedLead(updated);

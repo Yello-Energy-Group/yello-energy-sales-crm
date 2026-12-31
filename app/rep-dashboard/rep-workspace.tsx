@@ -16,14 +16,15 @@ const tabs = [
   { key: "dashboard", label: "Dashboard", view: "Dashboard" },
   { key: "tasks", label: "My Tasks", view: "Tasks" },
   { key: "notes", label: "Notes", view: "Notes" },
+  { key: "reminders", label: "Reminders", view: "Reminders" },
   { key: "notifications", label: "Notifications", view: "Notifications" },
   { key: "calendar", label: "Calendar", view: "Calendar" },
   { key: "comms", label: "Comms", view: "Commissions" },
 ] as const;
-type WorkspaceTab = typeof tabs[number]["view"] | "Overview";
+type WorkspaceTab = typeof tabs[number]["view"];
 function tabFor(query: string): WorkspaceTab {
   const destination = new URLSearchParams(query).get("workspace");
-  return destination === "reminders" ? "Overview" : tabs.find(({ key }) => key === destination)?.view ?? "Dashboard";
+  return tabs.find(({ key }) => key === destination)?.view ?? "Dashboard";
 }
 const workspaceDateTime = crmDateFormatter({ dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" });
 const displayDate = (value: string) => Number.isFinite(Date.parse(value))
@@ -163,11 +164,10 @@ export function RepWorkspace({rep, query}: {rep: string; query: string}) {
     {origin && <div id="deal-action" className={styles.workspace} hidden={!openedFromDeal}><DealAction key={origin.token} {...origin} /></div>}
     {tab === "Dashboard" ? <RepOverview rep={rep} snapshot={snapshot} /> : tab === "Commissions" ? <RepCommissionsPanel currentRep={rep} deals={snapshot?.deals} /> : <section className={styles.workspace} aria-label="My workspace">
     <h2>{tabs.find(item => item.view === tab)?.label ?? "Reminders"}</h2>
-    {tab === "Overview" || tab === "Calendar" ? <div className={styles.calendarWorkspace}>
+    {tab === "Calendar" ? <div className={styles.calendarWorkspace}>
       <div id="rep-calendar"><RepCalendar key={calendarDate ?? "today"} now={now} rows={snapshot?.meetings ?? []} initialDay={calendarDate} /></div>
       {snapshot && <MeetingReminderLog scheduled={snapshot.meetingReminders.scheduled} posted={snapshot.meetingReminders.posted} />}
-      {tab === "Overview" && <section id="rep-reminders"><h3>Reminders</h3>{upcoming.map(r => <article key={r.id}><div><Link href={workLink(r)}>{r.client}</Link><p>{displayDate(r.reminder!) + " · " + r.action}</p></div></article>)}{!upcoming.length && <p>No deal reminders set.</p>}</section>}
-    </div> : tab === "Notifications" ? <>
+    </div> : tab === "Reminders" ? <section id="rep-reminders"><h3>Deal reminders</h3>{upcoming.map(r => <article key={r.id}><div><Link href={workLink(r)}>{r.client}</Link><p>{displayDate(r.reminder!) + " · " + r.action}</p></div></article>)}{!upcoming.length && <p>No deal reminders set.</p>}</section> : tab === "Notifications" ? <>
       <section id="rep-notifications"><h3>System notifications</h3><Link href={inbox}>Open inbox →</Link>
         {snapshot?.notifications.map(item => <article key={item.id}><div><Link href={item.href}>{item.title}</Link><p>{item.message} · {displayDate(item.at)}</p></div></article>)}
         {snapshot && !snapshot.notifications.length && <p>No system notifications.</p>}

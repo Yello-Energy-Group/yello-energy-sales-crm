@@ -1,7 +1,9 @@
 "use client";
 
 import { crmDateFormatter } from "@/lib/crm-date.mjs";
-import { Fragment, useEffect, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { allocationYear, latestRepNumbers } from "@/lib/leads/rep-numbering";
+import { restoreStageReferences } from "@/lib/leads/stage-reference-history";
 import Link from "@/components/review-link";
 import { getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
 import type { DealStage } from "@/lib/preview-deals";
@@ -79,6 +81,21 @@ function StrikeRate({ title, overall, thisMonth, detail, empty }: {
 
 export function RepOverview({ rep, snapshot }: { rep: string; snapshot?: RepDashboardData }) {
   const ready = snapshot !== undefined;
+  const [references, setReferences] = useState<{ rep: string; year: string; rows: ReturnType<typeof latestRepNumbers> }>();
+  const [referenceError, setReferenceError] = useState(false);
+  const nowMs = snapshot?.now;
+  useEffect(() => {
+    if (nowMs === undefined) return;
+    let active = true;
+    const year = allocationYear(new Date(nowMs).toISOString());
+    restoreStageReferences(rep).then(() => {
+      if (active) {
+        setReferences({ rep, year, rows: latestRepNumbers(rep, year) });
+        setReferenceError(false);
+      }
+    }).catch(() => { if (active) setReferenceError(true); });
+    return () => { active = false; };
+  }, [rep, nowMs]);
   useEffect(() => {
     if (ready && window.location.hash === "#pipeline-strike-rates") {
       document.getElementById("pipeline-strike-rates")?.scrollIntoView({ block: "start" });
@@ -167,5 +184,20 @@ export function RepOverview({ rep, snapshot }: { rep: string; snapshot?: RepDash
         detail={({ successes, total }) => `${successes} of ${total} closed deals won`}
         empty="No deals closed" />
     </Section>
+    <section className={styles.section} aria-label="Latest reference numbers">
+      <header className={styles.sectionHeader}><h2>Latest reference numbers · {rep} · {allocationYear(new Date(now).toISOString())}</h2></header>
+      {referenceError ? <p role="alert">Could not load reference numbers.</p> : references?.rep === rep && references.year === allocationYear(new Date(now).toISOString()) ?
+        <div className={styles.referenceGroups}>
+          {[["L", "Leads"], ["D", "Deals & Sale Submission"]].map(([prefix, title]) =>
+            <article key={prefix} className={styles.ratePanel}>
+              <h3>{title}</h3>
+              <dl className={styles.referenceNumbers}>{references.rows.filter(row => row.code.startsWith(prefix)).map(row =>
+                <div key={row.code}><dt>{row.label}</dt><dd>{row.latest === "—" ? row.code + " —" : row.latest}</dd></div>
+              )}</dl>
+            </article>
+          )}
+        </div> : <p role="status">Loading reference numbers…</p>}
+      <p className={styles.empty}>Latest ID issued per category this year. A dash means none issued.</p>
+    </section>
   </div>;
 }
