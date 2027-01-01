@@ -27,13 +27,13 @@ import prospectStyles from "../rep-leads/rep-leads.module.css";
 import { LeadDetailsPopup } from "../rep-leads/lead-details";
 import { ClientAssessment } from "./client-assessment";
 
-type DealPage = "summary" | "queue" | "space" | "workspace" | "conversation" | "assessment" | "proposal" | "review" | "order";
+type DealPage = "summary" | "queue" | "space" | "workspace" | "conversation" | "discovery" | "assessment" | "proposal" | "review" | "order";
 type ProposalReviewData = { systemType:string; template:string; proposalView:string; clientType:string; decisionMaker:string; clientRequest:string; assessmentReason:string; assessmentPages:string[]; options:Array<{ id:number; configuration:string; price:number }> };
 
 const money = new Intl.NumberFormat("en-AU", { style:"currency", currency:"AUD", maximumFractionDigits:0 });
 const tabs: { key: DealPage; label: string; number: number }[] = [
   { key:"summary", label:"Deal Register", number:1 }, { key:"space", label:"Deal Space", number:2 },
-  { key:"assessment", label:"Site Assessment", number:3 }, { key:"proposal", label:"Proposal Generation", number:4 }, { key:"review", label:"View Proposal", number:5 }, { key:"order", label:"Submit Order", number:6 },
+  { key:"discovery", label:"Client Assessment", number:3 }, { key:"assessment", label:"Site Assessment", number:4 }, { key:"proposal", label:"Proposal Generation", number:5 }, { key:"review", label:"View Proposal", number:6 }, { key:"order", label:"Submit Order", number:7 },
 ];
 
 function gridProviderForNmi(nmi: string) {
@@ -110,11 +110,11 @@ function readDealRows(): DealRegisterRow[] {
   });
 }
 
-export default function DealsWorkspace({ initialView, requestedRep, requestedDealId, requestedWorkspace, registerReturn }: { initialView:"rep"|"management"; requestedRep?: string; requestedDealId?: string; requestedWorkspace?: "assessment" | "performance" | "queue"; registerReturn?: string }) {
+export default function DealsWorkspace({ initialView, requestedRep, requestedDealId, requestedWorkspace, registerReturn }: { initialView:"rep"|"management"; requestedRep?: string; requestedDealId?: string; requestedWorkspace?: "discovery" | "assessment" | "performance" | "queue"; registerReturn?: string }) {
   const { open: admitSelection, cancel: cancelSelection } = useReviewAdmission();
   const repName = previewRepName(requestedRep);
   const [view, setView] = useState(initialView);
-  const [page, setPage] = useState<DealPage>(requestedWorkspace === "assessment" || requestedWorkspace === "queue" ? requestedWorkspace : "summary");
+  const [page, setPage] = useState<DealPage>(requestedWorkspace === "discovery" || requestedWorkspace === "assessment" || requestedWorkspace === "queue" ? requestedWorkspace : "summary");
   const [metric, setMetric] = useState("");
   const [targets, setTargets] = useState<Record<string,number>>({});
   const [targetRep, setTargetRep] = useState(repName);
@@ -149,7 +149,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
       const nextDeal = requested ?? current.find((deal) => initialView === "management" || deal.rep === repName);
       setDealRows(current);
       setSelected(nextDeal);
-      if (requestedWorkspace === "assessment") setPage("assessment");
+      if (requestedWorkspace === "assessment" || requestedWorkspace === "discovery") setPage(requestedWorkspace);
       else if (requestedWorkspace === "queue" && !requested) setPage("queue");
       else setPage(requestedWorkspace === "performance" || !requested ? "summary" : "space");
     }
@@ -282,13 +282,13 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
   return <main className={styles.app} data-rep={view === "rep" ? repName : undefined}>
     <aside className={styles.sidebar}><div className={styles.logo}><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div><CrmSidebarNav active={view === "rep" && page === "assessment" ? "site-assessment" : "deals"} view={view} previewRep={repName} /></aside>
     <section className={styles.workspace}>
-      <header className={styles.topbar}><div><span>SALES MATRIX</span><strong>{page === "assessment" ? "Site Assessment" : page === "space" ? "Deal Space" : "Deal Management"}</strong></div><div className={styles.switch}><button className={view === "rep" ? styles.active : ""} onClick={() => changeView("rep")}>Rep view</button><button className={view === "management" ? styles.active : ""} onClick={() => changeView("management")}>Management</button></div></header>
+      <header className={styles.topbar}><div><span>SALES MATRIX</span><strong>{page === "discovery" ? "Client Assessment" : page === "assessment" ? "Site Assessment" : page === "space" ? "Deal Space" : "Deal Management"}</strong></div><div className={styles.switch}><button className={view === "rep" ? styles.active : ""} onClick={() => changeView("rep")}>Rep view</button><button className={view === "management" ? styles.active : ""} onClick={() => changeView("management")}>Management</button></div></header>
       <div className={styles.content}>
         {stageMessage && <p role="status">{stageMessage}</p>}
         <ClientRegisterBack token={registerReturn}>
           {selected && !front && <button type="button" onClick={() => changePage("summary")}>← {registerView === "queue" ? "Back to Work Queue" : "Back to Deal Register"}</button>}
         </ClientRegisterBack>
-        {selected && (page === "space" || page === "workspace" || page === "conversation") ? (
+        {selected && (page === "discovery" || page === "space" || page === "workspace" || page === "conversation") ? (
           <header data-crm-hero className={`crm-workspace-hero ${styles.hero} ${styles.clientHero}`}>
             <div>
               <span>{selected.displayNumber ?? selected.id} · {selected.system} · {dealStatusLabel(selected.stage)}{selected.relatedDealId && ` · Previous deal ${selected.relatedDealId}`}</span>
@@ -363,6 +363,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
         {page === "summary" && <DealsSummary deals={registerDeals} onOpen={openDeal} />}
         {page === "queue" && <DealWorkQueue deals={visibleDeals} management={view === "management"} onOpen={openDeal} />}
         {(page === "space" || page === "workspace" || page === "conversation") && selected && <DealSpace key={selected.id} deal={selected} management={view === "management"} onStatusChange={status => changeStatus(selected.id, status)} />}
+        {page === "discovery" && selected && <ClientAssessment key={selected.id} deal={selected} management={view === "management"} />}
         {page === "assessment" && selected && <Assessment workspaceTabs={workspaceTabs} key={selected.id} deals={visibleDeals} onSelect={setSelected} deal={selected} management={view === "management"} onNavigate={changePage} admitSelection={admitSelection} />}
         {page === "proposal" && selected && <Proposal deal={selected} onNavigate={changePage} onGenerate={proposal => {
           const entry = { at: new Date().toISOString(), prices: proposal.options.map(option => option.price) };
@@ -566,7 +567,7 @@ function ConversationSummary({ deal, onNavigate }: { deal:Deal; onNavigate:(page
 type DealNote = { id:number; at:string; when:string; type:string; text:string; next:string; private:boolean };
 
 function DealSpace({ deal, management, onStatusChange }: { deal: DealRegisterRow; management: boolean; onStatusChange: (status: DealStatus) => void }) {
-  const [section, setSection] = useState<"snapshot" | "work" | "discovery">("work");
+  const [section, setSection] = useState<"snapshot" | "work">("work");
   const noteTypes = ["Call / Conversation", "Email or SMS", "Client Request", "Objection / Reason", "Follow-Up", "Timeframe", ...(management ? [] : ["Private Rep Note"])];
   const [noteType, setNoteType] = useState(noteTypes[0]);
   const [note, setNote] = useState("");
@@ -657,14 +658,12 @@ function DealSpace({ deal, management, onStatusChange }: { deal: DealRegisterRow
     <div className={styles.recordSwitch} role="group" aria-label="Deal record">
       <button type="button" aria-pressed={section === "snapshot"} onClick={() => setSection("snapshot")}>Client Snapshot</button>
       <button type="button" aria-pressed={section === "work"} onClick={() => setSection("work")}>Work Deal</button>
-      <button type="button" aria-pressed={section === "discovery"} onClick={() => setSection("discovery")}>Client Assessment</button>
       <div className={styles.stageActionsRow}>
         {nurtureReason && <button type="button" onClick={() => onStatusChange("Deal Nurture")}>Nurture Reason · {nurtureReason}</button>}
         <label className={styles.dealStageField}>Deal Status<select value={dealStatusLabel(deal.stage)} onChange={event => onStatusChange(event.target.value as DealStatus)}>{dealStatuses.map(status => <option key={status}>{status}</option>)}</select></label>
       </div>
     </div>
     <section className={styles.clientSnapshot} hidden={section !== "snapshot"}><header><span>CLIENT SNAPSHOT</span><h3>{deal.client}</h3></header>{deal.clientLead && <div className={styles.clientDetailsAction}><LeadDetailsPopup showLeadPreview key={deal.id} lead={deal.clientLead} originalLeadNotes={deal.originalLeadNotes} /></div>}<dl><div><dt>Location</dt><dd>{deal.location}</dd></div><div><dt>Lead Source</dt><dd>{deal.leadSource || "Not recorded"}</dd></div><div><dt>System Type</dt><dd>{deal.system}</dd></div><div><dt>Assessment</dt><dd>{deal.assessmentType}</dd></div><div><dt>Proposal</dt><dd>{deal.proposal} · {deal.signal}</dd></div>{!management && <div><dt>Estimated Comms</dt><dd className={styles.commissionAmount}>{money.format(deal.comms)}</dd></div>}</dl></section>
-    <div hidden={section !== "discovery"}><ClientAssessment deal={deal} management={management} /></div>
     <div hidden={section !== "work"}>
     {deal.managerApproval && <div className={styles.managerApproval}><strong>SALES MANAGER APPROVAL REQUESTED</strong><span>No Response cannot be closed by the rep. Management must review the contact history and contact the client.</span></div>}
       <section className={styles.dealBrief} aria-label="Client and conversation">

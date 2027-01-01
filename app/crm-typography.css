@@ -87,11 +87,11 @@ body {
     :root { --crm-type-section: 1.375rem !important; }
     :is(.crm-view-rep, .crm-view-management) :is(.crm-nav-pinned, .crm-nav-group, .crm-nav-static, .crm-nav-subitem) { font-size: .75rem !important; }
   }
-  @media (max-width: 760px) {
+  @media screen and (max-width: 980px) {
     :root { --crm-type-page: 1.875rem !important; }
     :is(aside, .sidebar):has(> :is(.crm-view-rep, .crm-view-management)) {
       position: static !important; display: flex !important; flex-direction: column !important;
-      width: 100% !important; height: auto !important; min-height: 0 !important; overflow: visible !important;
+      box-sizing: border-box; width: 100% !important; height: auto !important; min-height: 0 !important; overflow: visible !important;
     }
     :has(> :is(aside, .sidebar) > :is(.crm-view-rep, .crm-view-management)) { display: block !important; }
     :is(.crm-view-rep, .crm-view-management) { display: block !important; }

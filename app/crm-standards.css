@@ -8,7 +8,7 @@
 .crm-workspace-hero[data-crm-hero] {
   box-sizing: border-box;
   min-block-size: var(--crm-hero-height) !important;
-  block-size: var(--crm-hero-height) !important;
+  block-size: auto !important;
   padding: var(--crm-hero-padding) !important;
   border-radius: 12px !important;
   align-content: center !important;
@@ -31,9 +31,7 @@
   background: color-mix(in srgb, var(--team-banner-ink, white) 10%, transparent) !important;
   border-color: #ffffff80 !important;
 }
-@media (max-width: 900px) {
-  .crm-workspace-hero[data-crm-hero] { block-size: auto !important; }
-}
+
 }
 
 :is(.crm-view-rep, .crm-view-management) .crm-sidebar-identity { margin-block-start: auto; }
@@ -186,4 +184,14 @@ html { scrollbar-gutter: stable; }
 .crm-record-name:focus-visible {
   outline: 2px solid var(--team-primary, #15566a);
   outline-offset: 2px;
+}
+
+@media screen {
+  aside:has(> :is(.crm-view-rep, .crm-view-management)) + :is(section, main, div) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .crm-scroll-area, .crm-scroll-top, .crm-scroll-viewport { box-sizing: border-box; }
+  .crm-period-search > label { max-inline-size: 100%; }
+  .crm-period-search :is(input, select) { box-sizing: border-box; max-inline-size: 100%; }
 }

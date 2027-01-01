@@ -272,7 +272,7 @@
 .pipelineBoard .cardProgress { background: var(--deal-tint); }
 .pipelineBoard .cardProgress i { background: var(--deal-accent); }
 
-.hero.clientHero { flex-wrap: wrap; }
+.hero.clientHero { flex-flow: row wrap; align-items: center; }
 .clientHero > div:first-child { flex: 1 1 250px; }
 .clientHero > aside { display: grid; gap: 4px; padding-left: 14px; border-left: 1px solid #ffffff80; }
 .hero.clientHero :is(h1, p, span, aside, aside > *) { color: white !important; }
@@ -683,6 +683,14 @@ fieldset.noteFields { border: 0; margin: 0; min-inline-size: 0; padding: 0; }
 .discovery summary { cursor: pointer; font-weight: 750; }
 .discovery article { border-top: 1px solid var(--team-line); margin-top: 10px; padding-top: 10px; }
 .discovery dt { font-weight: 700; }
+.assessmentReview { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 16px 0; }
+.assessmentReview caption { text-align: left; font-weight: 800; padding-bottom: 8px; }
+.callScore { margin: 16px 0; padding: 14px; border: 1px solid var(--team-line); border-inline-start: 4px solid var(--deal-accent); border-radius: 6px; background: var(--team-soft); }
+.assessmentReview th, .assessmentReview td { padding: 9px 12px; border: 1px solid var(--team-line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.assessmentReview thead th { color: white; background: color-mix(in srgb, var(--deal-accent) 62%, #081629); }
+.assessmentReview thead th:first-child { width: 36%; }
+.assessmentReview tbody th { background: var(--team-soft); }
+.assessmentReview td { background: white; white-space: pre-wrap; }
 .discovery dd { margin: 2px 0 8px; white-space: pre-wrap; }
 @media (max-width: 760px) { .discoveryGrid { grid-template-columns: 1fr; } }
 .investigationPath, .investigationChoices { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
@@ -690,7 +698,73 @@ fieldset.noteFields { border: 0; margin: 0; min-inline-size: 0; padding: 0; }
 .investigationPath button[aria-current], .investigationChoices button[aria-pressed="true"] { background: var(--team-deep); color: white; }
 .investigationPath button:disabled { opacity: .5; cursor: default; }
 .investigationFields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,245px),1fr)); gap: 10px; margin: 16px 0; }
-.investigationFields fieldset { min-width: 0; padding: 12px; background: var(--team-soft); border: 1px solid var(--team-line); border-radius: 6px; }
-.investigationFields legend { font-weight: 800; }
+.investigationFields > section { display: flex; flex-direction: column; container-type: inline-size; min-width: 0; padding: 12px; background: var(--team-soft); border: 1px solid var(--team-line); border-radius: 6px; }
+.investigationFields > section > h4 {
+  margin: -12px -12px 12px;
+  padding: 8px 12px;
+  border-radius: 5px 5px 0 0;
+  background: color-mix(in srgb, var(--deal-accent) 62%, #081629);
+  color: white;
+  font-size: 1.125rem;
+  line-height: 1.25;
+  font-weight: 800;
+}
+.investigationFields > section > h4 + p { margin: 0 0 12px; line-height: 1.45; }
+.investigationFields .investigationChoices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  margin-top: auto;
+}
+.investigationChoices button { min-width: 0; padding: 6px 3px; white-space: normal; overflow-wrap: anywhere; }
+@container (max-width: 290px) {
+  .investigationFields .investigationChoices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.discovery dd { white-space: pre-line; }
 .investigationFields textarea { display: block; width: 100%; box-sizing: border-box; padding: 8px; margin-top: 8px; font: inherit; color: inherit; background: white; border: 1px solid var(--team-line); border-radius: 4px; resize: vertical; }
 .investigationFields .callPrompt { padding: 8px; background: white; border-inline-start: 3px solid var(--team-primary); }
+
+.salesFunnel { display: grid; justify-items: center; gap: 14px; margin: 16px 0; }
+.funnelStep { position: relative; box-sizing: border-box; padding: 12px; border: 1px solid var(--team-line); border-top: 3px solid var(--deal-accent); border-radius: 6px; background: var(--team-soft); }
+.funnelStep + .funnelStep::before { content: ""; position: absolute; left: 50%; bottom: 100%; height: 16px; border-left: 2px solid var(--team-line); }
+.funnelStep select, .funnelStep textarea { display: block; width: 100%; margin-top: 5px; padding: 8px; font: inherit; color: inherit; border: 1px solid var(--team-line); background: white; box-sizing: border-box; }
+label.funnelStep { width: 70%; }
+@media (max-width: 600px) { .salesFunnel .funnelStep { min-width: 92%; } }
+
+.salesFunnel .branchNode { width: min(100%, 54rem); box-sizing: border-box; margin: 0; background: white; border: 1px solid var(--team-line); padding: 12px; border-radius: 6px; position: relative; }
+.branchNode + .branchNode::before { content: ""; position: absolute; bottom: 100%; left: 50%; height: 14px; border-left: 2px solid var(--deal-accent); }
+.branchNode summary small, .branchNode summary span { margin-inline: 8px; }
+.branchNode summary small { color: var(--team-deep); text-transform: uppercase; }
+.branchNode > p { margin: 12px 0; }
+.branchChoices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 8px; }
+.branchChoices button { display: grid; gap: 4px; align-content: start; padding: 10px; text-align: left; background: var(--team-soft); border: 1px solid var(--team-line); border-top: 3px solid var(--deal-accent); color: inherit; border-radius: 5px; font: inherit; cursor: pointer; }
+.branchChoices button[aria-pressed="true"] { outline: 2px solid var(--deal-accent); }
+
+.flowStage { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); position: relative; width: 100%; box-sizing: border-box; border: 1px solid var(--team-line); background: white; border-radius: 6px; }
+.flowStage + .flowStage::before { content: ""; position: absolute; bottom: 100%; left: 50%; height: 14px; border-left: 2px solid var(--deal-accent); }
+.discovery .flowStage > h4 { grid-column: 1 / -1; padding: 8px 12px; margin: 0; color: white; background: color-mix(in srgb,var(--deal-accent) 62%,#081629); border-radius: 5px 5px 0 0; }
+.flowQuestion { padding: 12px; }
+.flowQuestion + .flowQuestion { border-top: 1px solid var(--team-line); }
+.flowQuestion textarea { display: block; width: 100%; box-sizing: border-box; padding: 8px; margin-top: 8px; color: inherit; font: inherit; border: 1px solid var(--team-line); border-radius: 4px; }
+
+.funnelSummary { padding: 10px 12px; border-inline-start: 2px solid var(--deal-accent); border-radius: 0 0 5px 0; color: var(--team-deep); background: color-mix(in srgb, var(--deal-accent) 13%, white); overflow-wrap: anywhere; }
+.funnelSummary h5 { margin: 0 0 6px; font: inherit; font-weight: 800; }
+.discovery .funnelSummary p { margin: 4px 0; white-space: pre-line; }
+.funnelSummary label { display: block; margin-top: 10px; font-weight: 700; }
+.reflectionBox { display: grid; gap: 10px; padding: 10px; margin-bottom: 10px; border: 1px solid var(--deal-accent); border-radius: 6px; background: white; }
+.reflectionBox label { min-width: 0; margin: 0; }
+.funnelSummary select, .funnelSummary textarea { display: block; margin-top: 4px; box-sizing: border-box; width: 100%; padding: 8px; border: 1px solid var(--team-line); background: white; color: inherit; font: inherit; font-weight: 400; }
+
+
+.salesFunnel { container: sales-funnel / inline-size; grid-template-columns: minmax(0, 1fr); }
+.flowStage > div, .funnelSummary { min-width: 0; }
+.flowQuestion, .branchChoices button { overflow-wrap: anywhere; }
+.flowStage textarea { resize: vertical; }
+@container sales-funnel (max-width: 52rem) {
+  .flowStage { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+@container sales-funnel (max-width: 32rem) {
+  .flowStage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flowQuestion, .funnelSummary, .reflectionBox { padding: 6px; }
+  .branchChoices { grid-template-columns: minmax(0, 1fr); }
+}

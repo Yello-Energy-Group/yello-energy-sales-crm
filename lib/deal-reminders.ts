@@ -26,7 +26,7 @@ export function dueDealReminders(rep: string, now: number): Notification[] {
 }
 
 export type DealWorkItem = {
-  assessment?: { words: string; impact: string; missing: string; bundle: string; agreement: string; trigger?: string; approach?: string; cue?: string; reply?: string; close?: string; strategy?: string; checkpoint?: number; stage: string; system: string };
+  assessment?: { route?: string[]; funnelAnswers?: Record<string, { choice: string; note: string }>; stageReflections?: Record<string, { impression: string; note: string }>; funnelBranches?: Record<string, string>; outcomeReason?: { outcome: string; reason: string }; words: string; impact: string; missing: string; bundle: string; agreement: string; trigger?: string; approach?: string; cue?: string; reply?: string; close?: string; strategy?: string; checkpoint?: number; stage: string; system: string };
   id: string; rep: string; dealId: string; client: string; created: string;
   note: string; type: string; action: string; activity?: string; actor?: string; changes?: { at:string; done:boolean }[]; calendar?: string; reminder?: string; done?: boolean;
 };
