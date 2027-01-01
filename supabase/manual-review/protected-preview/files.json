@@ -1,0 +1,756 @@
+{
+  "format": 1,
+  "baseline": "93f9ac5f90c4036bf082847af18a5dfa142f05f3",
+  "files": {
+    "sales": {
+      "app/access-control/access-control.css": {
+        "source": "base/app/access-control/access-control.css",
+        "sha256": "74ccdc0536a885f8f12f6df9972db6ac32f0156e1054b775fd08860957da332d"
+      },
+      "app/access-control/page.tsx": {
+        "source": "base/app/access-control/page.tsx",
+        "sha256": "7e9c991b56b3f87f71a29ace9de4d2548f57c78e0aea62dbc9b6d8138e58547c"
+      },
+      "app/api/deal-quote/route.ts": {
+        "source": "base/app/api/deal-quote/route.ts",
+        "sha256": "55d69394b057c4b530542c159c408e382b51ffcea35872021191c1a3b20f09bb"
+      },
+      "app/api/manual-pdf/route.ts": {
+        "source": "source/sales/app/api/manual-pdf/route.ts.source",
+        "sha256": "592a2bf227f9313a3402a61acbd9f6a5a0b7dcc30acf5ba8ef477095e53ac916"
+      },
+      "app/api/pricelist/route.ts": {
+        "source": "base/app/api/pricelist/route.ts",
+        "sha256": "35b12997d4b32832471436f3bececd1e879c61821d6dfec498be82bf63481317"
+      },
+      "app/api/pricing-options/route.ts": {
+        "source": "base/app/api/pricing-options/route.ts",
+        "sha256": "c1622a32111d3a0c6aa5b0f35a7d54a2f53c986d13fddacf48b4dbe63f184837"
+      },
+      "app/api/rep-lead/route.ts": {
+        "source": "base/app/api/rep-lead/route.ts",
+        "sha256": "d13fd080d2543954b35ae32ce725e3664c55b2c2a267ae3a8aa794c1c9c8ba71"
+      },
+      "app/api/signed-intake/route.ts": {
+        "source": "source/sales/app/api/signed-intake/route.ts.source",
+        "sha256": "f1c8449b57d995f4a83b91da2ca4bdc01408af3036c4828d30c4064e9a5ab076"
+      },
+      "app/api/upload-contract/route.ts": {
+        "source": "source/sales/app/api/upload-contract/route.ts.source",
+        "sha256": "45b1178277ee83a23674f9f51a7fea436043b6e45c5a4319b468f429f4aef947"
+      },
+      "app/approvals/approvals.css": {
+        "source": "base/app/approvals/approvals.css",
+        "sha256": "9de152537a2e29d723a4e8395e307f4feb9d68a9caf53ae60c19f51ae5ed33e7"
+      },
+      "app/approvals/page.tsx": {
+        "source": "base/app/approvals/page.tsx",
+        "sha256": "8e2678ac92d902f7f20cf8c33ab36f7de7ca44238194dc7bd46e7c85fccd65fd"
+      },
+      "app/assigned-submissions/page.tsx": {
+        "source": "base/app/assigned-submissions/page.tsx",
+        "sha256": "a7a8b76f57e2422f633037f4cef3523a42574bab1ce1e4bf2d2f8ba9f2c866a6"
+      },
+      "app/audit-reports/audit-reports.module.css": {
+        "source": "base/app/audit-reports/audit-reports.module.css",
+        "sha256": "c7fe1984df21ba7e615109a7abf0a129d6049fabc75bb5149e1bd9f5c2f55161"
+      },
+      "app/audit-reports/page.tsx": {
+        "source": "base/app/audit-reports/page.tsx",
+        "sha256": "c2e38fc61095937b12d578cbcb55f5ce1d79cf805e9536fc70ab2c9f9fe15d89"
+      },
+      "app/calculators/calculators.module.css": {
+        "source": "base/app/calculators/calculators.module.css",
+        "sha256": "10e3060204864f5b561d3ef493094dccf8d6dfba64a7444ad7f601b80ed67ac2"
+      },
+      "app/client-activity/client-activity-overrides.module.css": {
+        "source": "base/app/client-activity/client-activity-overrides.module.css",
+        "sha256": "17f477006ef7a6fbb36be78e8fe8279c36f650816ae84fc18c8b8b859d76a10b"
+      },
+      "app/client-activity/client-activity.module.css": {
+        "source": "base/app/client-activity/client-activity.module.css",
+        "sha256": "d0225a5c81fb07800249f9a99965ea846f51a972984d4a3d459e559b830187c5"
+      },
+      "app/client-activity/page.tsx": {
+        "source": "base/app/client-activity/page.tsx",
+        "sha256": "984777d385e7db4c4dddc3e6dfb57281c120441b0e5fb4aa31e3ceebf7a916d0"
+      },
+      "app/client-profile/client-profile.css": {
+        "source": "base/app/client-profile/client-profile.css",
+        "sha256": "db4024928bbc9f7b1ee43111d7233cf87358491b5195b490e06e79436286d6be"
+      },
+      "app/client-profile/lead/page.tsx": {
+        "source": "base/app/client-profile/lead/page.tsx",
+        "sha256": "a710a6a1288b933b81dc6e04cbc76c466068e5471d4569cd1e1aa391a3191338"
+      },
+      "app/client-profile/page.tsx": {
+        "source": "base/app/client-profile/page.tsx",
+        "sha256": "ad577b854ced6f308c5cc4f7e9198c3e3d3785fd25a4a1d0c41b5e6b9374439b"
+      },
+      "app/commissions/commissions.module.css": {
+        "source": "base/app/commissions/commissions.module.css",
+        "sha256": "9a9cd77076f5a3c81d1140d92b62d4117cac2d4c298f6e58cec3f2c8cca80206"
+      },
+      "app/commissions/page.tsx": {
+        "source": "base/app/commissions/page.tsx",
+        "sha256": "80fd38598cf88fbe09d0e8dfabbd9fb682cf201396fb21c4942debf7e5906e92"
+      },
+      "app/contractors/contractors.module.css": {
+        "source": "base/app/contractors/contractors.module.css",
+        "sha256": "0745c8b5fde98f179d635c13dba16eda726465578aa6ee93180c538f941ccf31"
+      },
+      "app/contractors/page.tsx": {
+        "source": "base/app/contractors/page.tsx",
+        "sha256": "14860982833606b74af1346acd603737d044b70b2578b1456fc80ead91d1d50b"
+      },
+      "app/crm-skins.css": {
+        "source": "source/sales/app/crm-skins.css.source",
+        "sha256": "3fa47e0cb5ea72d70e46fea0e53c7b30a1ef760d5d42a13edeef693389e27762"
+      },
+      "app/deals/deals-workspace.tsx": {
+        "source": "base/app/deals/deals-workspace.tsx",
+        "sha256": "1fd597a5009ac928dce1d5c9f66f989a6bc81ce758ff76a7951e2c2fd494d657"
+      },
+      "app/deals/deals.module.css": {
+        "source": "base/app/deals/deals.module.css",
+        "sha256": "c89896228fde240862be18d663118c7da18cd1dba369024e8f22885fc4e288af"
+      },
+      "app/deals/page.tsx": {
+        "source": "base/app/deals/page.tsx",
+        "sha256": "80b5170d1119de45625e3b6e88da670fea0c885796b865064c5072237069a7d9"
+      },
+      "app/deals/report-gallery/page.tsx": {
+        "source": "base/app/deals/report-gallery/page.tsx",
+        "sha256": "7328d6b3459dda714c31eeed49d4909eed51e718e384ba97c7022ebabe6fb6d2"
+      },
+      "app/deals/report-gallery/report-gallery.module.css": {
+        "source": "base/app/deals/report-gallery/report-gallery.module.css",
+        "sha256": "e724d22b05a754c507675d175f3363d72fb08c7c61077821e2c480f0b6af9af8"
+      },
+      "app/deals/report-gallery/report-gallery.tsx": {
+        "source": "base/app/deals/report-gallery/report-gallery.tsx",
+        "sha256": "6ec439a55062dd86cd459130be11ee69e0b4e30ad48f8378e27ef0e4f5ad1c2a"
+      },
+      "app/deals/report-preview/page.tsx": {
+        "source": "base/app/deals/report-preview/page.tsx",
+        "sha256": "26051b9f35bc3aef3a9dc2df9edc8b4642b1e67160bc762c6151cba3b71ca65a"
+      },
+      "app/deals/report-preview/report-preview.module.css": {
+        "source": "base/app/deals/report-preview/report-preview.module.css",
+        "sha256": "b635e376e26d0a2d8874f56c67162a6f3d02a1be0698bb684b0f6cc9ff84a997"
+      },
+      "app/extras-addons/extras-addons.module.css": {
+        "source": "base/app/extras-addons/extras-addons.module.css",
+        "sha256": "c85e8ca19559fb2c5ab3857db8a27837ca60ba712474aafead66a4ab0a4c0ca0"
+      },
+      "app/extras-addons/page.tsx": {
+        "source": "base/app/extras-addons/page.tsx",
+        "sha256": "fee096b7166c47dcda3f0edeba23d56dcc5b8dd3d20a13f7b4cc374d5b514bb0"
+      },
+      "app/finance-calculator/finance-calculator.module.css": {
+        "source": "base/app/finance-calculator/finance-calculator.module.css",
+        "sha256": "d2bcbf9fea7c6f5155e01b19f31efca3af8997ac1eaf002455c6effb045b2700"
+      },
+      "app/finance-calculator/finance-calculator.tsx": {
+        "source": "base/app/finance-calculator/finance-calculator.tsx",
+        "sha256": "264a6e4c285e429ac06efb2e19ea8436ac106439196a5df3001d97347dbc44f1"
+      },
+      "app/finance-calculator/page.tsx": {
+        "source": "base/app/finance-calculator/page.tsx",
+        "sha256": "c064b8b96e033cb77daf0abd75b7f43a6e25736d42b60e8279c6151eab07feb5"
+      },
+      "app/formatting-standard/formatting-standard.css": {
+        "source": "base/app/formatting-standard/formatting-standard.css",
+        "sha256": "e27be73d332ff064d346b6c10378781efe4f4ecd9562a0dc087861fc670da75d"
+      },
+      "app/formatting-standard/page.tsx": {
+        "source": "base/app/formatting-standard/page.tsx",
+        "sha256": "684139a152f507224d590476493031a0e2b03712eeb6312d28673240f5bc62bd"
+      },
+      "app/globals.css": {
+        "source": "base/app/globals.css",
+        "sha256": "e30ea1af860ad8ce42b8bd0ffe68f1b0715e01a416ffe03700b61a6b54dfd011"
+      },
+      "app/gp-protection/gp-control-center.tsx": {
+        "source": "base/app/gp-protection/gp-control-center.tsx",
+        "sha256": "cf036b38a02f1ec051d78d10bf75841da1afbdf881a0092a3b9887ec4738f66f"
+      },
+      "app/gp-protection/gp-data.tsx": {
+        "source": "base/app/gp-protection/gp-data.tsx",
+        "sha256": "40c9ae5cbaee3fc5d0700baeff9f9b4276c6baed1dd5c919f9c00e7efb5263b1"
+      },
+      "app/gp-protection/gp-protection-calculator.tsx": {
+        "source": "base/app/gp-protection/gp-protection-calculator.tsx",
+        "sha256": "d0d6cdc6ad09909c5da2572a978de40cdc1a213c223eba80c33332864ce291af"
+      },
+      "app/gp-protection/gp-protection.module.css": {
+        "source": "base/app/gp-protection/gp-protection.module.css",
+        "sha256": "ba3ca1b45b2078576fe4206fa5bc0c0d913c739a578ea3fa6a540b9b92b4e38b"
+      },
+      "app/gp-protection/page.tsx": {
+        "source": "base/app/gp-protection/page.tsx",
+        "sha256": "aaae1b95c58ff20bf9e8b759562dc96baaee5f435fc135d867ede72a90c067f9"
+      },
+      "app/inventory/inventory.module.css": {
+        "source": "base/app/inventory/inventory.module.css",
+        "sha256": "e709ffd5faf044167694ce40b4e98cd065385053cae58df04bace3d7587e844c"
+      },
+      "app/inventory/page.tsx": {
+        "source": "base/app/inventory/page.tsx",
+        "sha256": "5e15949b7a4cb4df458c8d84aff343e695c9ac736cc92cfbdb90ddf6bb6a02e7"
+      },
+      "app/layout.tsx": {
+        "source": "base/app/layout.tsx",
+        "sha256": "431fa07441435d83397f9ba4332b4e94af4474bf4678562732663592c3d80516"
+      },
+      "app/lead-creation/lead-creation.module.css": {
+        "source": "source/sales/app/lead-creation/lead-creation.module.css.source",
+        "sha256": "0b7e6e29241958fc0410f8565bfaed5132bc0a14f0466f5b529d4f9e9d2f5811"
+      },
+      "app/lead-creation/page.tsx": {
+        "source": "base/app/lead-creation/page.tsx",
+        "sha256": "1806976c0a81035032f963cdd745c46541ca5f95d20375c440f0dbc0d1c82713"
+      },
+      "app/lead-management/lead-management.module.css": {
+        "source": "base/app/lead-management/lead-management.module.css",
+        "sha256": "e0848845f3951f11a4a951dca77dd5573c0ac3c71f026f9b3214b6aec8c0c54a"
+      },
+      "app/lead-management/page.tsx": {
+        "source": "base/app/lead-management/page.tsx",
+        "sha256": "52e7ea07750ce5e70f6f1d192be7e581e03556471b32089db49f38825fe9429e"
+      },
+      "app/management-dashboard/dashboard.css": {
+        "source": "base/app/management-dashboard/dashboard.css",
+        "sha256": "d2188115886970157fb724898e49fb74a42945198e1bc06f512937a83635fbe6"
+      },
+      "app/management-dashboard/page.tsx": {
+        "source": "base/app/management-dashboard/page.tsx",
+        "sha256": "e7af87ac65bdf41e7812de647772d9eacf563743f1609c4ba8e98f87db5a5930"
+      },
+      "app/my-access/my-access.css": {
+        "source": "base/app/my-access/my-access.css",
+        "sha256": "e13b5682d91ce73123e9d17321e97391838a7bc3d56c18af9919cb1dcdbf9034"
+      },
+      "app/my-access/page.tsx": {
+        "source": "base/app/my-access/page.tsx",
+        "sha256": "3bd9ccb155f10d69f1b0610c0b9a201c0b608c9b11330fbb0eaef279f85ea604"
+      },
+      "app/page.tsx": {
+        "source": "base/app/page.tsx",
+        "sha256": "7643a075f417bc3e56c0279bc53566ddd2b7abdc6607321dce3cd0ebb268d9d6"
+      },
+      "app/palette-review/page.tsx": {
+        "source": "base/app/palette-review/page.tsx",
+        "sha256": "b592e86417f58b5964080b72d2e9d3f066b6dc3f4d740d51b423f89500d99701"
+      },
+      "app/palette-review/palette-review.css": {
+        "source": "base/app/palette-review/palette-review.css",
+        "sha256": "40e6bfac51f29b966077f98c006959e369f4b65b285c3db65ed549779e0147dc"
+      },
+      "app/prc-calculator/page.tsx": {
+        "source": "base/app/prc-calculator/page.tsx",
+        "sha256": "d52573b2d5e072021481c7fdca69bdd6f2484d68a9a7e2319630f9148cf2db23"
+      },
+      "app/prc-calculator/prc-calculator.module.css": {
+        "source": "base/app/prc-calculator/prc-calculator.module.css",
+        "sha256": "c68deb477d69220a86f8188f58038c318b79148fb11034843b89cb970ad9579f"
+      },
+      "app/price-match/page.tsx": {
+        "source": "base/app/price-match/page.tsx",
+        "sha256": "796ba197fcb6e7e417b5eab0a153c155a1183b61084c5ec2ad2492e8a907a46e"
+      },
+      "app/proposal-templates/default-proposal/default-proposal.module.css": {
+        "source": "base/app/proposal-templates/default-proposal/default-proposal.module.css",
+        "sha256": "e9d8e2e4d8609f61f101c713c302b6f68188acc04872f348a9e5a0f5993fc5f3"
+      },
+      "app/proposal-templates/default-proposal/default-proposal.tsx": {
+        "source": "base/app/proposal-templates/default-proposal/default-proposal.tsx",
+        "sha256": "34f2e67b551c0c3965637e879b6bd415127f0b6f02e768bf4ac30e40b353ad8f"
+      },
+      "app/proposal-templates/default-proposal/page.tsx": {
+        "source": "base/app/proposal-templates/default-proposal/page.tsx",
+        "sha256": "9ee6161a931ceae04d95c0211b0ee22209083d7e5b3453e4ebe37b56d1c866fb"
+      },
+      "app/proposal-templates/page.tsx": {
+        "source": "base/app/proposal-templates/page.tsx",
+        "sha256": "65c0103ed6f0e63b1e6cabdf49e06b23b0543f40eadebd535782812bf5f76123"
+      },
+      "app/proposal-templates/proposal-templates-workspace.tsx": {
+        "source": "base/app/proposal-templates/proposal-templates-workspace.tsx",
+        "sha256": "a0c64bacf4dffa55200ba851a560aabedd3b6ba6c94c1cab28e367c934fbc965"
+      },
+      "app/proposal-templates/proposal-templates.module.css": {
+        "source": "base/app/proposal-templates/proposal-templates.module.css",
+        "sha256": "139bbdf6adaf88a2d436f5b3fa0661c068f88df84489855ab9fc090a9b99520e"
+      },
+      "app/quick-price/page.tsx": {
+        "source": "base/app/quick-price/page.tsx",
+        "sha256": "c52d01e9c1b6829e1502c2c7e74b0644f6b4b3ca47da5563feb661fdf02dfae5"
+      },
+      "app/reactivation/page.tsx": {
+        "source": "base/app/reactivation/page.tsx",
+        "sha256": "1d7941f18e87b930bcb18ee51547985d9a385232d503ac08acff332a34d5ac33"
+      },
+      "app/reactivation/reactivation.module.css": {
+        "source": "base/app/reactivation/reactivation.module.css",
+        "sha256": "931937724036357fc64007aab94afb082662d274189a85fe0a2f8b6b55cf44ed"
+      },
+      "app/rep-commissions/page.tsx": {
+        "source": "base/app/rep-commissions/page.tsx",
+        "sha256": "7e35d337aef1edbc850fbeb7a518079bf795b4fbe34cd77e2c492f103ab39db3"
+      },
+      "app/rep-commissions/rep-commissions.module.css": {
+        "source": "base/app/rep-commissions/rep-commissions.module.css",
+        "sha256": "d5cfbdb8f11d35de5a7873e55f605e018619f9972b30b6bd69fda51a73217c39"
+      },
+      "app/rep-dashboard/page.tsx": {
+        "source": "base/app/rep-dashboard/page.tsx",
+        "sha256": "b51848f31cf6bf9072d47a00512f6b699941a6e891ceca4c536603745dcea3cc"
+      },
+      "app/rep-database/page.tsx": {
+        "source": "base/app/rep-database/page.tsx",
+        "sha256": "48b87c4e4d57167df5f96c16c03556bbe316ba71f152a4d332235f79427d7f16"
+      },
+      "app/rep-database/rep-database.module.css": {
+        "source": "base/app/rep-database/rep-database.module.css",
+        "sha256": "f7e8c3df7065158969a50a161ff6f506bcbcd27e79038af84c4360186cd6f099"
+      },
+      "app/rep-database/rep-database.tsx": {
+        "source": "base/app/rep-database/rep-database.tsx",
+        "sha256": "55e75168d56162dc2025547761887a130e219e3e3c27de1d18a52bcd9c4b8ac1"
+      },
+      "app/rep-leads/deal-activity.module.css": {
+        "source": "base/app/rep-leads/deal-activity.module.css",
+        "sha256": "456a6ed53c88ba2af125368a827be7dd41481c9b96489efeb2c5640dad59b40f"
+      },
+      "app/rep-leads/deal-activity.tsx": {
+        "source": "base/app/rep-leads/deal-activity.tsx",
+        "sha256": "ef57b493dcf09bca6cff3661dcc1cf220a2ee46cd39b6cf868d61ee0a37b5448"
+      },
+      "app/rep-leads/local-prototype.tsx": {
+        "source": "base/app/rep-leads/local-prototype.tsx",
+        "sha256": "845101807af5e7c417e3811fbaec3f9d2635abde4f9217af42b1b49568b476be"
+      },
+      "app/rep-leads/page.tsx": {
+        "source": "base/app/rep-leads/page.tsx",
+        "sha256": "6b0d5a93b338c62db46fcabb470cdf03154dc316276192952592bc4e7adbfb90"
+      },
+      "app/rep-leads/rep-leads.module.css": {
+        "source": "base/app/rep-leads/rep-leads.module.css",
+        "sha256": "d7877e28aa93a8e25feed0b7606172ae3905926a579a8888073a9dde8091b211"
+      },
+      "app/rep-notes/page.tsx": {
+        "source": "base/app/rep-notes/page.tsx",
+        "sha256": "22808363abe9ee5a2fb65c46bf53582500134be58cba9b1d42b600fcdef2285b"
+      },
+      "app/rep-notes/rep-notes.module.css": {
+        "source": "base/app/rep-notes/rep-notes.module.css",
+        "sha256": "1eeb859c269f038ee81bfeaf8ffd3f7ae269ae482780fb5b0a619b2ace3727e5"
+      },
+      "app/rep-notifications/page.tsx": {
+        "source": "base/app/rep-notifications/page.tsx",
+        "sha256": "f87c87407a131431023b301561baba8eb39733526bd9a1566c1425ec184f4fac"
+      },
+      "app/rep-notifications/rep-notifications.module.css": {
+        "source": "base/app/rep-notifications/rep-notifications.module.css",
+        "sha256": "46f2fcb49f49ea86788f388b84258cbf8b0cc30eba60e413d96a7019e798c97b"
+      },
+      "app/rep-tools/page.tsx": {
+        "source": "base/app/rep-tools/page.tsx",
+        "sha256": "6f8295338ba04a6064596b2e9def646822bc2943b53142fc8b988209dd9c3c2e"
+      },
+      "app/rep-tools/rep-tools.css": {
+        "source": "base/app/rep-tools/rep-tools.css",
+        "sha256": "b2e1aaeab4c1c95d5a2f9f083763432608644230c7e815be8e485de5324e8a2c"
+      },
+      "app/sales-submission/page.tsx": {
+        "source": "base/app/sales-submission/page.tsx",
+        "sha256": "221d0064d360bdd10337fc62ad007abcf6a008051a0776e41639bb9cdf12a96c"
+      },
+      "app/stc-calculator/page.tsx": {
+        "source": "base/app/stc-calculator/page.tsx",
+        "sha256": "e33115b39f7ca494b3eeddaa812662cc2af70232ecf2ab3eaf4316b04349b307"
+      },
+      "app/stc-calculator/stc-calculator.module.css": {
+        "source": "base/app/stc-calculator/stc-calculator.module.css",
+        "sha256": "be71675e6958fc961ecc7c8f8cfbb0ff77155cc2e59fdf62f2f9581aa904ce8c"
+      },
+      "app/theme-two/page.tsx": {
+        "source": "base/app/theme-two/page.tsx",
+        "sha256": "4f31dbc0ca881d561a34990aeb29a548d5a88ab7b6cad358d0567f1998a1c980"
+      },
+      "app/theme-two/theme-two.css": {
+        "source": "base/app/theme-two/theme-two.css",
+        "sha256": "34794d7e5eb374b7279913bd847b66e3314cb4cf5b3984de9e32c11111011a54"
+      },
+      "app/theme/page.tsx": {
+        "source": "base/app/theme/page.tsx",
+        "sha256": "ac4cb7ca83f8895049b5edf82fb74717a9cc52812b6293b940c2dc3349e55945"
+      },
+      "app/theme/theme.css": {
+        "source": "base/app/theme/theme.css",
+        "sha256": "0f888fd89626651f5c8071f93e8b06d18191c5dda4f3db41dc09963fbfa7ac77"
+      },
+      "components/assigned-sales.tsx": {
+        "source": "source/sales/components/assigned-sales.tsx.source",
+        "sha256": "26ac906c0ff939ee17a6a4612b0c94d0344b5f5acc4ab2625905527ab72d3e80"
+      },
+      "components/calculator-shell.tsx": {
+        "source": "base/components/calculator-shell.tsx",
+        "sha256": "a863cc5c5a2b59d876d2ba47b0c3555c59f2921676c45f00e5bc529c9293e64d"
+      },
+      "components/contract-upload.tsx": {
+        "source": "source/sales/components/contract-upload.tsx.source",
+        "sha256": "a425a1106beeead4ebab5830cf6b32aba7fa3c2a1f6559381aff7bbfd82d349f"
+      },
+      "components/crm-sidebar-nav.tsx": {
+        "source": "source/sales/components/crm-sidebar-nav.tsx.source",
+        "sha256": "921f2ea4fc0462b628607b15a5e62b0983b5fd81ec31f85b0ef4f9c4a27e08e5"
+      },
+      "components/dropdown-outside-close.tsx": {
+        "source": "base/components/dropdown-outside-close.tsx",
+        "sha256": "34570b37b0ba01dc1efe6520ff99d611e4d20182e32ba7137078ddf7ab0aeaa8"
+      },
+      "components/manual-pdf.tsx": {
+        "source": "base/components/manual-pdf.tsx",
+        "sha256": "ee7136f1a3bf0dfee8a8442b4e0b9a9fffe18f587f62ac57054847c15c2cca98"
+      },
+      "components/review-link.tsx": {
+        "source": "base/components/review-link.tsx",
+        "sha256": "56f18b2260bb399231894e79d7aaf755636c2fa9eaf69ebddfaab7690cbe9d89"
+      },
+      "components/review-shell.tsx": {
+        "source": "source/sales/components/review-shell.tsx.source",
+        "sha256": "35777488e7f8e81f520c6e04aefb0ae4817bfd9de40c0e822a766a4deeef7d61"
+      },
+      "components/sales-workspace.tsx": {
+        "source": "source/sales/components/sales-workspace.tsx.source",
+        "sha256": "07a63544bc8a2a7b96707a6495195b36f0514f79cc3ec23d4312b8ec732884c3"
+      },
+      "components/signed-handoff.tsx": {
+        "source": "source/sales/components/signed-handoff.tsx.source",
+        "sha256": "c6835a18b0d9592fd93d47d6e295e805887a2546a2bc5c568fcaee382f529474"
+      },
+      "components/support-files.ts": {
+        "source": "base/components/support-files.ts",
+        "sha256": "f4758e1af6d3a6857227c9a37e4de0868d178995ab8d51a6d27f2edd60bb0d7f"
+      },
+      "data/inventory/commissionable-panels.ts": {
+        "source": "base/data/inventory/commissionable-panels.ts",
+        "sha256": "f1e0b1b39d1164f1c4432981ea28022ab6c3b9f27060fdee84b56df25394f7f3"
+      },
+      "data/pricing/approved-battery-combo-pricing.2026-10-20.json": {
+        "source": "base/data/pricing/approved-battery-combo-pricing.2026-10-20.json",
+        "sha256": "3b0e96415be4090569d21b0a9e5b21122d59c9a52eaa114d2a5c3643a9cd64a7"
+      },
+      "data/pricing/cabinet-storage-battery-only.2026-10-24.json": {
+        "source": "base/data/pricing/cabinet-storage-battery-only.2026-10-24.json",
+        "sha256": "23a494bc5fe105bc5054f28957fac601de1843399adcfe8484ba29aef5f53a15"
+      },
+      "data/pricing/gp-battery-review.2026-10-22.json": {
+        "source": "base/data/pricing/gp-battery-review.2026-10-22.json",
+        "sha256": "62eaef57c4427b4c2938fc34528fc123d5be66b7007b398fa71964aaf40cadf8"
+      },
+      "data/pricing/gp-control-register.2026-10-20.json": {
+        "source": "base/data/pricing/gp-control-register.2026-10-20.json",
+        "sha256": "e4dfe95f82f999b728717907015646e701b210a3cf3da2626f74d42f4187ca82"
+      },
+      "data/pricing/gp-pv-review.2026-10-22.json": {
+        "source": "base/data/pricing/gp-pv-review.2026-10-22.json",
+        "sha256": "37b3873be4eb9d4ce504613b9afb89d8141fb6f7ba5449751def3f12cb4a0500"
+      },
+      "data/pricing/pv-options.2026-10-15.json": {
+        "source": "base/data/pricing/pv-options.2026-10-15.json",
+        "sha256": "11455a093167ff7a5ae6863d89583b3a5a27f466e4a1c7a35ef99433af59ef89"
+      },
+      "data/pricing/pv-prices.2026-10-15.json": {
+        "source": "base/data/pricing/pv-prices.2026-10-15.json",
+        "sha256": "c60f8de606c049f0fe2c33b04085e1324d29b5c7f57a70c6001863d2e6a99dc8"
+      },
+      "lib/access-control-data.ts": {
+        "source": "base/lib/access-control-data.ts",
+        "sha256": "491f0de5abd06ae4b7efa0ab3ae1167a88665fbfce930af7bb248c42e8614873"
+      },
+      "lib/activity-log.d.mts": {
+        "source": "base/lib/activity-log.d.mts",
+        "sha256": "88faf62d7dbd85c496eddf7f2335b453725bbf0439e73c23d99c920b723fa3ab"
+      },
+      "lib/activity-log.mjs": {
+        "source": "base/lib/activity-log.mjs",
+        "sha256": "59d35a6e848a9adf337c87420ef1ab747098466fdbba20da9ad87b512685e358"
+      },
+      "lib/assessment-calculations.ts": {
+        "source": "base/lib/assessment-calculations.ts",
+        "sha256": "03213b18084a8b13cae3bfd521a4cf28aa0e9ed24b38ab83c07eaea9a6d69489"
+      },
+      "lib/battery-calculations.d.mts": {
+        "source": "base/lib/battery-calculations.d.mts",
+        "sha256": "97834c67b8856a106fb5e92cb3d8bd528b00e50f17238e6fa3563f659456b0ea"
+      },
+      "lib/battery-calculations.mjs": {
+        "source": "base/lib/battery-calculations.mjs",
+        "sha256": "b71ecdb0aaa3c405fab6e601d4aed2f5a57974c46b2f436468366912c72811e4"
+      },
+      "lib/brighte-vcf.ts": {
+        "source": "base/lib/brighte-vcf.ts",
+        "sha256": "ce44ba19775f1b657cee2c637edd015555b5962e2abf443b2a29121b490594df"
+      },
+      "lib/commissions.d.mts": {
+        "source": "base/lib/commissions.d.mts",
+        "sha256": "7c4ee609616b0acb4a6d74393a3092e6e6248ca968a79300472e4589ef75f185"
+      },
+      "lib/commissions.mjs": {
+        "source": "base/lib/commissions.mjs",
+        "sha256": "2c473efef6893f8343b82e487af223a2e6e9cbbd7eb2c5054f1b9082ba15e2db"
+      },
+      "lib/deal-outcome.ts": {
+        "source": "base/lib/deal-outcome.ts",
+        "sha256": "ca73fc933f52d42a7a48aa31c8630c781018fd800b3b9b5b7206f6b1a605736e"
+      },
+      "lib/direct-labour-costs.mjs": {
+        "source": "base/lib/direct-labour-costs.mjs",
+        "sha256": "8ac36398a6e9acf9b4b68424a01a2a2601a42e6ea9c591f81d9eacf82199473c"
+      },
+      "lib/extra-calculations.d.mts": {
+        "source": "base/lib/extra-calculations.d.mts",
+        "sha256": "cfeecc2c53ed8be66814178bb0be16d047519c6344b2f945fb340ad288aa237c"
+      },
+      "lib/extra-calculations.mjs": {
+        "source": "base/lib/extra-calculations.mjs",
+        "sha256": "74366ec8516998ae0dcdb5fb62a71b88ea94f5d03a64f868630e9cf71fc686c7"
+      },
+      "lib/hosting/browser-admission.ts": {
+        "source": "base/lib/hosting/browser-admission.ts",
+        "sha256": "2756dee5691bb41eddba237f7cc0c7f79dee043226d5f1aa5dfbc16c29d03691"
+      },
+      "lib/hosting/handoff-status.ts": {
+        "source": "base/lib/hosting/handoff-status.ts",
+        "sha256": "8ce793dca1cf4fceb106951c2b1d63be2d8e81449a54adc590a69d24d227cb28"
+      },
+      "lib/hosting/profile.ts": {
+        "source": "base/lib/hosting/profile.ts",
+        "sha256": "05763fde781c7dd109a406d833c2537d2621d06267be58ec1cf308c18317c8d1"
+      },
+      "lib/hosting/responses.ts": {
+        "source": "base/lib/hosting/responses.ts",
+        "sha256": "f40008259eee63926bdaf80b119491d784c7e45644d1c43d4e5374f0ad4b2ac3"
+      },
+      "lib/hosting/review-document.ts": {
+        "source": "base/lib/hosting/review-document.ts",
+        "sha256": "62add83493e02e5b56079eeb345beb29e5e5bbb716af6912cc6c7092f3401c6a"
+      },
+      "lib/hosting/session.ts": {
+        "source": "source/sales/lib/hosting/session.ts.source",
+        "sha256": "e7fe1a655ab9ea599f1d8ad23ec5ea3cfb3ddda98c5324e51faf9682a5eacc0c"
+      },
+      "lib/inventory-costs.d.mts": {
+        "source": "base/lib/inventory-costs.d.mts",
+        "sha256": "7052bfbe51e706fe925519f93ec905de26156b6d0b107c85989a08706dc4c3d5"
+      },
+      "lib/inventory-costs.mjs": {
+        "source": "base/lib/inventory-costs.mjs",
+        "sha256": "931fd4c5f6defe12b3f73bcfcf41a8f2e5ad5587084cff00c6a9f163f1c0b145"
+      },
+      "lib/leads/lead-management.ts": {
+        "source": "base/lib/leads/lead-management.ts",
+        "sha256": "8a226d305c804ad8833341d6e4bb74178b55a5806f62f387f8b86eade05e4c82"
+      },
+      "lib/leads/lead-reference.ts": {
+        "source": "base/lib/leads/lead-reference.ts",
+        "sha256": "6f62f792dde34209e0964457e8a583183f0d58e4f8a8d62d6bbd9dce70a95976"
+      },
+      "lib/leads/rep-workspace-storage.ts": {
+        "source": "base/lib/leads/rep-workspace-storage.ts",
+        "sha256": "735b38ee660097b30ca4d589ac0c65286e94366f5c5697fc6ab78dae309d43c3"
+      },
+      "lib/month-cycle.d.mts": {
+        "source": "base/lib/month-cycle.d.mts",
+        "sha256": "f26c2d1ddecf083e2e5f5ba45c41ddb705747745934c0b289ff41ced3aa05f8d"
+      },
+      "lib/month-cycle.mjs": {
+        "source": "base/lib/month-cycle.mjs",
+        "sha256": "500ce3f2e5c1ed09833196b5ce359396450aa4a5f93ce6e86cb62d90295e7066"
+      },
+      "lib/notifications.ts": {
+        "source": "base/lib/notifications.ts",
+        "sha256": "698f59f1b0e6f5888bcbb8b14e645932ee9246a0ae298b44e823f960c232d99d"
+      },
+      "lib/preview-deals.ts": {
+        "source": "base/lib/preview-deals.ts",
+        "sha256": "bebe0240f9e5beae335b8930bd1588e846627802a7f629169c447f837472d851"
+      },
+      "lib/pricelist-data.ts": {
+        "source": "base/lib/pricelist-data.ts",
+        "sha256": "bd1b2e8c30eaba51fc8aa545ba47f1cd8a5d6af9ef6ed4f1c323189b9eeeb42f"
+      },
+      "lib/pricing/contracts.ts": {
+        "source": "base/lib/pricing/contracts.ts",
+        "sha256": "a8a732c92989b44af5414000ca37efad0dcbb9fb7def0fa844e1836ea24bc22d"
+      },
+      "lib/pricing/prerequisite-rules.ts": {
+        "source": "base/lib/pricing/prerequisite-rules.ts",
+        "sha256": "826301ad22d68cba79f861d987e18468a7f0b5694f6f11376259bac128163a03"
+      },
+      "lib/pricing/pricing-service.ts": {
+        "source": "base/lib/pricing/pricing-service.ts",
+        "sha256": "3b6314e8d70e991f9a7c8e6f8736c4c1f49bba96b70ef213e4d957c6c46e46bd"
+      },
+      "lib/pricing/public-contracts.ts": {
+        "source": "base/lib/pricing/public-contracts.ts",
+        "sha256": "ba69556a45be996e0acb9e6d1e8b61d6b96f1c7ba3c1a7264d17739ad86481fb"
+      },
+      "lib/pricing/site-file-rules.ts": {
+        "source": "base/lib/pricing/site-file-rules.ts",
+        "sha256": "fb9ef8afa3eb337259c24ad4c20e861968816e9da547c120deda193b3c3bbe80"
+      },
+      "lib/pricing/validate-source.ts": {
+        "source": "base/lib/pricing/validate-source.ts",
+        "sha256": "abc6f8336e39e8fd47a192aa4e43b2dc19644eb2c4fa44c640af2c9f2589dadb"
+      },
+      "lib/product-system-groups.d.mts": {
+        "source": "base/lib/product-system-groups.d.mts",
+        "sha256": "6c8e3ecd2ac1dea993981cb00992b788d633f09a644337697c8bb41917ce7089"
+      },
+      "lib/product-system-groups.mjs": {
+        "source": "base/lib/product-system-groups.mjs",
+        "sha256": "8e7d0e0f18f09fd94309cabdb02ae023c7592bba8550889776e9895f46e6bc93"
+      },
+      "lib/proposal-templates.ts": {
+        "source": "base/lib/proposal-templates.ts",
+        "sha256": "b9d83ff2dbd88aa05bebaaad2b015fbecb18d8c5af255349ec46065b7de68fca"
+      },
+      "lib/racking-calculations.d.mts": {
+        "source": "base/lib/racking-calculations.d.mts",
+        "sha256": "238315c13c022259c82dffa507d3c9a061d5eba10c5299b52c73455aef6af2c8"
+      },
+      "lib/racking-calculations.mjs": {
+        "source": "base/lib/racking-calculations.mjs",
+        "sha256": "26a748985f6dc7311423a21472661c32f94e1a21d8eaf5feb2397e7fc9269585"
+      },
+      "lib/reactivation.ts": {
+        "source": "base/lib/reactivation.ts",
+        "sha256": "5d586078b7fc7dfbdbb2734f88001f0d48c47873b783ce5a1f90327f79f03f0d"
+      },
+      "lib/rebate-calculations.d.mts": {
+        "source": "base/lib/rebate-calculations.d.mts",
+        "sha256": "0ed0a43e1ccae234c87224a25255289bbebb59ebbe469da3403cd51349001fa7"
+      },
+      "lib/rebate-calculations.mjs": {
+        "source": "base/lib/rebate-calculations.mjs",
+        "sha256": "d993ece6e170017282eb9464ae4e7b17912f1c28136296c9451e61ebee6f38c4"
+      },
+      "next-env.d.ts": {
+        "source": "base/next-env.d.ts",
+        "sha256": "0f70629890b72a0a82e91972cc032c04b658b26c265373cb711cf576bfbf8fcc"
+      },
+      "next.config.ts": {
+        "source": "source/sales/next.config.ts.source",
+        "sha256": "caa25a82f772c52c572a8ad82ad6f712f08a72595620c993ae0fe7a04ffb82aa"
+      },
+      "package.json": {
+        "source": "base/package.json",
+        "sha256": "b66e430050acc7841706912b375402ffefbd0cce8393fbd437ddb0c25ae6918b"
+      },
+      "pnpm-lock.yaml": {
+        "source": "base/pnpm-lock.yaml",
+        "sha256": "2ea917b0635871a579bb0c32fe67e0028b2bf36fd0dbc6a80f791326b68cd139"
+      },
+      "proxy.ts": {
+        "source": "source/sales/proxy.ts.source",
+        "sha256": "e2cabeba09fcd96028857c9954b36791063dbd4d21922779e9b1fb1ff6409f72"
+      },
+      "public/company-deals-peacock.png": {
+        "source": "base/public/company-deals-peacock.png",
+        "sha256": "cd565679135f027beb02b840453519adff85b1b56f1f9af91f8189929cc6df8b"
+      },
+      "public/company-leads-seven-horses.png": {
+        "source": "base/public/company-leads-seven-horses.png",
+        "sha256": "676e99d13fd7bc450fa7fd7fd70d08f5898e183adc3a14ec03e172ed80d5326d"
+      },
+      "public/company-sales-won-tiger.png": {
+        "source": "base/public/company-sales-won-tiger.png",
+        "sha256": "f5437b461c912dbd0e3b8aaa408eaeb293b081d0c5112b7067b1ad8efbef1cfb"
+      },
+      "public/proposal/default-battery-install.png": {
+        "source": "base/public/proposal/default-battery-install.png",
+        "sha256": "2d8ab4ec83f5a7079ef74d8974b6e8007f190b00299cf6b92a6cfd0abff6a7c2"
+      },
+      "public/proposal/default-home-solar.png": {
+        "source": "base/public/proposal/default-home-solar.png",
+        "sha256": "77d8d984e063ecd6444eaba5ac846abe48a4a615b37f3f1ffba830a9e7aff2cb"
+      },
+      "public/proposal/future-energy-cover-v2.png": {
+        "source": "base/public/proposal/future-energy-cover-v2.png",
+        "sha256": "a983e3a2ace88d1b636b07e75b04a69790f7e60a11d1d694669ee0fab3f93f82"
+      },
+      "public/proposal/panel-layout-v2.png": {
+        "source": "base/public/proposal/panel-layout-v2.png",
+        "sha256": "756d912150da4615fb333da66e6708ffcb4231ba582c862e068b21d47809e14c"
+      },
+      "public/proposal/product-lineup-v1.png": {
+        "source": "base/public/proposal/product-lineup-v1.png",
+        "sha256": "a1431362ed50d4de2f06b7045fb3b20dbed5a10cc98e286153d73c77ac1ce1ab"
+      },
+      "public/proposal/site-legend-v2.png": {
+        "source": "base/public/proposal/site-legend-v2.png",
+        "sha256": "64899d536dd8049ab5b2a6ad546ee531d0407b7a1d2bafb7320f9a2805e99551"
+      },
+      "public/proposal/string-mppt-v2.png": {
+        "source": "base/public/proposal/string-mppt-v2.png",
+        "sha256": "942aefaf16446143e234e3e1e4e72d8b38d1ddb0a9b72dd2170446ddd6e2595d"
+      },
+      "public/proposal/technology-hero-v3.png": {
+        "source": "base/public/proposal/technology-hero-v3.png",
+        "sha256": "49f9d3b2780178313da511078238f23bb1430aaf6cd80e0ea0bd5c06a2954f61"
+      },
+      "public/proposal/why-yello-hero-v2.png": {
+        "source": "base/public/proposal/why-yello-hero-v2.png",
+        "sha256": "3aee5f5119ae8302ee94f0aacc7bbf9fb9bd31c00d92d25096496943df218a08"
+      },
+      "public/proposal/yello-logo-dark-v2.png": {
+        "source": "base/public/proposal/yello-logo-dark-v2.png",
+        "sha256": "d89f2d349df62d228d77c5f5db03b82cf66ce6800297c8737724561cb9a292fd"
+      },
+      "public/yello-energy-group-logo.jpg": {
+        "source": "base/public/yello-energy-group-logo.jpg",
+        "sha256": "1332c7384bd9ad31312f3454c37dad759874280ee7b7b104170a94f6a6e3eba7"
+      },
+      "scripts/full-prototype.mjs": {
+        "source": "base/scripts/full-prototype.mjs",
+        "sha256": "6b64e33d1df6085a8a165205d54e8d22f4d392dc73fa3dddd0dc4cd406aea07d"
+      },
+      "scripts/hosted-public-assets.mjs": {
+        "source": "base/scripts/hosted-public-assets.mjs",
+        "sha256": "0084a5469626bb292105a64b12eee54d884613364f74dd5a7857f40486a6b1b2"
+      },
+      "scripts/staged-dependencies.mjs": {
+        "source": "base/scripts/staged-dependencies.mjs",
+        "sha256": "b374cd7810204b57b267416537f44a80bc439a45dd4d5735c97f344f54b9df68"
+      },
+      "scripts/staged-files.mjs": {
+        "source": "base/scripts/staged-files.mjs",
+        "sha256": "63515e32b7e8cd4f670aaeece3b2944fb092c874c3cdd133ca5a967a1e726448"
+      },
+      "tsconfig.full-hosted.json": {
+        "source": "base/tsconfig.full-hosted.json",
+        "sha256": "09ad712177ec31561363c2ecd42f95d4cc10ce9c8e41b133aeb1a4ff5e084e27"
+      },
+      "tsconfig.full-local.json": {
+        "source": "base/tsconfig.full-local.json",
+        "sha256": "8c02f7059d8178e39cd2f720fb75df44acdaa5e6b470e48023ba685d24d0d29c"
+      },
+      "tsconfig.json": {
+        "source": "base/tsconfig.json",
+        "sha256": "20b143a137476d8e2d6fb3ef0046ebc1a6fe5f146527a66d2de6f23afe7f7263"
+      },
+      "types/direct-labour-costs.d.ts": {
+        "source": "base/types/direct-labour-costs.d.ts",
+        "sha256": "d89599ab51ce1dc776ee7dff081769b08eeac5a8d671da6892b60ecd74dce9b0"
+      },
+      "vercel.json": {
+        "source": "source/sales/vercel.json.source",
+        "sha256": "70d970075bd2959521fc91cb3c9489990913807865c125988ce4f6b08b45efb4"
+      }
+    }
+  }
+}

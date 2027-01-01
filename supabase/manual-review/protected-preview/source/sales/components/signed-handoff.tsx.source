@@ -1,0 +1,123 @@
+"use client";
+import { useEffect, useState } from "react";
+import { ContractUpload } from "./contract-upload";
+import { ManualPdf } from "./manual-pdf";
+import { submitHandoff, type HandoffRow as Row } from "@/lib/hosting/handoff-status";
+
+export type DraftAssignment = {
+  sale: string; lead: string; client: string; until: number; staffEvidence?: true; draftKey: string
+};
+export function validAssignments(rows: unknown): rows is DraftAssignment[] {
+  if (!Array.isArray(rows) || !rows.length) return false;
+  const sales = new Set<string>(), exact = new Set<string>();
+  for (const row of rows) {
+    if (!row || ![row.sale,row.lead,row.client].every(s => typeof s === "string" && s.length && s.length <= 128 && s === s.trim())
+        || typeof row.draftKey !== "string" || !/^[a-f0-9]{64}$/.test(row.draftKey)
+        || !Number.isSafeInteger(row.until) || row.until <= Date.now()
+        || (row.staffEvidence !== undefined && row.staffEvidence !== true)) return false;
+    const id = JSON.stringify([row.lead,row.client]);
+    if (sales.has(row.sale) || exact.has(id)) return false;
+    sales.add(row.sale); exact.add(id);
+  }
+  return true;
+}
+
+const label = { ready: "Ready for rep declaration", pending: "Awaiting Management approval",
+  received: "Received by Work Management", returned: "Returned to rep" };
+
+export function SignedHandoff({ assignedSale, draftKey, until, lead = null, client = null, management = false, readOnly = false, staffEvidence = false }:
+  { assignedSale?: string; draftKey?: string; until?: number; lead?: string | null; client?: string | null; management?: boolean; readOnly?: boolean; staffEvidence?: boolean }) {
+  const [rows, setRows] = useState<Row[]>([]);
+  const [state, setState] = useState<"loading" | "ready" | "saving" | "uploading" | "unknown">("loading");
+  // Keep just the pending revision identity. File inputs and review state belong
+  // to the keyed form itself and disappear when it is removed or replaced.
+  const [draft, setDraft] = useState<{prior:string; revision:number} | null>(null);
+  const [confirmed, setConfirmed] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setRows([]); setConfirmed(""); setState("loading");
+    fetch("/api/signed-intake", { method: "POST", cache: "no-store", redirect: "error",
+      headers: { "Content-Type": "application/json" }, signal: AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]),
+      body: JSON.stringify({ mode: management ? "queue" : "review", id: null, lead, client }) })
+      .then(async res => { if (!res.ok) throw Error(); return res.json(); })
+      .then(async data => {
+        if (!Array.isArray(data) || (assignedSale && (data.length > 1 || data.some(item => item.sale !== assignedSale)))) throw Error();
+        if (assignedSale && !readOnly && !management && lead && client) {
+          const prior: Row | undefined = data[0];
+          if (prior && (prior.client !== client || typeof prior.id !== "string" ||
+              !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(prior.id) ||
+              !Number.isSafeInteger(prior.revision) || prior.revision < 1 ||
+              !Array.isArray(prior.outstanding) || prior.outstanding.some(v=>typeof v!=="string" || !v.trim()) ||
+              prior.kind !== (prior.outstanding.length ? "Management Approval Submission" : "Approved Submission") ||
+              (!prior.outstanding.length && !["ready","received"].includes(prior.status)) ||
+              !["returned","ready","pending","received"].includes(prior.status))) throw Error();
+          // Refresh status is read-only. Check the assignment again after the
+          // signed revision lookup before revealing any retained inputs.
+          if (refresh > 0) {
+            const result = await fetch("/api/assigned-submissions", {
+              cache:"no-store", redirect:"error", signal:AbortSignal.any([controller.signal,AbortSignal.timeout(12000)])
+            });
+            const identities = result.ok ? await result.json() : null;
+            if (!validAssignments(identities) || !identities.some(row =>
+              row.sale === assignedSale && row.lead === lead && row.client === client &&
+              row.until === until && row.draftKey === draftKey && (row.staffEvidence === true) === staffEvidence)) throw Error();
+          }
+          if (!until || until <= Date.now() || !draftKey || !/^[a-f0-9]{64}$/.test(draftKey)) throw Error();
+          if (controller.signal.aborted) return;
+          setDraft(!assignedSale.startsWith("HIST-TEST-") && (!prior || prior.status === "returned")
+            ? {prior:prior?.id ?? "",revision:(prior?.revision ?? 0)+1} : null);
+        }
+        if (!controller.signal.aborted) { setRows(data); setState("ready"); }
+      }).catch(() => { if (!controller.signal.aborted) { setDraft(null); setState("unknown"); } });
+    return () => controller.abort();
+  }, [management, lead, client, assignedSale, refresh, draftKey, until, staffEvidence, readOnly]);
+  async function save(row: Row, mode: "declare" | "approve" | "return") {
+    if (state !== "ready" || (mode === "declare" && confirmed !== row.id)) return;
+    setState("saving");
+    try {
+      const saved = await submitHandoff(row, mode, lead, client);
+      setRows(old => old.map(r => r.id === row.id ? saved : r));
+      setConfirmed(""); setState("ready");
+    } catch { setRows([]); setState("unknown"); }
+  }
+  return <section className={management ? "ap-submission-approval" : "cp-final-submission"}>
+    <header><h3>{management ? "Submission Approvals" : "Signed sale handover"}</h3></header>
+    {state === "ready" && !readOnly && !management && lead && client &&
+      <ManualPdf key={JSON.stringify([lead,client,refresh])} lead={lead} client={client}
+        onSaved={() => { setDraft(null); setConfirmed(""); setRefresh(n => n+1); }}/>}
+    {draft && !readOnly && !management && lead && client && assignedSale && until && draftKey &&
+      <ContractUpload key={JSON.stringify([draftKey,until,assignedSale,lead,client,staffEvidence,draft.prior,draft.revision])}
+        sale={assignedSale} lead={lead} client={client} revision={draft.revision} staffEvidence={staffEvidence}
+        until={until} blocked={state!=="ready"} concealed={state!=="ready" && state!=="uploading"}
+        onWriting={() => setState("uploading")}
+        onUnconfirmed={denied => {
+          if (denied) setDraft(null);
+          setRows([]); setConfirmed(""); setState("unknown");
+        }}
+        onSaved={() => { setDraft(null); setState("loading"); setConfirmed(""); setRefresh(n=>n+1); }}/>}
+    <div role="status">{state === "loading" ? "Checking signed submissions…" : state === "saving" || state === "uploading" ? "Saving…" :
+      state === "unknown" && draft ? "Save unconfirmed. Use Refresh status below in this tab. Check for a saved revision before trying again." :
+      state === "unknown" ? "Handover status unconfirmed. Refresh status before trying again." :
+      rows.length ? "" : management ? "No signed exceptions assigned to you." : "No verified signed submission is available for this lead and client."}</div>
+    {rows.map(row => <article key={row.id}>
+      <h4>{row.sale} · Revision {row.revision} · Client {row.client}</h4>
+      <p>{row.kind} · {label[row.status]}</p>
+      {!!row.outstanding.length && <><strong>Outstanding items remain open</strong>
+        <ul>{row.outstanding.map((item, i) => <li key={i}>{item}</li>)}</ul></>}
+      {!readOnly && !management && row.status === "ready" && <>
+        <label className="cp-final-disclaimer"><input type="checkbox" checked={confirmed === row.id}
+          disabled={state !== "ready"} onChange={e => setConfirmed(e.target.checked ? row.id : "")}/>
+          I confirm that I have reviewed this signed revision, every completed item is accurate and all outstanding items remain my responsibility until supplied.</label>
+        <button className="primary" type="button" disabled={state !== "ready" || confirmed !== row.id}
+          onClick={() => void save(row,"declare")}>{row.outstanding.length ? "Send for Management Approval" : "Send Approved Submission"}</button>
+      </>}
+      {management && row.status === "pending" && <div className="ap-approval-actions">
+        <button type="button" className="return" disabled={state !== "ready"} onClick={() => void save(row,"return")}>Return to Rep</button>
+        <button type="button" className="approve" disabled={state !== "ready"} onClick={() => void save(row,"approve")}>Approve Sale With Outstanding Items</button>
+      </div>}
+    </article>)}
+    <button type="button" disabled={state === "uploading" || state === "saving" || state === "loading"}
+      onClick={() => { setState("loading"); setRefresh(n => n+1); }}>Refresh status</button>
+  </section>;
+}
