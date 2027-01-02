@@ -295,15 +295,15 @@
 .toolbar button:disabled { opacity: .55; cursor: default; }
 
 .monthFilter details { position: relative; min-width: 0; }
-.monthFilter > span { text-align: start; }
+.toolbar > label > span, .monthFilter > span { text-align: center; }
 .monthFilter summary {
   position: relative;
   display: grid;
   align-items: center;
-  justify-items: start;
+  justify-items: center;
   list-style: none;
-  padding-inline: 10px 22px;
-  text-align: start;
+  padding-inline: 22px;
+  text-align: center;
   cursor: pointer;
 }
 .monthFilter summary::-webkit-details-marker { display: none; }

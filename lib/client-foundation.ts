@@ -12,6 +12,14 @@ export type FoundationProfile = {
   gridProvider?: string;
   phaseType?: string;
   height?: string;
+  preferredName?: string;
+  legalName?: string;
+  businessName?: string;
+  systemType?: string;
+  siteType?: string;
+  buildingType?: string;
+  strataManagedChoice?: string;
+  complexInstallation?: string;
 };
 
 export const clientProfileStorageKey = "yeg-client-profile-register-review-v1";
@@ -81,14 +89,23 @@ export function recordClientProfile<T extends FoundationProfile>(profile: T, exp
 
 export function resolveFoundation(deal: Deal, profiles: FoundationProfile[]) {
   const profile = deal.leadId ? profiles.find((item) => item.leadId === deal.leadId) : undefined;
+  if (!profile) return deal;
+  const commercial = profile.siteType === "Commercial";
+  const assessmentType: Deal["assessmentType"] = commercial
+    ? deal.assessmentType.includes("Commercial") ? deal.assessmentType : "SME - Commercial"
+    : profile.siteType === "Residential" && deal.assessmentType.includes("Commercial") ? "Residential" : deal.assessmentType;
   return {
     ...deal,
-    phone: profile?.phone || deal.phone,
-    email: profile?.email || deal.email,
-    address: [profile?.address, profile?.suburb, profile?.postcode].filter(Boolean).join(", ") || deal.address,
-    nmi: profile?.nmi || deal.nmi,
-    gridProvider: profile?.gridProvider || deal.gridProvider,
-    phaseType: profile?.phaseType || deal.phaseType,
-    height: profile?.height || deal.height,
+    assessmentType,
+    client: (commercial && profile.businessName?.trim()) || profile.preferredName?.trim() || profile.legalName?.trim() || deal.client,
+    system: profile.systemType || deal.system,
+    phone: profile.phone ?? deal.phone,
+    email: profile.email ?? deal.email,
+    address: [profile.address, profile.suburb, profile.postcode].filter(Boolean).join(", ") || deal.address,
+    location: [profile.suburb, profile.postcode].filter(Boolean).join(" ") || deal.location,
+    nmi: profile.nmi ?? deal.nmi,
+    gridProvider: profile.gridProvider ?? deal.gridProvider,
+    phaseType: profile.phaseType ?? deal.phaseType,
+    height: profile.height ?? deal.height,
   };
 }

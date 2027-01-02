@@ -10,6 +10,7 @@ import { RegisterPeriodSelects } from "@/components/register-period-selects";
 import { clientProfileStorageKey, readSavedProfiles, recordClientProfile, type FoundationProfile } from "@/lib/client-foundation";
 import { fitsRegisterPeriod } from "@/lib/register-period";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
+import { PriceApprovals } from "./price-approvals";
 import "./approvals.css";
 
 const tabs = ["Approval Overview", "Price Approvals", "Product Changes", "Finance Applications", "Submission Approvals"] as const;
@@ -18,7 +19,7 @@ const dateLabel = crmDateFormatter({ dateStyle: "medium", timeZone: "Australia/S
 
 type SubmissionProfile = FoundationProfile & {
   preferredName?: string;
-  submission?: { at: string; path: "approved" | "management"; repName?: string };
+  submission?: { at: string; path: "approved" | "management"; awaitingFinance?:boolean; repName?: string };
   submissionDecision?: { requestAt: string; at: string; status: DecisionStatus; note: string };
 };
 type DecisionStatus = "Approved · Outstanding Items" | "Returned to Rep";
@@ -77,7 +78,7 @@ export default function ApprovalsPage() {
         <nav className="ap-tabs" aria-label="Approval types">{tabs.map(option =>
           <button type="button" key={option} aria-pressed={tab === option} className={tab === option ? "active" : ""} onClick={() => setTab(option)}>{option}</button>
         )}</nav>
-        <section className="ap-overview">
+        {tab==="Price Approvals" ? <PriceApprovals/> : <section className="ap-overview">
           <header><div><h2>{tab}</h2></div><b>{rows.length} requests</b></header>
           <form className="crm-period-search" aria-label="Search approvals" onSubmit={event => { event.preventDefault(); setFilters(draft); }}>
             <label><span>Search</span><input type="search" value={draft.query} placeholder="Client Name, Client ID, Lead ID or Rep Name" onChange={event => setDraft({ ...draft, query: event.target.value })} /></label>
@@ -91,7 +92,7 @@ export default function ApprovalsPage() {
                 const decision = profile.submissionDecision?.requestAt === request.at ? profile.submissionDecision : undefined;
                 return <tr key={profile.clientId}>
                 <td>{profile.leadId ? <Link className="crm-record-name" href={"/client-profile?" + new URLSearchParams({ leadId: profile.leadId })}>{profile.preferredName || profile.clientId}</Link> : (profile.preferredName || profile.clientId)}</td><td>{profile.clientId}</td><td>{request.repName || "—"}</td>
-                <td>Sale Submission</td><td>{dateLabel.format(new Date(request.at))}</td><td>{decision?.status ?? "Pending Management Review"}</td>
+                <td>Sale Submission</td><td>{dateLabel.format(new Date(request.at))}</td><td>{decision?.status ?? (request.awaitingFinance ? "Awaiting Finance Approval" : "Pending Management Review")}</td>
                 <td>
                   {!decision && <button type="button" onClick={() => void admitSelection(() => {
                     setError("");
@@ -102,8 +103,8 @@ export default function ApprovalsPage() {
               })}{!rows.length && <tr><td colSpan={7}>No recorded requests match these filters.</td></tr>}</tbody>
             </table>
           </CrmScrollArea>
-        </section>
-        {review && <section className="ap-overview" aria-labelledby="submission-decision">
+        </section>}
+        {review && tab!=="Price Approvals" && <section className="ap-overview" aria-labelledby="submission-decision">
           <header><div><h2 id="submission-decision">{review.step === 1 ? "Review Submission Decision" : "Confirm Submission Decision"}</h2><p>{review.profile.preferredName || review.profile.clientId}</p></div></header>
           {review.step === 1 ? <div className="crm-period-search">
             <label><span>Decision</span><select value={review.status} onChange={event => setReview({ ...review, status: event.target.value as DecisionStatus })}>

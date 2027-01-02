@@ -9,157 +9,15 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import pvPriceSource from "@/data/pricing/pv-prices.2026-10-15.json";
 import pvOptionsSource from "@/data/pricing/pv-options.2026-10-15.json";
-import { commissionablePanelInventory } from "@/data/inventory/commissionable-panels";
+import { catalogSeed, type CostCategory, type CostProduct } from "@/data/inventory/catalog";
 import { calculateDirectCostBreakdown, calculateNearestResidentialPvMaterialCost, calculateReservedStock, calculateStockInHand, reviewInventoryPriceChange, toCents } from "@/lib/inventory-costs.mjs";
 import styles from "./inventory.module.css";
 
 type WorkspaceTab = "inventory" | "extras-addons" | "sale-check" | "stock-levels";
 type ExtraAddOnType = "Add-on" | "Extra";
 type ExtraAddOnRecord = { id: string; type: ExtraAddOnType; category: string; item: string; detail: string; appliesTo: string; unit: string; approvedValueCents: number | null };
-type CostCategory = "Panels" | "Hybrid Inverters" | "Grid Inverters" | "Batteries" | "Cabinets" | "EV Chargers" | "Gateways" | "Smart Meters" | "Racking" | "Electricals" | "Roofing Material";
-type CostGroup = "Supplier Stock" | "Other Material Cost";
-type TimelineEntry = { date: string; label: string; detail: string; actor: string };
-type CostProduct = { id: string; category: CostCategory; costGroup: CostGroup; product: string; specification: string; supplier: string; costCents: number | null; actualStock: number | null; introduced: string; lastChanged: string; timeline: TimelineEntry[] };
 type SaleMaterialLine = { productId: string; quantity: number };
 type SubmittedSale = { saleId: string; client: string; siteType: "Residential" | "Commercial"; systemType: string; pvSystemSizeKw: number | null; submitted: string; rep: string; reservationStatus: "Reserved" | "Released"; costStatus: "Estimated" | "Accurate"; lines: SaleMaterialLine[] };
-
-const listed = (input: Omit<CostProduct, "timeline" | "actualStock">): CostProduct => ({
-  ...input,
-  actualStock: null,
-  timeline: [{ date: input.introduced, label: input.costCents === null ? "Listed" : "Introduced", detail: input.costCents === null ? "Listed in the controlled source; approved cost is still required." : "Cost imported from the controlled Inventory source.", actor: "System" }],
-});
-
-const seed: CostProduct[] = [
-  ...commissionablePanelInventory.map((item) => listed({ id: item.id, category: "Panels", costGroup: "Supplier Stock", product: item.product, specification: item.specification, supplier: item.supplier, costCents: item.costCents, introduced: item.introduced, lastChanged: item.lastChanged })),
-  listed({ id: "inverter-goodwe-10", category: "Hybrid Inverters", costGroup: "Supplier Stock", product: "GOODWE · GW9.99K-ETA-G20", specification: "10 kW · 3 Phase", supplier: "OSW", costCents: 187600, introduced: "16 Sep 2026", lastChanged: "16 Sep 2026" }),
-  listed({ id: "inverter-fox-10", category: "Hybrid Inverters", costGroup: "Supplier Stock", product: "FOXESS · FOX-KH10-2CTs", specification: "10 kW · 1 Phase", supplier: "OSW", costCents: 172900, introduced: "16 Sep 2026", lastChanged: "16 Sep 2026" }),
-  listed({ id: "grid-solplanet-10", category: "Grid Inverters", costGroup: "Supplier Stock", product: "SOLPLANET · ASW10000-S-A", specification: "10 kW · 1 Phase", supplier: "OSW", costCents: 74000, introduced: "19 Oct 2026", lastChanged: "19 Oct 2026" }),
-  listed({ id: "battery-goodwe-83", category: "Batteries", costGroup: "Supplier Stock", product: "GOODWE · GW8.3-BAT-D-G20", specification: "8.3 kWh unit", supplier: "OSW", costCents: 185000, introduced: "16 Sep 2026", lastChanged: "16 Sep 2026" }),
-  listed({ id: "battery-sigen-8", category: "Batteries", costGroup: "Supplier Stock", product: "SIGENERGY · Battery 8.0", specification: "8.0 kWh", supplier: "Energy Spurt", costCents: 209900, introduced: "16 Sep 2026", lastChanged: "16 Sep 2026" }),
-  listed({ id: "cabinet-goodwe-60", category: "Cabinets", costGroup: "Supplier Stock", product: "GOODWE · GW60-ESA-ACPN-G10", specification: "60 kWh", supplier: "OSW", costCents: 1750000, introduced: "10 Oct 2026", lastChanged: "10 Oct 2026" }),
-  listed({ id: "cabinet-kstar-80", category: "Cabinets", costGroup: "Supplier Stock", product: "KSTAR · BC80DE2A", specification: "80.38 kWh", supplier: "OSW", costCents: 2280000, introduced: "10 Oct 2026", lastChanged: "10 Oct 2026" }),
-  listed({ id: "ev-goodwe-22", category: "EV Chargers", costGroup: "Supplier Stock", product: "GOODWE · GW22K-HCA-20", specification: "22 kW · 3 Phase", supplier: "OSW", costCents: 97000, introduced: "16 Sep 2026", lastChanged: "16 Sep 2026" }),
-  listed({ id: "ev-sigen-22", category: "EV Chargers", costGroup: "Supplier Stock", product: "SIGENERGY · EVAC 22", specification: "22 kW · 3 Phase", supplier: "Energy Spurt", costCents: 108900, introduced: "16 Sep 2026", lastChanged: "16 Sep 2026" }),
-  listed({ id: "gateway-sigen-sp", category: "Gateways", costGroup: "Supplier Stock", product: "SIGENERGY · Gateway Home SP AU Pro", specification: "1 Phase", supplier: "OSW", costCents: 69500, introduced: "16 Sep 2026", lastChanged: "16 Sep 2026" }),
-  listed({ id: "gateway-sigen-tp", category: "Gateways", costGroup: "Supplier Stock", product: "SIGENERGY · Gateway Home TP AU Pro", specification: "3 Phase", supplier: "OSW", costCents: 85900, introduced: "16 Sep 2026", lastChanged: "16 Sep 2026" }),
-  listed({ id: "smart-meter", category: "Smart Meters", costGroup: "Supplier Stock", product: "Smart Meter", specification: "Model pending", supplier: "Not recorded", costCents: null, introduced: "Not recorded", lastChanged: "—" }),
-  listed({ id: "racking-titan-tile", category: "Racking", costGroup: "Supplier Stock", product: "Titan Solar Tile Kit", specification: "8 panel kit", supplier: "OSW", costCents: 9300, introduced: "16 Sep 2026", lastChanged: "16 Sep 2026" }),
-  listed({ id: "racking-titan-rail", category: "Racking", costGroup: "Supplier Stock", product: "Titan Solar Rail", specification: "4.7 metre", supplier: "OSW", costCents: 2400, introduced: "16 Sep 2026", lastChanged: "16 Sep 2026" }),
-  listed({ id: "electrical-pv-label", category: "Electricals", costGroup: "Other Material Cost", product: "PV Label Kit", specification: "Cost pending", supplier: "Not recorded", costCents: null, introduced: "Not recorded", lastChanged: "—" }),
-  listed({ id: "electrical-mcb-32", category: "Electricals", costGroup: "Other Material Cost", product: "MCB 1 Pole 32 Amp", specification: "32 A", supplier: "Not recorded", costCents: null, introduced: "Not recorded", lastChanged: "—" }),
-  listed({ id: "roofing-decktite-metal", category: "Roofing Material", costGroup: "Other Material Cost", product: "Decktite Metal Roof", specification: "Cost pending", supplier: "Not recorded", costCents: null, introduced: "Not recorded", lastChanged: "—" }),
-  listed({ id: "roofing-silicone", category: "Roofing Material", costGroup: "Other Material Cost", product: "Roof Silicone", specification: "Cost pending", supplier: "Not recorded", costCents: null, introduced: "Not recorded", lastChanged: "—" }),
-];
-
-type SourceExtra = [CostCategory, string, string, string, number | null, string?];
-const sourceExtras: SourceExtra[] = [
-  ["Hybrid Inverters", "FOXESS · H1-5.0-E-G2", "5 kW · 1 Phase", "OSW", 102900],
-  ["Hybrid Inverters", "FOXESS · KH8-2CTs", "8 kW · 1 Phase", "OSW", 162900],
-  ["Hybrid Inverters", "FOXESS · H3-5.0-Smart", "5 kW · 3 Phase", "OSW", 157900],
-  ["Hybrid Inverters", "FOXESS · H3-10.0-Smart", "10 kW · 3 Phase", "OSW", 174900],
-  ["Hybrid Inverters", "FOXESS · H3-15.0-Smart", "15 kW · 3 Phase", "OSW", 179900],
-  ["Hybrid Inverters", "FOXESS · H3 PRO-15.0", "15 kW · 3 Phase", "OSW", 289900],
-  ["Hybrid Inverters", "FOXESS · H3 PRO-20.0", "20 kW · 3 Phase", "OSW", 419900],
-  ["Hybrid Inverters", "FOXESS · H3 PRO-25.0", "25 kW · 3 Phase", "OSW", 449900],
-  ["Hybrid Inverters", "FOXESS · H3 PRO-29.9", "30 kW · 3 Phase", "OSW", 515900],
-  ["Hybrid Inverters", "FOXESS · H3 PLUS-50.0", "50 kW · 3 Phase", "OSW", 533000],
-  ["Hybrid Inverters", "FOXESS · H3 PLUS-60.0", "60 kW · 3 Phase", "OSW", 572000],
-  ["Hybrid Inverters", "FOXESS · H3 PLUS-75.0", "75 kW · 3 Phase", "OSW", 617000],
-  ["Hybrid Inverters", "FOXESS · H3 PLUS-80.0", "80 kW · 3 Phase", "OSW", 661000],
-  ["Hybrid Inverters", "FOXESS · H3 PLUS-100.0", "100 kW · 3 Phase", "OSW", 693000],
-  ["Hybrid Inverters", "FOXESS · H3 PLUS-125.0", "125 kW · 3 Phase", "OSW", 759000],
-  ["Hybrid Inverters", "FOXESS · PQ1-10.0", "10 kW · 1 Phase", "User supplied", 181500],
-  ["Hybrid Inverters", "FOXESS · PQ3-10.0-L-M", "10 kW · 3 Phase", "User supplied", 185900],
-  ["Hybrid Inverters", "FOXESS · PQ3-15.0-M", "15 kW · 3 Phase", "User supplied", 188100],
-  ["Hybrid Inverters", "GOODWE · GW5K-EHA-G20", "5 kW · 1 Phase", "OSW", 119300],
-  ["Hybrid Inverters", "GOODWE · GW9.999K-EHA-G20", "10 kW · 1 Phase", "OSW", 178500],
-  ["Hybrid Inverters", "GOODWE · GW5K-ETA-G20", "5 kW · 3 Phase", "OSW", 179500],
-  ["Hybrid Inverters", "GOODWE · GW15K-ETA-G20", "15 kW · 3 Phase", "OSW", 187600],
-  ["Hybrid Inverters", "GOODWE · GW20K-ETA-G20", "20 kW · 3 Phase", "OSW", 195100],
-  ["Hybrid Inverters", "GOODWE · GW25K-ETA-G20", "25 kW · 3 Phase", "OSW", 206600],
-  ["Hybrid Inverters", "GOODWE · GW29.9K-ETA-G20", "30 kW · 3 Phase", "OSW", 221000],
-  ["Hybrid Inverters", "GOODWE · GW20K-ET", "20 kW · 3 Phase", "OSW", 349400, "10 Oct 2026"],
-  ["Hybrid Inverters", "GOODWE · GW25K-ET", "25 kW · 3 Phase", "OSW", 391900, "10 Oct 2026"],
-  ["Hybrid Inverters", "GOODWE · GW30K-ET", "30 kW · 3 Phase", "OSW", 376700, "10 Oct 2026"],
-  ["Hybrid Inverters", "GOODWE · GW50K-ET-10", "50 kW · 3 Phase", "OSW", 503400, "10 Oct 2026"],
-  ["Hybrid Inverters", "GOODWE · GW80K-ET-10", "80 kW · 3 Phase", "OSW", 606900, "10 Oct 2026"],
-  ["Hybrid Inverters", "GOODWE · GW100K-ET-10", "100 kW · 3 Phase", "OSW", 640200, "10 Oct 2026"],
-  ["Hybrid Inverters", "SIGENERGY · EC 5.0 SP", "5 kW · 1 Phase", "Energy Spurt", 134300],
-  ["Hybrid Inverters", "SIGENERGY · EC 8.0 SP", "8 kW · 1 Phase", "Energy Spurt", 248200],
-  ["Hybrid Inverters", "SIGENERGY · EC 10.0 SP", "10 kW · 1 Phase", "Energy Spurt", 267500],
-  ["Hybrid Inverters", "SIGENERGY · EC 5.0 TP", "5 kW · 3 Phase", "Energy Spurt", 230000],
-  ["Hybrid Inverters", "SIGENERGY · EC 10.0 TP", "10 kW · 3 Phase", "Energy Spurt", 266300],
-  ["Hybrid Inverters", "SIGENERGY · EC 15.0 TP", "15 kW · 3 Phase", "Energy Spurt", 351100],
-  ["Hybrid Inverters", "SIGENERGY · EC 20.0 TP", "20 kW · 3 Phase", "Energy Spurt", 400700],
-  ["Hybrid Inverters", "SIGENERGY · EC 25.0 TP", "25 kW · 3 Phase", "Energy Spurt", 460000],
-  ["Hybrid Inverters", "SIGENERGY · EC 30.0 TP", "30 kW · 3 Phase", "Energy Spurt", 506060],
-  ["Hybrid Inverters", "PYLONTECH · FH3X-8K-HY-1P", "8 kW · 1 Phase", "Achievers", 169900],
-  ["Hybrid Inverters", "PYLONTECH · FH3X-10K-HY-3P", "10 kW · 3 Phase", "Achievers", 200000],
-  ["Hybrid Inverters", "PYLONTECH · FH3X-15K-HY-3P", "15 kW · 3 Phase", "Achievers", 220000],
-  ["Hybrid Inverters", "KSTAR · KAC20DP2", "20 kW · 3 Phase", "OSW", 339300],
-  ["Hybrid Inverters", "KSTAR · KAC25DP2", "25 kW · 3 Phase", "OSW", 344300],
-  ["Hybrid Inverters", "KSTAR · KAC30DP2", "30 kW · 3 Phase", "OSW", 349300],
-  ["Hybrid Inverters", "KSTAR · KAC40DP2", "40 kW · 3 Phase", "OSW", 359300],
-  ["Hybrid Inverters", "KSTAR · KAC50DP2", "50 kW · 3 Phase", "OSW", 369300],
-  ["Grid Inverters", "SOLPLANET · ASW5000-S-G2", "5 kW · 1 Phase", "OSW", 44000, "19 Oct 2026"],
-  ["Grid Inverters", "SOLPLANET · ASW8000-S-A", "8 kW · 1 Phase", "OSW", 61000, "19 Oct 2026"],
-  ["Grid Inverters", "SOLPLANET · ASW5K-LT-G2-A", "5 kW · 3 Phase", "OSW", 70000, "19 Oct 2026"],
-  ["Grid Inverters", "SOLPLANET · ASW8K-LT-G2-A", "8 kW · 3 Phase", "OSW", 95000, "19 Oct 2026"],
-  ["Grid Inverters", "SOLPLANET · ASW10K-LT-G2-A", "10 kW · 3 Phase", "OSW", 110000, "19 Oct 2026"],
-  ["Grid Inverters", "SOLPLANET · ASW15K-LT-G2-A", "15 kW · 3 Phase", "OSW", 110000, "19 Oct 2026"],
-  ["Grid Inverters", "SOLPLANET · ASW20K-LT-G2-A", "20 kW · 3 Phase", "OSW", 120000, "19 Oct 2026"],
-  ["Grid Inverters", "SUNGROW · SG30CX-P2", "30 kW · 3 Phase", "OSW", 325000, "11 Oct 2026"],
-  ["Grid Inverters", "SUNGROW · SG50CX-P2", "50 kW · 3 Phase", "OSW", 130000, "11 Oct 2026"],
-  ["Grid Inverters", "SUNGROW · SG100CX-PREMIUM", "110 kW · 3 Phase", "OSW", 719900],
-  ["Grid Inverters", "SOLIS · S5GC25K-AU-V2", "25 kW · 3 Phase", "OSW", 217500, "11 Oct 2026"],
-  ["Grid Inverters", "SOLIS · S5-GC80K", "80 kW · 3 Phase", "OSW", 479900, "11 Oct 2026"],
-  ["Grid Inverters", "SAJ · R6-25-T2-32-AUS", "25 kW · 3 Phase", "OSW", 145000],
-  ["Grid Inverters", "SAJ · R6-30-T4-32-AUS", "30 kW · 3 Phase", "OSW", 199900],
-  ["Grid Inverters", "SAJ · R6-50K-T4-32-AUS", "50 kW · 3 Phase", "OSW", 279900],
-  ["Grid Inverters", "SAJ · C6-100-T9-40", "100 kW · 3 Phase", "OSW", 525000],
-  ["Grid Inverters", "GOODWE · GW100K-GT", "100 kW · 3 Phase", "OSW", 436500],
-  ["Grid Inverters", "GOODWE · GW110K-GT", "110 kW · 3 Phase", "OSW", 454400],
-  ["Grid Inverters", "GOODWE · GW125K-GT", "125 kW · 3 Phase", "OSW", 457300],
-  ["Batteries", "FOXESS · EQ4800-M", "4.66 kWh", "OSW", 83000],
-  ["Batteries", "FOXESS · EQ4800-S", "4.66 kWh", "OSW", 83000],
-  ["Batteries", "FOXESS · CQ6-M", "5.99 kWh", "OSW", 108000],
-  ["Batteries", "FOXESS · CQ6-S", "5.99 kWh", "OSW", 108000],
-  ["Batteries", "FOXESS · EQ5500-S", "5.46 kWh", "User supplied", 118500],
-  ["Batteries", "FOXESS · CQ7-M-V6", "6.9 kWh", "OSW", 59900],
-  ["Batteries", "FOXESS · CQ7-M", "6.9 kWh", "OSW", 148000],
-  ["Batteries", "FOXESS · CQ7-S", "6.9 kWh", "OSW", 148000],
-  ["Batteries", "SIGENERGY · Battery 10.0", "9 kWh", "Energy Spurt", 235000],
-  ["Batteries", "PYLONTECH · 15 kWh + 8 kW 1P", "15 kWh combo", "Achievers", 403200],
-  ["Batteries", "PYLONTECH · 20 kWh + 8 kW 1P", "20 kWh combo", "Achievers", 483000],
-  ["Batteries", "PYLONTECH · 20 kWh + 10 kW 3P", "20 kWh combo", "Achievers", 537500],
-  ["Batteries", "PYLONTECH · 25 kWh + 10 kW 3P", "25 kWh combo", "Achievers", 623300],
-  ["Batteries", "PYLONTECH · 30 kWh + 10 kW 3P", "30 kWh combo", "Achievers", 738300],
-  ["Batteries", "PYLONTECH · 35 kWh + 10 kW 3P", "35 kWh combo", "Achievers", 832000],
-  ["Cabinets", "KSTAR · BC197DE2", "197.12 kWh", "OSW", 4479700, "10 Oct 2026"],
-  ["Cabinets", "GOODWE · GW61.4-BAT-AC-G10", "61.4 kWh", "OSW", 2382200, "10 Oct 2026"],
-  ["Cabinets", "GOODWE · GW92.1-BAT-AC-G10", "92.1 kWh", "OSW", 2499900, "10 Oct 2026"],
-  ["Cabinets", "GOODWE · GW102.4-BAT-AC-G10", "102.4 kWh", "OSW", 3344900, "10 Oct 2026"],
-  ["Cabinets", "GOODWE · GW112.6-BAT-AC-G10", "112.6 kWh", "OSW", 3574100, "10 Oct 2026"],
-  ["Cabinets", "GOODWE · GW125/261-ESA-LCN-G11", "261 kWh", "OSW", 6519700, "10 Oct 2026"],
-  ["EV Chargers", "FOXESS · L011PC Black", "11 kW", "OSW", 58000],
-  ["EV Chargers", "FOXESS · A022KP1 White", "22 kW", "OSW", 86500],
-  ["EV Chargers", "FOXESS · A022KP1 Black", "22 kW", "OSW", 86500],
-  ["EV Chargers", "FOXESS · A7300P1 White", "7 kW", "OSW", 62500],
-  ["EV Chargers", "FOXESS · A7300P1 Black", "7 kW", "OSW", 62500],
-  ["EV Chargers", "FOXESS · L07PC Black", "7 kW", "OSW", 51000],
-  ["EV Chargers", "GOODWE · GW7K-HCA-20", "7 kW", "OSW", 65000],
-  ["EV Chargers", "SIGENERGY · EVAC 7", "7 kW", "Energy Spurt", 90700],
-  ["EV Chargers", "SIGENERGY · EVAC 11", "11 kW", "Energy Spurt", 98100],
-  ["EV Chargers", "SIGENERGY · EVDC 12", "12 kW", "Energy Spurt", 248400],
-  ["EV Chargers", "SIGENERGY · EVDC 25", "25 kW", "Energy Spurt", 331200],
-  ["Gateways", "SIGENERGY · Gateway Home TP", "3 Phase", "OSW", 157500],
-  ["Racking", "Titan Solar Tin Kit", "8 panel kit", "OSW", 4700],
-  ["Racking", "Titan Universal Kliplok Clamp", "406 / 700", "OSW", 570],
-  ...["Battery Label Kit", "DC Cable 4mm Twin and Earth", "DC Cable 6mm Twin and Earth", "DC Cable 10mm Twin and Earth", "AC Cable 4mm Single Core", "AC Cable 6mm Single Core", "AC Cable 10mm Single Core", "AC Cable 16mm Single Core", "AC Cable 6mm Three Core", "AC Cable 10mm Three Core", "AC Cable 16mm Three Core", "Earth Cable 4mm", "Earth Cable 6mm", "Earth Cable 10mm", "Earth Cable 16mm", "Stabuli MC4s", "Stabuli MC4s Dual Connector", "MCB 1 Pole 25 Amp", "MCB 1 Pole 40 Amp", "MCB 1 Pole 50 Amp", "MCB 1 Pole 63 Amp", "MCB 4 Pole 32 Amp", "MCB 4 Pole 40 Amp", "MCB 4 Pole 50 Amp", "MCB 4 Pole 63 Amp", "MCB Changeover Switch 16 Amp", "DC Isolator 1 Pole", "DC Isolator 4 Pole", "AC Isolator 1 Pole", "AC Isolator 3 Pole"].map((name) => ["Electricals", name, "Cost pending", "Not recorded", null] as SourceExtra),
-  ...["Corrugated Conduit 25mm", "Corrugated Conduit 32mm", "Hard Rigid Conduit 25mm", "Hard Rigid Conduit 32mm", "Conduit Plain to Plain 25mm", "Conduit Plain to Plain 32mm", "Conduit Saddle 25mm", "Conduit Saddle 32mm", "Conduit Gland Single Hole 25mm", "Conduit Gland Single Hole 32mm", "Decktite Tile Roof", "Nylon Plastic Cable Ties", "Stainless Steel Cable Ties", "Zinc Spray", "Electrical Tape", "Cement Pavers", "Surface Bollards"].map((name) => ["Roofing Material", name, "Cost pending", "Not recorded", null] as SourceExtra),
-];
-
-const catalogSeed: CostProduct[] = [...seed, ...sourceExtras.map(([category, product, specification, supplier, costCents, date], index) => listed({ id: `source-extra-${index}`, category, costGroup: category === "Electricals" || category === "Roofing Material" ? "Other Material Cost" : "Supplier Stock", product, specification, supplier, costCents, introduced: date ?? (costCents === null ? "Not recorded" : "16 Sep 2026"), lastChanged: date ?? (costCents === null ? "—" : "16 Sep 2026") }))];
 
 const submittedSales: SubmittedSale[] = [];
 

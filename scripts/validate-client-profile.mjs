@@ -99,8 +99,12 @@ assert.ok(source.includes("signedSaleReview?.productFields"), "Product rows must
 assert.ok(!source.includes("getProductGroupsForSystemType(contractSystemType)"), "System Type alone must not generate product rows.");
 assert.ok(source.includes('min={currentSydneyDateInput()}'), "Meeting booking must block dates before the current Sydney date.");
 assert.ok(source.includes("Repeated numbers are not accepted."), "NMI repeated-number validation must remain active.");
-assert.ok(source.includes("Optional at this stage"), "NMI must remain optional in Client Profile.");
-assert.ok(source.includes("Single Line Diagram (SLD)") && source.includes("Voltage Rise Calculation (VRC)"), "Approved document labels are incomplete.");
+assert.ok(source.includes("NMI has not yet been issued") && source.includes("missingGridFields("), "Enforce the approved new connection NMI exception.");
+assert.ok(source.includes("Complete Client Profile first") && source.includes("Save and return to order"), "Submission must direct reps to Client Profile.");
+assert.ok(source.includes("...selectedProfile, wonAt:") && !source.includes("...currentProfileSummary, wonAt:"), "Submit the reviewed saved profile without overwriting it with form defaults.");
+assert.ok(!source.includes('title === "Outcome" ? <label'), "Project notes belong in Client Profile.");
+const documentTypes = readFileSync(join(root,"lib","order-document-types.ts"),"utf8");
+assert.ok(documentTypes.includes("Single Line Diagram (SLD)") && documentTypes.includes("Voltage Rise Calculation (VRC)"), "Approved document labels are incomplete.");
 assert.ok(source.includes("These are upload results, not selections") && source.includes("A label turns green after its matching file is uploaded"), "Document labels must be read-only upload results.");
 assert.ok(source.includes("Preferred Name - Document Type - Number"), "Document naming instructions are missing.");
 assert.ok(source.includes('className="save"') && source.includes("Save &amp; Continue"), "Progressive Save and Save & Continue must both be available.");

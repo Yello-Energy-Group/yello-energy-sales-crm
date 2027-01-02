@@ -153,3 +153,49 @@
 }
 
 .cp-client-actions .cp-work-lead-return { justify-content: center; border-left: 1px solid var(--cp-line); }
+
+@media screen and (min-width:981px) {
+  .cp-sidebar:has(> .cp-rep-footer) { height:100dvh; box-sizing:border-box; }
+  .cp-sidebar:has(> .cp-rep-footer) > .cp-logo { flex-shrink:0; }
+  .cp-sidebar:has(> .cp-rep-footer) > nav { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+  .cp-sidebar > .cp-rep-footer { flex:none; margin-top:auto; padding-top:12px; }
+}
+
+/* Project inspection follows the representative's active palette. */
+.cp-app .cp-visit-selectors, .cp-app .cp-visit-panel {
+  background:var(--team-canvas);
+  border:1px solid var(--team-line);
+  border-radius:8px;
+  color:var(--team-deep);
+  box-shadow:none;
+}
+.cp-app .cp-visit-selectors > header {
+  background:var(--team-primary);
+  border-radius:7px 7px 0 0;
+  border-bottom:0;
+}
+.cp-app .cp-visit-selectors > header :is(span,strong) { color:white !important; }
+.cp-app .cp-visit-selectors > div { grid-template-columns:1fr; }
+.cp-remote-options {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));
+  gap:8px;
+  margin:0;
+  min-width:0;
+  padding:0;
+  border:0;
+}
+.cp-remote-options legend { padding:0 0 8px; font-weight:700; }
+.cp-remote-options label {
+  display:flex; align-items:center; gap:7px; cursor:pointer;
+  border:1px solid var(--team-line); border-radius:6px;
+  padding:10px; background:white; color:var(--team-deep);
+}
+.cp-app .cp-remote-options input, .cp-app .cp-visit-checks input { accent-color:var(--team-primary); }
+.cp-app .cp-remote-options label:has(:checked), .cp-app .cp-visit-checks label.checked,
+.cp-app .cp-visit-heading em { background:var(--team-primary); color:white; border-color:var(--team-primary); }
+.cp-app .cp-remote-options label:has(:checked) input, .cp-app .cp-visit-checks label.checked input { accent-color:white; }
+.cp-app .cp-visit-panel .cp-visit-heading :is(span,h3) { color:var(--team-deep) !important; }
+.cp-app .cp-admin-request { background:var(--team-deep); border-color:var(--team-bright); }
+.cp-app .cp-admin-request :is(p,small,b,strong,h3,span) { color:white; }
+.cp-app .cp-admin-request button { background:white; color:var(--team-deep); }

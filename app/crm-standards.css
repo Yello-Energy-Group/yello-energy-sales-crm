@@ -195,3 +195,14 @@ html { scrollbar-gutter: stable; }
   .crm-period-search > label { max-inline-size: 100%; }
   .crm-period-search :is(input, select) { box-sizing: border-box; max-inline-size: 100%; }
 }
+
+/* Shared alignment for register filters, search fields and their placeholders. */
+body input[type="search"],
+body input:is([placeholder*="search" i], [aria-label*="search" i]),
+body :is([role="search"], [class*="filter" i], [class*="search" i], form:has(input[type="search"]))
+  :is(input:not([type]), input[type="text"], input[type="tel"], select) {
+  text-align: center;
+}
+body :is([role="search"], [class*="filter" i], [class*="search" i], form:has(input[type="search"])) select {
+  text-align-last: center;
+}

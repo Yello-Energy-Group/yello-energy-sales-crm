@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import { resolveFoundation } from "../lib/client-foundation.ts";
+import { missingClientFields, missingProjectFields, missingGridFields, isBlank } from "../app/sales-submission/client-requirements.ts";
+import { submittedOrders } from "../public/work-sales/submitted-orders.js";
+
+const fields = data => Object.entries(data).map(([id,value]) => ({id,value}));
+const ids = rows => rows.map(row => row.id);
+const details = fields({"client-type":"Residential","client-name":"","client-email":"Not Given","client-business":"","client-abn":"","client-position":"","client-legal-name":"A Smith","client-phone":"0412","client-location":"5 Park St","client-suburb":"Ryde","client-postcode":"2112"});
+assert.deepEqual(missingClientFields(details),[]);
+details[0].value = "Commercial";
+assert.deepEqual(ids(missingClientFields(details)),["client-business","client-abn","client-position"]);
+const project = fields({"site-remote":"","site-visit-notes":"","site-roof":"Not recorded","site-complex":"No","product-backup-protection":"Select Yes or No"});
+assert.deepEqual(ids(missingProjectFields(project,false)),["site-roof","product-backup-protection"]);
+assert.equal(missingProjectFields(project,true).length,3);
+assert.ok(["  ","No instructions recorded","Not recorded"].every(isBlank));
+const grid = fields({"grid-nmi-check":"Not yet issued","grid-provider-check":"Ausgrid","grid-retailer":"","grid-meter-check":"","grid-pole-check":"","grid-lot-dp-check":""});
+assert.equal(missingGridFields(grid,true,true,false).length,0);
+assert.equal(missingGridFields(grid,true,false,false).length,1);
+assert.equal(missingGridFields(grid,false,true,false).length,2);
+
+const deal = {leadId:"L1",client:"Old",email:"old",assessmentType:"Residential",system:"PV Only"};
+const profile = {clientId:"C1",leadId:"L1",siteType:"Commercial",businessName:"Cafe",legalName:"Alex",systemType:"Battery Only",email:"",phone:"0412",suburb:"Ryde",postcode:"2112"};
+assert.equal(resolveFoundation(deal,[{...profile,leadId:"L2"}]),deal);
+const resolved = resolveFoundation(deal,[profile]);
+assert.deepEqual([resolved.client,resolved.system,resolved.email,resolved.location],["Cafe","Battery Only","","Ryde 2112"]);
+const submission = {at:"2027-01-01",dealId:"D1",repName:"Jack",path:"management",awaitingFinance:true,reviewSteps:[{title:"Outcome",items:[{label:"Project Notes",value:"Rear access"}]}]};
+globalThis.localStorage = {getItem:()=>JSON.stringify({revisions:[{profile:{...profile,submission}},{profile:{...profile,submission,phone:"updated"}}]})};
+assert.equal(submittedOrders({rep:"Other"}).length,0);
+const [order] = submittedOrders({rep:"Jack"});
+assert.equal(order.fields["Contact 1"],"0412");
+assert.equal(order.saleSubmissions[0].outcome["Project Notes"],"Rear access");
+assert.equal(order.awaitingFinance,true);
+console.log("Profile, deal and order handover checks passed.");

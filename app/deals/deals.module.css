@@ -534,9 +534,6 @@
 }
 .registerSearch fieldset { max-block-size: min(310px, 48vh); overflow: auto; }
 .registerSearch select { cursor: pointer; }
-.registerSearch .rightSearchField > span { text-align: end; }
-.registerSearch .rightSearchField summary { justify-items: end; text-align: end; }
-.registerSearch .rightSearchField select { text-align: end; text-align-last: end; }
 .registerControls {
   display: grid;
   gap: var(--crm-column-gap);
@@ -768,3 +765,24 @@ label.funnelStep { width: 70%; }
   .flowQuestion, .funnelSummary, .reflectionBox { padding: 6px; }
   .branchChoices { grid-template-columns: minmax(0, 1fr); }
 }
+.dealAttachments { margin-block:12px; padding:14px; display:flex; flex-wrap:wrap; align-items:end; gap:12px; border:1px solid var(--team-line); border-radius:8px; background:var(--team-canvas); color:var(--team-deep); }
+.dealAttachments h3,.dealAttachments ul { width:100%; margin:0; }
+.dealAttachments label { display:grid; gap:4px; max-width:100%; }
+.dealAttachments select,.dealAttachments input { max-width:100%; font:inherit; }
+
+.optionCard { min-width: 0; container-type: inline-size; }
+.equipmentList { display: grid; gap: 10px; min-width: 0; }
+.equipmentList > div { display: grid; gap: 5px; min-width: 0; }
+.equipmentRow { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; align-items: end; }
+.equipmentRow label { min-width: 0; display: grid; gap: 4px; color: var(--deal-ink); font-weight: 700; font-size: var(--crm-compact-text-size); }
+.equipmentRow select, .equipmentRow output {
+  box-sizing: border-box; width: 100%; min-width: 0; min-height: 40px;
+  padding: 7px; background: white; border: 1px solid var(--deal-line);
+  color: var(--deal-ink); border-radius: 5px; font: inherit;
+}
+.equipmentRow output { display: flex; align-items: center; overflow-wrap: anywhere; background: var(--deal-tint); }
+.equipmentList button { justify-self: start; background: transparent; color: var(--deal-ink); border: 1px solid var(--deal-line); border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+.equipmentList button:hover { background: var(--deal-tint); }
+@container (max-width: 430px) { .equipmentRow { grid-template-columns: 1fr; } }
+
+.priceBasis {width:100%; min-width:0; min-height:40px; border:1px solid var(--deal-line); border-radius:5px; color:var(--deal-ink); background:white;}

@@ -221,3 +221,19 @@ Lead and deal references use the allocating rep’s name, the two-digit Sydney c
 
 - Client Register shows one compact row per client: preferred name, Lead ID, five available contact actions, system, status, creation date, last note, lead activity and View Details. Reps may filter by status. The list scrolls vertically with 20 rows per page.
 - The 2026–2030 year tabs are for sold clients. A client appears in a year only when the Deal workflow records a confirmed Won outcome and its timestamp; use that won date, never the lead or profile creation date. Where the won timestamp is unavailable, keep the record in All Years and flag the missing linkage for the Deal integration rather than guessing a year.
+
+
+## Hard rule — Client Profile is the source for Sales Submission
+
+- Reps enter and correct client, project and grid details, including project notes, in Client Profile. Lead and deal values may prefill that editor. Only the saved profile linked to the won deal's lead ID supplies these fields to Sales Submission.
+- Sales Submission is read-only for order data. Reps check the recorded values, acknowledge intentional optional blanks, confirm each section and submit. Neither approval path may bypass missing mandatory fields. Never use placeholder values, deal defaults or draft notes to fill gaps.
+- Open the relevant Client Profile section for corrections. Preserve the rep, lead, deal and review progress. Returning must reload saved values and require fresh confirmation of changed sections. Reject stale submissions and preserve submitted snapshots.
+- Keep signed product and price evidence read-only and attachments in Deal Space. Deal identity and workflow status stay linked to the won deal. Never add a second data entry form in Sales Submission.
+
+### Sale Submission - Products
+
+For battery orders, Backup Protection requires an explicit Yes or No in Client Profile. Review it in Products and resolve any conflict with the signed order before submission. Panels, inverters, batteries and racking are restricted to the controlled Inventory list at selection and review, independent of stock levels. Unmatched items cannot be submitted via management approval.
+
+### Sale Submission - Price
+
+Show the rep three read-only amounts. Sale Price Discount is the package reduction, Extras Discount is the approved value of included extras, and Manager Discount is the authorised portion of those concessions. Subtract that portion from the package reduction first, then from included extras, so it is never added twice. Check the signed total net of charged and included extras against the protected minimum. A lower figure requires explicit, sufficient management approval specific to that transaction. A pending finance application can be submitted and tracked as Awaiting Finance Approval. This does not authorise pricing exceptions or release an order as approved.

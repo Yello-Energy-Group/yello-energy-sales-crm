@@ -1,6 +1,15 @@
 "use client";
 
+import { checkSalePrice, financeState, requestDiscount, priceReviewFields, signedPriceInput, type PriceResult } from "@/lib/pricing/sale-price";
+import { SaleInventory } from "@/app/sales-submission/inventory-context";
+import { productIssues } from "@/lib/sale-inventory";
+import { useContext } from "react";
+import { RepSidebarFooter } from "@/components/rep-sidebar-footer";
 import { crmDateFormatter } from "@/lib/crm-date.mjs";
+import { DraftRegister, draftKey, readDraft } from "@/app/sales-submission/draft-register";
+import { isBlank, missingClientFields, missingGridFields, missingProjectFields } from "@/app/sales-submission/client-requirements";
+import { OrderReview, reviewGroups, type OrderStep } from "@/app/sales-submission/order-review";
+import { SubmissionTabs } from "@/app/sales-submission/tabs";
 import { ClientRegisterBack } from "@/components/client-register-back";
 import { locateReturnedClient, readClientRegisterReturn, rememberClientRegister, type ClientRegisterReturn, type RegisterStageTab, type SaleRegisterView } from "@/lib/client-register-return";
 import { CrmScrollArea } from "@/components/crm-scroll-area";
@@ -8,18 +17,21 @@ import { registerMonths, registerYears, sydneyRecordDate } from "@/lib/register-
 import { clientProfileStorageKey, defaultClientId, defaultLeadId, readClientProfileHistory, readSavedProfiles, recordClientProfile, type ClientProfileChange } from "@/lib/client-foundation";
 import { reserveRepNumber } from "@/lib/leads/rep-numbering";
 import Image from "next/image";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "@/components/review-link";
 import { applyLeadReactivation, loadPreviewDeals, loadReactivationEvents, previewRepName } from "@/lib/reactivation";
 import { buildClientRegister, clientIdForLead, clientPipelineStatuses, clientRegisterStages, type ClientRegisterRow, type ClientRegisterStage, type ClientRegisterStatus } from "@/lib/client-register";
 import { dealWork } from "@/lib/deal-reminders";
+import { seedJackLocalDeals } from "@/lib/leads/jack-local-deals";
 import { hostedReview } from "@/lib/hosting/profile";
 import { useReviewAdmission } from "@/lib/hosting/browser-admission";
 import { CrmSidebarNav } from "@/components/crm-sidebar-nav";
 import { ChangeEvent, ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { dealIdForLead, dealOutcomeStorageKey, findWonDeal, type StoredDealOutcome } from "@/lib/deal-outcome";
 import { getSydneyMonthCycle } from "@/lib/month-cycle.mjs";
-import { contractSystemTypes, type ContractSystemType } from "@/lib/product-system-groups.mjs";
+import { dealFileKey, documentTypeRules, orderDocumentRequirements, type DocumentType } from "@/lib/order-document-types";
+import { readClientFiles, saveClientFiles } from "@/lib/client-document-files";
+import { getProductGroupsForSystemType, contractSystemTypes, type ContractSystemType } from "@/lib/product-system-groups.mjs";
 import { appendLeadWorkEntry, attributedLeadWorkEntries, loadCreatedRepLeads, loadQualifiedLeads, loadLeadWorkEntries, loadRepWorkspace, resolveProfileLead, updateStoredLead } from "@/lib/leads/rep-workspace-storage";
 import { CLIENT_TYPE_LABEL, clientTypes, type LeadSiteType, type LeadStatus } from "@/lib/leads/lead-management";
 import "./client-profile.css";
@@ -40,7 +52,7 @@ type ProfileSection = SectionKey | "installation-progress";
 type SiteType = LeadSiteType;
 type ResidentialBuildingType = "Torrens Title" | "Residential - New Build" | "Townhouse" | "Duplex - Strata" | "Villa Strata";
 type StrataManagedChoice = "" | "Yes" | "No";
-type SiteVisitStatus = "Visit Done" | "Visit Post Contract" | "Visit Pre Contract" | "Scheduled Visit" | "Request Inspection" | "Visit not Required";
+type SiteVisitStatus = "Remote Site Visit" | "Visit Done" | "Visit Post Contract" | "Visit Pre Contract" | "Scheduled Visit" | "Request Inspection" | "Visit not Required";
 type RemoteVisitOption = "Pictures Given" | "Video Given" | "Video Call" | "Google View" | "Request Inspection";
 type GridConnection = "New Connect" | "Existing Connect" | "Upgrade Connect" | "Not Given";
 type GridProvider = "" | "Endeavour" | "Ausgrid" | "Essential";
@@ -70,20 +82,43 @@ const registerStageLabels: Record<RegisterStageTab, string> = {
 type ClientProfileSummary = {
   siteType?: SiteType;
   nmi?: string;
+  nmiStatus?: string;
+  retailerName?: string;
+  meterNumber?: string;
+  poleNumber?: string;
+  lotDpNumber?: string;
   gridProvider?: GridProvider;
   phaseType?: string;
+  gridConnection?: GridConnection;
+  buildingType?: string;
+  strataManagedChoice?: StrataManagedChoice;
+  roofType?: string;
+  backupProtection?: StrataManagedChoice;
+  complexInstallation?: StrataManagedChoice;
+  siteVisitStatus?: SiteVisitStatus | "";
+  siteVisitNotes?: string;
+  remoteChecks?: string;
+  inspectedItems?: string;
   height?: string;
   clientId: string;
   leadId?: string;
   preferredName: string;
   legalName: string;
+  contact2?: string;
+  email2?: string;
+  companyName?: string;
+  businessName?: string;
+  position?: string;
+  abn?: string;
   phone: string;
   email: string;
   address: string;
   suburb: string;
   postcode: string;
-  systemType: ContractSystemType;
+  systemType: ContractSystemType | "";
   signedSaleReview?: {
+    packageId?: string;
+    productIds?: string[];
     productFields: { id: string; label: string; value: string }[];
     priceFields: { id: string; label: string; value: string }[];
   };
@@ -92,7 +127,7 @@ type ClientProfileSummary = {
   stage: ClientStage;
   creationDate: string;
   wonAt?: string;
-  submission?: { at: string; path: SubmissionPath; signed: boolean; repName?: string; dealId?: string };
+  submission?: { at: string; path: SubmissionPath; awaitingFinance?: boolean; priceCheck?: PriceResult; signed: boolean; repName?: string; dealId?: string };
   submissionDecision?: { requestAt: string; at: string; status: "Approved · Outstanding Items" | "Returned to Rep"; note: string };
   lastActivity: string | null;
   lastNote: string;
@@ -107,10 +142,16 @@ const contactIcons = {
 type ClientContact = { label: keyof typeof contactIcons; value: string; href: string; action: string };
 
 const editableProfileFields = [
+  ["companyName","Company name"], ["businessName","Business name"], ["position","Position"], ["abn","ABN"],
+  ["contact2","Contact 2"], ["email2","Email 2"],
   ["preferredName", "Preferred name"], ["legalName", "Legal name"], ["phone", "Contact number"], ["email", "Email"],
   ["address", "Install address"], ["suburb", "Suburb"], ["postcode", "Postcode"], ["nmi", "NMI"],
+  ["gridConnection","Connection type"], ["buildingType","Building type"], ["strataManagedChoice","Strata managed"],
+  ["roofType","Roof type"], ["complexInstallation","Complex installation"], ["backupProtection","Backup Protection"], ["siteVisitStatus","Site visit"], ["siteVisitNotes","Site visit notes"], ["remoteChecks","Remote site visit"], ["inspectedItems","Inspection checks"],
+  ["nmiStatus","NMI status"], ["retailerName","Retailer name"], ["meterNumber","Meter number"],
+  ["poleNumber","Pole number"], ["lotDpNumber","Lot/DP number"],
   ["gridProvider", "Grid provider"], ["phaseType", "Phase type"], ["height", "Storey"], ["systemType", "System type"],
-  ["siteInstructions", "Site instructions"], ["siteType", CLIENT_TYPE_LABEL],
+  ["siteInstructions", "Project Notes"], ["siteType", CLIENT_TYPE_LABEL],
 ] as const;
 const criticalProfileFields = new Set(["Legal name", "Install address", "Suburb", "Postcode", "NMI", "Grid provider", "Phase type", "Storey", "System type", CLIENT_TYPE_LABEL, "Finance"]);
 
@@ -121,6 +162,7 @@ function describeFinance(finance: ClientProfileSummary["finance"]) {
 
 function describeSubmission(submission: ClientProfileSummary["submission"]) {
   if (!submission) return "No submission recorded";
+  if (submission.awaitingFinance) return "Awaiting Finance Approval";
   return submission.path === "approved" ? "Approved submission" : "Management approval requested";
 }
 
@@ -169,9 +211,11 @@ function ClientContactDialog({ contact, client, onClose }: { contact: ClientCont
 }
 
 type ClientDocument = {
+  revision?: string;
   name: string;
   label: DocumentType;
   previewUrl?: string;
+  mime?: string;
 };
 
 const sections: { key: SectionKey; label: string; short: string }[] = [
@@ -256,7 +300,6 @@ const submissionMessages = [
   { title: "Well Done—Now Build on It.", message: "One disciplined submission at a time is how strong months and strong careers are made." },
 ] as const;
 
-const industries = ["Construction", "Hospitality", "Manufacturing", "Office", "Petrol Station", "Retail", "Supermarket", "Warehouse", "Other"];
 // Source reviewed 18 Oct 2026: Australian Government Energy Made Easy retailer contacts.
 // Keep the fallback because retailer availability can change by postcode and customer type.
 const nswRetailers = [
@@ -272,29 +315,11 @@ const nswRetailers = [
   "Smart Energy", "Stanwell Energy", "Sumo", "SUPA Energy", "Tango Energy", "Telstra Energy", "Tesla Energy Ventures Australia",
   "Veolia Energy", "WINconnect", "YES Energy", "Yurringa Energy", "Other / Not Listed",
 ];
-const documentTypeRules = [
-  { label: "PV Design", keywords: ["design"], required: true },
-  { label: "Single Line Diagram (SLD)", keywords: ["single line diagram", "sld"], required: false },
-  { label: "Voltage Rise Calculation (VRC)", keywords: ["voltage rise calculation", "vrc"], required: false },
-  { label: "Meter Pic", keywords: ["meter"], required: true },
-  { label: "Site Legend", keywords: ["legend"], required: true },
-  { label: "Signed Contract", keywords: ["contract"], required: true },
-  { label: "Electricity Bill", keywords: ["bill"], required: false },
-  { label: "Build Plan", keywords: ["build plan", "house plan", "plans"], required: false },
-  { label: "Battery Location", keywords: ["battery"], required: false },
-  { label: "Identification", keywords: ["identification", "id"], required: false },
-  { label: "Strata Approval", keywords: ["strata"], required: false },
-  { label: "Landlord Approval", keywords: ["landlord"], required: false },
-  { label: "Interval Data", keywords: ["interval"], required: false },
-  { label: "Other", keywords: ["other"], required: false },
-] as const;
-type DocumentType = typeof documentTypeRules[number]["label"];
 const commonDocumentTypes: DocumentType[] = ["Electricity Bill", "Meter Pic", "Site Legend", "PV Design", "Battery Location", "Build Plan", "Interval Data"];
 const documentTypeColumns = [
   commonDocumentTypes.map((label) => documentTypeRules.find((type) => type.label === label)!),
   documentTypeRules.filter((type) => !commonDocumentTypes.includes(type.label)),
 ];
-const mandatoryDocumentTypes = documentTypeRules.filter((type) => type.required).map((type) => type.label);
 const clientMeetingTimes = ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00"];
 const residentialBuildingTypes: ResidentialBuildingType[] = ["Torrens Title", "Residential - New Build", "Townhouse", "Duplex - Strata", "Villa Strata"];
 const siteInspectionOptions = ["Building", "Phase Type", "Roof Type", "Height", "Battery Location", "Site Access", "Battery AC Run", "Images Taken"] as const;
@@ -318,7 +343,7 @@ function ReadOnlyField({ label, value, note }: { label: string; value: string; n
   );
 }
 
-export function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" | "sales-submission" }) {
+function ClientProfileWorkspace({ mode = "profile" }: { mode?: "profile" | "sales-submission" }) {
   return <Suspense fallback={null}><ProfileFromUrl mode={mode} /></Suspense>;
 }
 
@@ -330,6 +355,16 @@ function ProfileFromUrl({ mode }: { mode: "profile" | "sales-submission" }) {
   useEffect(() => {
     if (token) setRestored({ token, context: readClientRegisterReturn(token) });
   }, [token]);
+  const loadSample = mode === "sales-submission" && previewRepName(params.get("rep")) === "Jack" && process.env.NODE_ENV === "development" && !hostedReview;
+  const [sampleState, setSampleState] = useState<"loading" | "ready" | "error">("loading");
+  useEffect(() => {
+    if (!loadSample) return;
+    let active = true;
+    const prepare = ["localhost","127.0.0.1"].includes(window.location.hostname) ? seedJackLocalDeals(true) : Promise.resolve();
+    prepare.then(() => { if (active) setSampleState("ready"); }, () => { if (active) setSampleState("error"); });
+    return () => { active = false; };
+  }, [loadSample]);
+  if (loadSample && sampleState === "loading") return <p role="status">Opening Sales Submission…</p>;
   if (token && restored?.token !== token) return null;
   return <ProfileDetails key={query} query={query} mode={mode} returnContext={token ? restored?.context : undefined} />;
 }
@@ -343,9 +378,10 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
   const account = previewRepName(returnContext?.rep ?? params.get("rep"));
   const fromWorkLead = !salesSubmissionMode && params.get("from") === "rep-leads" && params.has("leadId");
   const registerReturnToken = salesSubmissionMode ? params.get("registerReturn") : null;
-  const saleBoardParams = new URLSearchParams({ rep: account });
+  const saleBoardParams = new URLSearchParams({ rep: account, tab: "new" });
   if (registerReturnToken) saleBoardParams.set("registerReturn", registerReturnToken);
   const saleBoardHref = "/sales-submission?" + saleBoardParams;
+  const returnDeal = !salesSubmissionMode && params.get("from") === "sales-submission" ? params.get("dealId") : null;
   const management = !salesSubmissionMode && (returnContext?.management ?? (params.get("view") === "management"));
   const hasRecordSelection = (salesSubmissionMode || !params.has("registerReturn")) &&
     (params.has("leadId") || params.get("activity") === "open" || params.get("view") === "details");
@@ -371,27 +407,45 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
   const [draftYear, setDraftYear] = useState(returnContext?.year ?? "All");
   const [draftQuery, setDraftQuery] = useState(returnContext?.query ?? "");
   const [registerPage, setRegisterPage] = useState(returnContext?.page ?? 1);
+  const [profileOutdated,setProfileOutdated] = useState(false);
   const [savedProfiles, setSavedProfiles] = useState<ClientProfileSummary[]>([]);
   const [clientRecordId, setClientRecordId] = useState(defaultClientId);
   const [profileCreatedAt, setProfileCreatedAt] = useState("2026-10-18T09:00:00+11:00");
   const [activeSection, setActiveSection] = useState<ProfileSection>(salesSubmissionMode ? "submission" : "client");
   const [siteType, setSiteType] = useState<SiteType | "">("Residential");
+  const [commercialBuilding,setCommercialBuilding] = useState("");
+  const inventory = useContext(SaleInventory);
+  const [backupProtection, setBackupProtection] = useState<StrataManagedChoice>("");
+  const [complexInstallation,setComplexInstallation] = useState<StrataManagedChoice>("");
+  const [roofType,setRoofType] = useState("");
+  const [siteVisitNotes,setSiteVisitNotes] = useState("");
   const [siteVisitStatus, setSiteVisitStatus] = useState<SiteVisitStatus | "">("");
   const [residentialBuildingType, setResidentialBuildingType] = useState<ResidentialBuildingType[]>([]);
   const [strataManagedChoice, setStrataManagedChoice] = useState<StrataManagedChoice>("");
   const [siteInspectionChecks, setSiteInspectionChecks] = useState<Record<string, boolean>>({});
   const [remoteVisitOptions, setRemoteVisitOptions] = useState<RemoteVisitOption[]>([]);
-  const [projectSystemType, setProjectSystemType] = useState<ContractSystemType>("PV + Battery");
-  const [gridConnection, setGridConnection] = useState<GridConnection>("New Connect");
+  const [projectSystemType, setProjectSystemType] = useState<ContractSystemType | "">("");
+  const [gridConnection, setGridConnection] = useState<GridConnection>("Not Given");
   const [phaseType, setPhaseType] = useState("");
   const [height, setHeight] = useState("");
   const [nmi, setNmi] = useState("");
   const [gridProvider, setGridProvider] = useState<GridProvider>("");
+  const [meterNumber,setMeterNumber] = useState("");
+  const [poleNumber,setPoleNumber] = useState("");
+  const [nmiNotIssued,setNmiNotIssued] = useState(false);
+  const newConnection = gridConnection === "New Connect";
+  const pendingNmi = newConnection && !nmi && nmiNotIssued;
   const [retailerName, setRetailerName] = useState("");
   const [lotDpNumber, setLotDpNumber] = useState("");
   const [billAmount, setBillAmount] = useState("");
   const [clientName, setClientName] = useState("");
+  const [companyName,setCompanyName] = useState("");
+  const [businessName,setBusinessName] = useState("");
+  const [position,setPosition] = useState("");
+  const [abn,setAbn] = useState("");
   const [legalClientName, setLegalClientName] = useState("");
+  const [contact2,setContact2] = useState("");
+  const [email2,setEmail2] = useState("");
   const [clientPhone, setClientPhone] = useState("");
   const [clientEmail, setClientEmail] = useState("");
   const [clientLocation, setClientLocation] = useState("");
@@ -404,7 +458,34 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
   const [leadStatus, setLeadStatus] = useState<LeadStatus>("New Lead");
   const [leadBookedAt, setLeadBookedAt] = useState<string | undefined>();
   const [documentsByClient, setDocumentsByClient] = useState<Record<string, ClientDocument[]>>({});
-  const documents = documentsByClient[clientRecordId] ?? [];
+  const [reviewDealId,setReviewDealId] = useState("");
+  const documentOwner = salesSubmissionMode ? (reviewDealId ? dealFileKey(reviewDealId) : "") : clientRecordId;
+  const [fileRevision,setFileRevision] = useState(0);
+  useEffect(() => {
+    let active = true;
+    const urls: string[] = [];
+    if (!documentOwner) return;
+    readClientFiles(documentOwner).then(files => {
+      if (!active) return;
+      setFileError("");
+      const restored = files.filter(row => row.file.size > 0).map(({name,label,file,revision}) => {
+        const previewUrl = URL.createObjectURL(file);
+        urls.push(previewUrl);
+        return {name,label:label as DocumentType,previewUrl,mime:file.type,revision:revision ?? name};
+      });
+      setDocumentsByClient(current => ({...current,[documentOwner]:restored}));
+    }).catch(() => { if (active) { setDocumentsByClient(current => ({...current,[documentOwner]:[]})); setFileError("Could not load the saved documents."); } });
+    return () => { active = false; urls.forEach(url => URL.revokeObjectURL(url)); };
+  }, [documentOwner,fileRevision]);
+  useEffect(() => {
+    if (!salesSubmissionMode) return;
+    const refresh = () => setFileRevision(value => value + 1);
+    const onStorage = (event: StorageEvent) => { if (event.key === documentOwner) refresh(); };
+    window.addEventListener("focus",refresh);
+    window.addEventListener("storage",onStorage);
+    return () => { window.removeEventListener("focus",refresh); window.removeEventListener("storage",onStorage); };
+  }, [documentOwner,salesSubmissionMode]);
+  const documents = documentsByClient[documentOwner] ?? [];
   const [selectedReviewDocumentName, setSelectedReviewDocumentName] = useState("");
   const [profileSourceOpen, setProfileSourceOpen] = useState(false);
   const [fileError, setFileError] = useState("");
@@ -419,8 +500,10 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
   const [financeStatus, setFinanceStatus] = useState<FinanceStatus>("Not Applied");
   const [financeApplicationNo, setFinanceApplicationNo] = useState("");
   const [siteInstructions, setSiteInstructions] = useState("");
-  const [profileSectionChecks, setProfileSectionChecks] = useState<Record<string, boolean>>({});
-  const [submissionReviewSection, setSubmissionReviewSection] = useState<SectionKey>("client");
+  const [profileSectionChecks, setProfileSectionChecks] = useState<Record<string, string>>({});
+
+  const [draftError,setDraftError] = useState("");
+  const [confirmedSteps, setConfirmedSteps] = useState<string[]>([]);
   const [repDeclaration, setRepDeclaration] = useState(false);
   const [dealSubmitted, setDealSubmitted] = useState(false);
   const [manualApprovalRequested, setManualApprovalRequested] = useState(false);
@@ -463,12 +546,21 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
       setSelectionState("missing");
       return;
     }
+    if (salesSubmissionMode) {
+      const deal = findWonDeal(deals,leadId,account,params.get("dealId"));
+      if (deal) {
+        setReviewDealId(deal.id);
+        const draft = readDraft(account,deal.id);
+        setProfileSectionChecks(draft?.checks ?? {});
+        setConfirmedSteps(draft?.confirmed ?? []);
+      }
+    }
     setRepActivityEntries(leadProfileActivity(leadId));
     const workspace = loadRepWorkspace();
     const created = loadCreatedRepLeads();
     const lead = resolveProfileLead(leadId, [], created, workspace);
-    const registerLead = lead && "leadCreationDate" in lead ? lead : undefined;
-    const selectedLead = registerLead ? applyLeadReactivation(registerLead, loadReactivationEvents()) : lead;
+    const registerLead = !salesSubmissionMode && lead && "leadCreationDate" in lead ? lead : undefined;
+    const selectedLead = registerLead ? applyLeadReactivation(registerLead, loadReactivationEvents()) : salesSubmissionMode ? undefined : lead;
     const matchedProfile = profiles.find((profile) => profile.leadId === leadId);
     if (fromWorkLead && selectedLead?.leadOwner !== account) {
       setSelectionState("missing");
@@ -479,13 +571,18 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
     setFinanceProvider(matchedProfile?.finance?.provider ?? "Plenti");
     setFinanceStatus(matchedProfile?.finance?.status ?? "Not Applied");
     setFinanceApplicationNo(matchedProfile?.finance?.applicationNo ?? "");
+    const won = !salesSubmissionMode ? findWonDeal(deals, leadId, account, returnDeal) : undefined;
     setSiteInstructions(matchedProfile?.siteInstructions ?? "");
     setDealSubmitted(matchedProfile?.submission?.path === "approved");
     setManualApprovalRequested(matchedProfile?.submission?.path === "management");
     const legacy = leadId === defaultLeadId ? window.localStorage.getItem(reviewSystemTypeStorageKey) : null;
-    const initialSystem = matchedProfile?.systemType ?? contractSystemTypes.find(option => option === legacy) ?? "PV + Battery";
-    const initialType = matchedProfile?.siteType ?? registerLead?.siteType ?? (leadId === defaultLeadId ? "Residential" : "");
+    const linkedSystem = won?.system ?? deals.find(deal => deal.leadId === leadId && deal.rep === account)?.system;
+    const systemSources = salesSubmissionMode ? [matchedProfile?.systemType]
+      : [matchedProfile?.systemType, linkedSystem, selectedLead?.systemType, legacy];
+    const initialSystem = systemSources.find(value => contractSystemTypes.some(type => type === value)) as ContractSystemType | undefined ?? "";
+    const initialType = matchedProfile?.siteType ?? registerLead?.siteType ?? (!salesSubmissionMode && leadId === defaultLeadId ? "Residential" : "");
     setProjectSystemType(initialSystem);
+    setBackupProtection(matchedProfile?.backupProtection ?? "");
     setSiteType(initialType);
     initialCriticalValues.current = matchedProfile ?? {
       systemType: initialSystem,
@@ -496,25 +593,47 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
       postcode: "",
     };
     setSelectedLeadId(leadId);
-    setSelectedLeadNumber(selectedLead?.leadNumber ?? leadId);
+    setSelectedLeadNumber(lead?.leadNumber ?? leadId);
     setWorkspaceMeetings(workspace);
-    if ((params.has("leadId") || salesSubmissionMode) && !selectedLead && !matchedProfile) {
+    if (!salesSubmissionMode && params.has("leadId") && !selectedLead && !matchedProfile) {
       setSelectionState("missing");
       return;
     }
     if (selectedLead || matchedProfile) {
       setClientRecordId(matchedProfile?.clientId ?? clientIdForLead(leadId));
-      setClientName(matchedProfile?.preferredName ?? selectedLead?.clientName ?? "");
+      setClientName(matchedProfile?.preferredName ?? (initialType === "Commercial" && [registerLead?.businessName, registerLead?.companyName].includes(selectedLead?.clientName) ? "" : selectedLead?.clientName ?? ""));
+      setCompanyName(matchedProfile?.companyName ?? registerLead?.companyName ?? "");
+      setBusinessName(matchedProfile?.businessName ?? registerLead?.businessName ?? "");
+      setPosition(matchedProfile?.position ?? registerLead?.position ?? "");
+      setAbn(matchedProfile?.abn ?? registerLead?.abn ?? "");
       setLegalClientName(matchedProfile?.legalName ?? "");
+      setContact2(matchedProfile?.contact2 ?? registerLead?.contact2 ?? "");
+      setEmail2(matchedProfile?.email2 ?? registerLead?.email2 ?? "");
       setClientPhone(matchedProfile?.phone ?? selectedLead?.contact ?? "");
       setClientEmail(matchedProfile?.email ?? selectedLead?.email ?? "");
       setClientLocation(matchedProfile?.address ?? selectedLead?.location ?? "");
-      setClientSuburb(matchedProfile?.suburb ?? "");
-      setClientPostcode(matchedProfile?.postcode ?? "");
+      setClientSuburb(matchedProfile?.suburb ?? registerLead?.suburb ?? "");
+      setClientPostcode(matchedProfile?.postcode ?? registerLead?.postcode ?? "");
+      setMeterNumber(matchedProfile?.meterNumber ?? "");
+      setPoleNumber(matchedProfile?.poleNumber ?? "");
+      setLotDpNumber(matchedProfile?.lotDpNumber ?? "");
+      setRetailerName(matchedProfile?.retailerName ?? "");
+      setNmiNotIssued(matchedProfile?.nmiStatus === "Not yet issued");
       setNmi(matchedProfile?.nmi ?? "");
       setGridProvider(matchedProfile?.gridProvider ?? "");
       setPhaseType(matchedProfile?.phaseType ?? "");
       setHeight(matchedProfile?.height ?? "");
+      setComplexInstallation(matchedProfile?.complexInstallation ?? "");
+      setRoofType(matchedProfile?.roofType ?? "");
+      setGridConnection(matchedProfile?.gridConnection ?? "Not Given");
+      const buildings = matchedProfile?.buildingType?.split(", ") ?? [];
+      setResidentialBuildingType(residentialBuildingTypes.filter(type => buildings.includes(type)));
+      setCommercialBuilding(initialType === "Commercial" ? matchedProfile?.buildingType ?? "" : "");
+      setStrataManagedChoice(matchedProfile?.strataManagedChoice ?? "");
+      setSiteVisitStatus(matchedProfile?.siteVisitStatus ?? "");
+      setSiteVisitNotes(matchedProfile?.siteVisitNotes ?? "");
+      setSiteInspectionChecks(Object.fromEntries((matchedProfile?.inspectedItems?.split(", ") ?? []).map(item => [item, true])));
+      setRemoteVisitOptions(matchedProfile?.remoteChecks ? matchedProfile.remoteChecks.split(", ") as RemoteVisitOption[] : []);
       if (selectedLead) setLeadStatus(selectedLead.leadStatus);
       setLeadBookedAt(selectedLead?.bookDateTime);
       const createdAt = matchedProfile?.creationDate ?? registerLead?.leadCreationDate;
@@ -522,10 +641,12 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
       setSelectedReviewDocumentName("");
     }
     setSelectionState("ready");
+    const target = params.get("section");
+    if (returnDeal && (target === "client" || target === "site" || target === "grid")) setActiveSection(target);
     if (!salesSubmissionMode && params.get("activity") === "open") setActiveSection("activity");
     if (!salesSubmissionMode && (params.has("leadId") || params.get("activity") === "open" || params.get("view") === "details")) setRegisterOpen(false);
     if (params.get("meeting") === "book") setBookingOpen(true);
-  }, [account, fromWorkLead, hasRecordSelection, params, salesSubmissionMode]);
+  }, [account, fromWorkLead, hasRecordSelection, params, salesSubmissionMode, returnDeal]);
 
   useEffect(() => {
     if (!registerOpen) return;
@@ -548,6 +669,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
       }
       const register = buildClientRegister({ leads, deals, profiles, account, management, profileUpdates: updates, dealActions });
       setClientRegister(register);
+      if (salesSubmissionMode) setSavedProfiles(profiles);
       if (returnContext && restoreRegisterView.current) {
         restoreRegisterView.current = false;
         const destination = locateReturnedClient(returnContext, register);
@@ -618,10 +740,21 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
   useEffect(() => {
     const refresh = () => setProfileHistory(readClientProfileHistory());
     refresh();
-    const onStorage = (event: StorageEvent) => { if (!event.key || event.key === clientProfileStorageKey) refresh(); };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key && event.key !== clientProfileStorageKey) return;
+      refresh();
+      if (salesSubmissionMode && selectedLeadId) {
+        const latest = loadSavedProfiles().find(p => p.leadId === selectedLeadId);
+        if (JSON.stringify(latest) !== JSON.stringify(savedProfiles.find(p => p.leadId === selectedLeadId))) {
+          setPendingChange(null);
+          setRepDeclaration(false);
+          setProfileOutdated(true);
+        }
+      }
+    };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, []);
+  }, [salesSubmissionMode,selectedLeadId,savedProfiles]);
 
   const activeIndex = sections.findIndex((section) => section.key === activeSection);
   const blockedClientMeetingSlots = useMemo(() => new Map(Object.values(workspaceMeetings).flatMap((lead) => {
@@ -629,15 +762,23 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
     const booked = sydneyDateAndTime(new Date(lead.bookDateTime));
     return booked.day === meetingDate ? [[booked.time, lead.clientName] as const] : [];
   })), [meetingDate, workspaceMeetings]);
-  const firstName = useMemo(() => clientName.trim().split(/\s+/)[0].toLowerCase(), [clientName]);
-  const showSiteVisitChecks = siteVisitStatus !== "Visit not Required" || remoteVisitOptions.length > 0;
-  const inspectionRequested = siteVisitStatus === "Request Inspection" || remoteVisitOptions.includes("Request Inspection");
-  const torrensTitleSelected = siteType === "Residential" && residentialBuildingType.includes("Torrens Title");
-  const strataManaged = !torrensTitleSelected && strataManagedChoice === "Yes";
+  const firstName = useMemo(() => (clientName.trim() || legalClientName.trim()).split(/\s+/)[0].toLowerCase(), [clientName,legalClientName]);
+  const selectedProfile = savedProfiles.find(p => p.clientId === clientRecordId && p.leadId === selectedLeadId);
+  const visitDone = siteVisitStatus === "Visit Done";
+  const remoteVisit = siteVisitStatus === "Remote Site Visit";
+  // Retain earlier combined inspection records until the rep changes the method.
+  const legacyRemote = !remoteVisit && siteVisitStatus === selectedProfile?.siteVisitStatus && Boolean(selectedProfile?.remoteChecks);
+  const remoteChecks = remoteVisit || legacyRemote ? remoteVisitOptions.join(", ") : "";
+  const showSiteVisitChecks = visitDone || remoteVisit || legacyRemote;
+  const buildingType = siteType === "Residential" ? residentialBuildingType.join(", ") : commercialBuilding;
+  const inspectionRequested = siteVisitStatus === "Request Inspection" || (remoteVisit && remoteVisitOptions.includes("Request Inspection"));
+  const torrensTitleSelected = buildingType.split(", ").includes("Torrens Title");
+  const showStrata = Boolean(buildingType) && !torrensTitleSelected;
+  const strataManaged = showStrata && strataManagedChoice === "Yes";
   const repeatedNmi = nmi.length > 1 && /^(\d)\1+$/.test(nmi);
   const nmiError = !nmi ? "" : nmi.length < 9 ? "Enter at least 9 digits." : repeatedNmi ? "Repeated numbers are not accepted." : "";
   const nmiValidationComplete = !nmiError;
-  const selectedProfile = savedProfiles.find(p => p.clientId === clientRecordId);
+
   const isWonDeal = linkedDealWon || selectedProfile?.stage === "Sale";
   const canViewSoldSections = isWonDeal && Boolean(selectedProfile?.submission?.at);
   const clientStage: ClientStage = isWonDeal ? "Sale" : leadStatus === "Nurture" ? "Nurture"
@@ -647,6 +788,8 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
   const latestClientActivity = latestTimestamp(repActivityEntries[0]?.createdAt, workspaceMeetings[selectedLeadId]?.lastContactAt);
   const currentProfileHistory = profileHistory.filter(entry => entry.profile.clientId === clientRecordId);
   const lastProfileUpdate = useMemo(() => new Map([...profileHistory].reverse().map(entry => [entry.profile.clientId, entry.at])), [profileHistory]);
+  const groups = projectSystemType ? getProductGroupsForSystemType(projectSystemType) : undefined;
+  const batterySold = groups?.battery ?? false;
   const currentProfileSummary: ClientProfileSummary = {
     signedSaleReview: selectedProfile?.signedSaleReview,
     submissionDecision: selectedProfile?.submissionDecision,
@@ -654,16 +797,23 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
     leadId: selectedLeadId,
     preferredName: clientName,
     legalName: legalClientName,
+    companyName, businessName, position, abn, contact2, email2,
     phone: clientPhone,
     email: clientEmail,
     address: clientLocation,
     suburb: clientSuburb,
     postcode: clientPostcode,
     siteType: siteType || undefined,
-    nmi, gridProvider, phaseType, height,
+    nmiStatus: pendingNmi ? "Not yet issued" : "", retailerName, meterNumber, poleNumber, lotDpNumber,
+    nmi, gridProvider, phaseType, height, roofType, complexInstallation, gridConnection, buildingType,
+    strataManagedChoice: showStrata ? strataManagedChoice : "",
+    siteVisitStatus, siteVisitNotes: showSiteVisitChecks ? siteVisitNotes.trim() : "",
+    remoteChecks,
+    inspectedItems: showSiteVisitChecks ? siteInspectionOptions.filter(item => siteInspectionChecks[item]).join(", ") : "",
     systemType: projectSystemType,
+    backupProtection: batterySold ? backupProtection : "",
     finance: paymentMethod === "Bank" ? undefined : { method: paymentMethod, provider: financeProvider, status: financeStatus, applicationNo: financeApplicationNo.trim() },
-    siteInstructions,
+    siteInstructions: siteInstructions.trim(),
     stage: clientStage,
     wonAt: selectedProfile?.wonAt,
     submission: selectedProfile?.submission,
@@ -771,7 +921,11 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
     setLocateReturnedProfile(false);
   }, [currentRegisterPage, locateReturnedProfile, resetReturnedMonths, resetReturnedQuery, resetReturnedType, resetReturnedYear, returnedRowIndex]);
   const uploadedDocumentTypes = new Set(documents.map((document) => document.label));
-  const requiredDocumentTypes: DocumentType[] = [...mandatoryDocumentTypes, ...(strataManaged ? ["Strata Approval" as DocumentType] : [])];
+  const pvSold = groups?.pv ?? false;
+  const { blockingTypes, requiredDocumentTypes } = orderDocumentRequirements({
+    pvSold, commercial: siteType === "Commercial", complex: complexInstallation === "Yes", strataManaged
+  });
+  const missingFiles = blockingTypes.filter(type => !uploadedDocumentTypes.has(type));
   const mandatoryDocumentCount = requiredDocumentTypes.filter((type) => uploadedDocumentTypes.has(type)).length;
   const mandatoryDocumentsComplete = mandatoryDocumentCount === requiredDocumentTypes.length;
   const missingMandatoryDocuments = requiredDocumentTypes.filter((type) => !uploadedDocumentTypes.has(type));
@@ -779,20 +933,22 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
   const contractSigned = Boolean(signedContractDocument);
   const reviewingContract = selectedReviewDocumentName === "__contract__";
   const selectedReviewDocument = reviewingContract ? signedContractDocument : documents.find((document) => document.name === selectedReviewDocumentName) ?? documents[0];
-  const financeApprovalComplete = paymentMethod !== "Finance" || financeStatus === "Approved";
+  const signedPrices = selectedProfile?.signedSaleReview?.priceFields ?? [];
+  const signedValue = (label:string) => signedPrices.find(field=>field.label===label)?.value.trim();
+  const {financed:financeOrder,effective:effectiveFinanceStatus,approved:financeApprovalComplete,pending:awaitingFinance}
+    = financeState(paymentMethod,financeStatus,signedPrices);
   const clientChecklist = siteType === "Commercial" ? [
     { id: "client-type", label: CLIENT_TYPE_LABEL, value: siteType },
-    { id: "client-company", label: "Company Name", value: "Not recorded" },
-    { id: "client-business", label: "Business Name", value: "Not recorded" },
-    { id: "client-industry", label: "Industry", value: "Not recorded" },
-    { id: "client-name", label: "Preferred Name", value: clientName },
-    { id: "client-legal-name", label: "Legal Name", value: legalClientName },
-    { id: "client-position", label: "Position", value: "Not recorded" },
-    { id: "client-abn", label: "ABN", value: "Not recorded" },
+    { id: "client-company", label: "Company Name", value: companyName.trim() },
+    { id: "client-business", label: "Business Name", value: businessName.trim() },
+    { id: "client-name", label: "Preferred Name (Client)", value: clientName },
+    { id: "client-legal-name", label: "Legal Name (Client)", value: legalClientName },
+    { id: "client-position", label: "Position", value: position.trim() },
+    { id: "client-abn", label: "ABN", value: abn.trim() },
     { id: "client-phone", label: "Contact 1", value: clientPhone || "Not Given" },
-    { id: "client-phone-2", label: "Contact 2", value: "Optional · Not supplied" },
+    { id: "client-phone-2", label: "Contact 2", value: contact2.trim() || "Optional · Not supplied" },
     { id: "client-email", label: "Email 1", value: clientEmail || "Not Given" },
-    { id: "client-email-2", label: "Email 2", value: "Optional · Not supplied" },
+    { id: "client-email-2", label: "Email 2", value: email2.trim() || "Optional · Not supplied" },
     { id: "client-location", label: "Location", value: clientLocation || "Not Given" },
     { id: "client-suburb", label: "Suburb", value: clientSuburb || "Not Given" },
     { id: "client-postcode", label: "Postcode", value: clientPostcode || "Not Given" },
@@ -802,40 +958,72 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
     { id: "client-name", label: "Preferred Name", value: clientName },
     { id: "client-legal-name", label: "Legal Name", value: legalClientName },
     { id: "client-phone", label: "Contact 1", value: clientPhone || "Not Given" },
-    { id: "client-phone-2", label: "Contact 2", value: "Optional · Not supplied" },
+    { id: "client-phone-2", label: "Contact 2", value: contact2.trim() || "Optional · Not supplied" },
     { id: "client-email", label: "Email 1", value: clientEmail || "Not Given" },
-    { id: "client-email-2", label: "Email 2", value: "Optional · Not supplied" },
+    { id: "client-email-2", label: "Email 2", value: email2.trim() || "Optional · Not supplied" },
     { id: "client-location", label: "Location", value: clientLocation || "Not Given" },
     { id: "client-suburb", label: "Suburb", value: clientSuburb || "Not Given" },
     { id: "client-postcode", label: "Postcode", value: clientPostcode || "Not Given" },
     { id: "client-bill-amount", label: "Bill Amount", value: billAmount ? `$${Number(billAmount).toLocaleString("en-AU")}` : "Not Given" },
   ];
+  const missingClient = missingClientFields(clientChecklist);
   const signedSaleReview = selectedProfile?.signedSaleReview;
+  const signedProducts = signedSaleReview?.productFields ?? [];
+  const priceInput = signedPriceInput(reviewDealId, signedSaleReview?.packageId ?? signedValue("Package ID") ?? "",
+    signedSaleReview?.productIds ?? signedProducts.filter(field=>/\bSKU\b/i.test(field.label)).map(field=>field.value), signedPrices);
+  const priceKey = JSON.stringify(priceInput);
+  const [verified,setVerified] = useState<{key:string; result:PriceResult}>();
+  const [requestedPriceKey,setRequestedPriceKey]=useState("");
+  const [retryPrice,setRetryPrice] = useState(0);
+  const priceCheck = salesSubmissionMode ? (verified?.key === priceKey ? verified.result : undefined) : selectedProfile?.submission?.priceCheck;
+  useEffect(()=>{
+    if (!salesSubmissionMode || !reviewDealId || selectedProfile?.submission) return;
+    let active=true;
+    const input=JSON.parse(priceKey) as typeof priceInput;
+    if (!input.packageId || !input.productIds.length || !input.total) {
+      setVerified({key:priceKey,result:{allowed:false,message:"The signed order needs a verified package, inventory references and total price. Ask Admin to reconcile the order."}});
+      return;
+    }
+    checkSalePrice(input).then(result=>{if(active) setVerified({key:priceKey,result});})
+      .catch(()=>{if(active) setVerified({key:priceKey,result:{allowed:false,message:"Unable to verify this order against approved pricing."}});});
+    return ()=>{active=false;};
+  },[priceKey,salesSubmissionMode,reviewDealId,selectedProfile?.submission,retryPrice]);
+  const priceItems = priceReviewFields(signedPrices,priceCheck);
+  if (financeOrder && effectiveFinanceStatus) {
+    const financeField=priceItems.find(field=>field.label==="Finance Status");
+    if (financeField) priceItems[priceItems.indexOf(financeField)]={...financeField,value:effectiveFinanceStatus};
+    else priceItems.push({id:"price-finance-status",label:"Finance Status",value:effectiveFinanceStatus});
+  }
+  const productErrors = salesSubmissionMode ? productIssues(signedProducts, inventory, backupProtection, batterySold, pvSold) : [];
+  if (salesSubmissionMode && !signedProducts.length) productErrors.push("Signed product details are missing from the order.");
+  const backupField = {id: "product-backup-protection", label: "Backup Protection", value: backupProtection || "Select Yes or No"};
   const profileChecklists: Record<SectionKey, { description: string; items: { id: string; label: string; value: string }[] }> = {
     client: { description: "Check every client detail before moving forward.", items: clientChecklist },
     site: { description: "Check every project detail against the available evidence.", items: [
-      { id: "project-system-type", label: "System Type", value: projectSystemType },
+      { id: "project-system-type", label: "System Type", value: projectSystemType || "Not recorded" },
       { id: "project-connection-type", label: "Connection Type", value: gridConnection },
-      { id: "site-building", label: "Building Type", value: siteType === "Residential" ? residentialBuildingType.join(", ") || "Not selected" : "Not recorded" },
-      { id: "site-strata", label: "Strata Managed", value: torrensTitleSelected ? "No — Torrens Title" : strataManagedChoice || "Select Yes or No" },
+      { id: "site-building", label: "Building Type", value: buildingType || "Not selected" },
+      ...(showStrata ? [{ id: "site-strata", label: "Strata Managed", value: strataManagedChoice || "Select Yes or No" }] : []),
       { id: "site-phase", label: "Phase Type", value: phaseType || "Not recorded" },
-      { id: "site-roof", label: "Roof Type", value: "Not recorded" },
+      { id: "site-roof", label: "Roof Type", value: roofType || "Not recorded" },
       { id: "site-height", label: "Height", value: height || "Not recorded" },
+      { id: "site-complex", label: "Complex Installation", value: complexInstallation || "Select Yes or No" },
+      ...(!salesSubmissionMode && batterySold ? [backupField] : []),
       { id: "site-visit-check", label: "Site Visit", value: siteVisitStatus || "Not recorded" },
-      { id: "site-remote", label: "Remote Site Visit", value: remoteVisitOptions.length ? remoteVisitOptions.join(", ") : "Not used" },
-      ...(showSiteVisitChecks ? [{ id: "site-visit-notes", label: remoteVisitOptions.length ? "Remote Visit Notes" : "Site Visit Notes", value: "Review recorded findings" }] : []),
+      ...(remoteVisit || legacyRemote ? [{ id: "site-remote", label: "Remote Site Visit", value: remoteChecks || "Not recorded" }] : []),
+      ...(showSiteVisitChecks ? [{ id: "site-visit-notes", label: visitDone ? "Site Visit Notes" : "Remote Visit Notes", value: siteVisitNotes.trim() || "Not recorded" }] : []),
     ] },
     grid: { description: "Check the network and meter information for this site.", items: [
-      { id: "grid-nmi-check", label: "NMI", value: gridConnection === "Not Given" && !nmi ? "Not Given" : nmiError || nmi || "Awaiting" },
+      { id: "grid-nmi-check", label: "NMI", value: pendingNmi ? "Not yet issued" : nmiError || nmi || "Awaiting" },
       { id: "grid-provider-check", label: "Grid Provider", value: gridProvider || "Awaiting" },
       { id: "grid-retailer", label: "Retailer Name", value: retailerName || "Not Given" },
-      { id: "grid-meter-check", label: "Meter Number", value: "Not recorded" },
-      { id: "grid-pole-check", label: "Pole Number", value: "Not supplied" },
+      { id: "grid-meter-check", label: "Meter Number", value: meterNumber.trim() || "Not recorded" },
+      { id: "grid-pole-check", label: "Pole Number", value: poleNumber.trim() || "Not supplied" },
       { id: "grid-lot-dp-check", label: "Lot/DP Number", value: lotDpNumber || "Not Given" },
     ] },
-    product: { description: "Check the products recorded in the signed sale.", items: signedSaleReview?.productFields ?? [] },
-    price: { description: "Check the final signed price and payment terms.", items: signedSaleReview?.priceFields ?? [] },
-    documents: { description: "Check every document and installation instruction required for this sale.", items: [...requiredDocumentTypes.map((type) => ({ id: `document-${type.toLowerCase().replaceAll(" ", "-")}`, label: type, value: uploadedDocumentTypes.has(type) ? "Ready" : "Awaiting" })), { id: "document-site-instructions", label: "Site Instructions / Rep Advice", value: siteInstructions.trim() ? "Recorded" : "No instructions recorded" }] },
+    product: { description: "Check the products recorded in the signed sale.", items: batterySold && !signedProducts.some(field => field.label.trim().toLowerCase() === "backup protection") ? [...signedProducts, backupField] : signedProducts },
+    price: { description: "Check the final signed price and payment terms.", items: priceItems },
+    documents: { description: "Review the documents for this order.", items: requiredDocumentTypes.map(type => ({ id: "document-"+type.toLowerCase().replaceAll(" ", "-"), label: type === "Signed Contract" ? "Signed Sales Contract" : type, value: documents.filter(file => file.label === type).map(file => file.name).join(", ") || "Awaiting" })) },
     activity: { description: "Client contact and follow-up history.", items: [] },
     submission: { description: "Complete the final handover checks before sending the sale.", items: [
       { id: "submit-disclaimer", label: "Rep Disclaimer", value: repDeclaration ? "Accepted" : "Awaiting acceptance" },
@@ -843,21 +1031,61 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
       { id: "submit-management", label: "Management Approval Submission", value: "Used when required items remain outstanding" },
     ] },
   };
+  const missingProject = missingProjectFields(profileChecklists.site.items,visitDone);
+  const projectNotes = {
+    id:"outcome-instructions", label:"Project Notes",
+    value:(salesSubmissionMode ? selectedProfile?.siteInstructions : siteInstructions)?.trim() || "No instructions recorded"
+  };
+  const missingNotes = isBlank(projectNotes.value) ? [projectNotes] : [];
   const reviewSectionKeys: SectionKey[] = ["client", "site", "grid", "documents", "product", "price"];
-  const requiredProfileReviewItems = reviewSectionKeys.flatMap((key) => profileChecklists[key].items);
-  const missingProfileReviewChecks = requiredProfileReviewItems.filter((item) => !profileSectionChecks[item.id]).map((item) => `${item.label}: ${item.value}`);
-  const profileReviewChecksComplete = missingProfileReviewChecks.length === 0;
+  const stepTitles = ["Client Details","Project Details","Grid Details","Documents","Products","Price"];
+  const reviewSteps: OrderStep[] = reviewSectionKeys.map((key,index) => {
+    const items = profileChecklists[key].items.filter(item => item.id !== "client-bill-amount");
+    return { title:stepTitles[index], items:items.length ? items : [{
+      id:key+"-missing", label:"Signed "+stepTitles[index], value:"Missing from the signed order · requires management review"
+    }] };
+  });
+  reviewSteps.push({title:"Outcome", items:[
+    {id:"outcome-deal", label:"Deal ID", value:reviewDealId || params.get("dealId") || dealOutcome.dealId || "Not recorded"},
+    {id:"outcome-client", label:"Client ID (CID)", value:clientRecordId},
+    {id:"outcome-lead", label:"Lead ID", value:selectedLeadNumber || selectedLeadId},
+    {id:"outcome-rep", label:"Rep Name", value:account},
+    {id:"outcome-status", label:"Outcome", value:isWonDeal ? "Sale Won" : "Not recorded"},
+    {id:"outcome-date", label:"Sales Date", value:selectedProfile?.wonAt ? crmDateFormatter({day:"numeric",month:"short",year:"numeric"}).format(new Date(selectedProfile.wonAt)) : "Not recorded"},
+    projectNotes,
+    {id:"outcome-contract", label:"Signed Contract Status", value:contractSigned ? "Signed contract attached" : "Awaiting signed contract"}
+  ]});
+  const attachmentVersions = documents.map(file => [file.label,file.name,file.revision]);
+  const checkValue = (field: OrderStep["items"][number]) => {
+    if (field.id.startsWith("document-") || field.id.startsWith("confirm-Documents-")) {
+      return JSON.stringify([field.label,field.value,attachmentVersions]);
+    }
+    return JSON.stringify([field.label,field.value]);
+  };
+  const fieldChecked = (field: OrderStep["items"][number]) => profileSectionChecks[field.id] === checkValue(field);
+  const reviewChecked = (step: OrderStep) => step.items.every(fieldChecked) &&
+    reviewGroups(step).every(group => !group.fields.length || fieldChecked(group.confirmation));
+  const fingerprints = reviewSteps.map(step => JSON.stringify(step.title === "Documents" ? [step.items,attachmentVersions] : step.items));
+  const missingGrid = missingGridFields(profileChecklists.grid.items,newConnection,pendingNmi,Boolean(nmiError));
+  const missingDetails = [missingClient,missingProject,missingGrid,[],[],[],missingNotes];
+  const stepBlocked = (i: number) => Boolean(missingDetails[i]?.length) ||
+    (reviewSteps[i].title === "Price" && !priceCheck?.allowed) ||
+    (reviewSteps[i].title === "Products" && productErrors.length > 0) ||
+    (reviewSteps[i].title === "Documents" && missingFiles.length > 0);
+  const firstPending = reviewSteps.findIndex((step,i) => stepBlocked(i) || confirmedSteps[i] !== fingerprints[i] || !reviewChecked(step));
+  useEffect(() => { if (firstPending !== -1) setRepDeclaration(false); }, [firstPending]);
+  const reviewFinished = firstPending === -1 && Boolean(selectedProfile);
+  const missingProfileReviewChecks = reviewSteps.flatMap(step => step.items.filter(item => !fieldChecked(item)).map(item => item.label+" · "+item.value));
+  const profileReviewChecksComplete = reviewFinished;
   const hasVerifiedSaleReview = Boolean(signedSaleReview?.productFields.length && signedSaleReview?.priceFields.length);
-  const managementApprovalItems = [...(!hasVerifiedSaleReview ? ["Verified signed product and price details"] : []), ...missingMandatoryDocuments, ...missingProfileReviewChecks, ...(!nmiValidationComplete ? [`NMI: ${nmiError}`] : []), ...(!financeApprovalComplete ? ["Finance approval"] : [])];
+  const managementApprovalItems = [...(!hasVerifiedSaleReview ? ["Verified signed product and price details"] : []), ...missingMandatoryDocuments, ...missingProfileReviewChecks, ...(!nmiValidationComplete ? [`NMI: ${nmiError}`] : []), ...(!financeApprovalComplete ? [awaitingFinance ? "Awaiting Finance Approval" : "Finance approval"] : [])];
   const reviewCompleteForApproval = hasVerifiedSaleReview && contractSigned && profileReviewChecksComplete && mandatoryDocumentsComplete && nmiValidationComplete && financeApprovalComplete;
   const approvedSubmissionReady = reviewCompleteForApproval && repDeclaration;
-  const activeSubmissionChecklist = profileChecklists[submissionReviewSection];
-  const completedSubmissionChecks = activeSubmissionChecklist.items.filter((item) => profileSectionChecks[item.id]).length;
   const isSectionComplete = (key: SectionKey) => key === "submission"
     ? dealSubmitted || manualApprovalRequested
     : key === "activity"
     ? repActivityEntries.length > 0
-    : profileChecklists[key].items.every((item) => profileSectionChecks[item.id]) && (key !== "documents" || mandatoryDocumentsComplete);
+    : profileChecklists[key].items.every(fieldChecked) && (key !== "documents" || mandatoryDocumentsComplete);
   function toggleRemoteVisit(option: RemoteVisitOption) {
     setRemoteVisitOptions((current) => current.includes(option) ? current.filter((item) => item !== option) : [...current, option]);
   }
@@ -888,6 +1116,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
 
   function openProfileSection(section: ProfileSection) {
     showProfileSection(section, () => {
+      setProfileSaveMessage("");
       setActiveSection(section);
       setBookingOpen(false);
       setProfileSourceOpen(false);
@@ -929,8 +1158,25 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
     setProfileHistory(readClientProfileHistory());
   }
 
+  function saveOrderDraft(confirmed = confirmedSteps, destination?:string) {
+    if (!reviewDealId || dealSubmitted || manualApprovalRequested) return;
+    try {
+      localStorage.setItem(draftKey(account,reviewDealId), JSON.stringify({checks:profileSectionChecks,confirmed,at:new Date().toISOString()}));
+      router.push(destination ?? ("/sales-submission?" + new URLSearchParams({...Object.fromEntries(saleBoardParams),tab:"incomplete"})));
+    } catch {setDraftError("Could not save this draft. Keep the order open and try again.");}
+  }
+
+  function openProfileForOrder(section: "client" | "site" | "grid") {
+    const href = "/client-profile?" + new URLSearchParams({
+      rep:account, leadId:selectedLeadId, dealId:reviewDealId, from:"sales-submission", section
+    });
+    if (selectedProfile) saveOrderDraft(confirmedSteps,href);
+    else router.push(href);
+  }
+
   function reviewSubmission(path: SubmissionPath) {
-    const wonDeal = findWonDeal(loadPreviewDeals(loadQualifiedLeads()), selectedLeadId, account, params.get("dealId"));
+    if (profileOutdated || !selectedProfile || selectedProfile.submission || !hasVerifiedSaleReview || !reviewFinished || missingNotes.length || missingFiles.length || !priceCheck?.allowed) return;
+    const wonDeal = findWonDeal(loadPreviewDeals(loadQualifiedLeads()), selectedLeadId, account, reviewDealId);
     if (!wonDeal) { setSelectionState("missing"); return; }
     const existing = savedProfiles.find(profile => profile.clientId === clientRecordId);
     const approved = path === "approved";
@@ -939,7 +1185,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
     const values = [{
         label: "Submission status",
         current: describeSubmission(existing?.submission),
-        proposed: approved ? "Approved submission" : `Management approval requested · ${managementApprovalItems.length} outstanding items`,
+        proposed: approved ? "Approved submission" : awaitingFinance ? "Submitted - Awaiting Finance Approval" : `Management approval requested · ${managementApprovalItems.length} outstanding items`,
     }];
     setPendingChange({
       title: "sale submission",
@@ -947,10 +1193,26 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
       confirm: async () => {
         const current = findWonDeal(loadPreviewDeals(loadQualifiedLeads()), selectedLeadId, account, wonDeal.id);
         if (!current) throw new Error("This deal must be at Sale Won to submit.");
+        const latest = loadSavedProfiles().find(profile => profile.leadId === selectedLeadId);
+        if (JSON.stringify(latest) !== JSON.stringify(selectedProfile)) throw new Error("Client Profile changed. Reopen this order and review the updated details.");
         const at = new Date().toISOString();
-        const reference = approved ? await reserveRepNumber("DS", current.id, current.rep, at) : undefined;
-        const submission = { at, reference, path, signed: contractSigned, repName: account, dealId: current.id };
-        refreshAfterSave(recordClientProfile({ ...currentProfileSummary, wonAt: current.wonAt ?? current.updatedAt, submission }, existing, account, values));
+        const fresh = await checkSalePrice(priceInput);
+        if (!fresh.allowed || JSON.stringify(fresh)!==JSON.stringify(priceCheck)) {
+          setVerified({key:priceKey,result:fresh});
+          throw new Error("Price approval has changed. Review Price again.");
+        }
+        if (JSON.stringify(loadSavedProfiles().find(profile=>profile.leadId===selectedLeadId))!==JSON.stringify(selectedProfile)) throw new Error("Reopen the updated order.");
+        const files = await readClientFiles(dealFileKey(current.id));
+        const latestVersions = files.filter(row => row.file.size > 0).map(row => [row.label,row.name,row.revision ?? row.name]);
+        if (JSON.stringify(latestVersions) !== JSON.stringify(attachmentVersions)) {
+          setFileRevision(value => value + 1);
+          setRepDeclaration(false);
+          throw new Error("Deal attachments changed. Review Documents again.");
+        }
+        const reference = approved || awaitingFinance ? await reserveRepNumber("DS", current.id, current.rep, at) : undefined;
+        const submission = { at, reference, reviewSteps, attachmentVersions, path, awaitingFinance, priceCheck:fresh, signed: contractSigned, repName: account, dealId: current.id };
+        refreshAfterSave(recordClientProfile({ ...selectedProfile, wonAt: current.wonAt ?? current.updatedAt, submission }, existing, account, values));
+        localStorage.removeItem(draftKey(account,current.id));
         setDealSubmitted(approved);
         setManualApprovalRequested(!approved);
         setSubmissionPath(path);
@@ -961,13 +1223,14 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
 
   function updateNmi(value: string) {
     const normalised = value.replace(/\D/g, "");
+    if (normalised) setNmiNotIssued(false);
     setNmi(normalised);
     if (normalised.startsWith("431")) setGridProvider("Endeavour");
     else if (normalised.startsWith("410")) setGridProvider("Ausgrid");
     else if (normalised.startsWith("400") || normalised.startsWith("420")) setGridProvider("Essential");
   }
 
-  function acceptFiles(event: ChangeEvent<HTMLInputElement>) {
+  async function acceptFiles(event: ChangeEvent<HTMLInputElement>) {
     const selected = Array.from(event.target.files ?? []);
     const labelled = selected.map((file) => {
       const name = file.name.toLowerCase();
@@ -980,14 +1243,16 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
       event.target.value = "";
       return;
     }
-    const acceptedDocuments = labelled.map(({ file, matchedRule }) => ({ name: file.name, label: matchedRule!.label, previewUrl: URL.createObjectURL(file) }));
-    setDocumentsByClient((current) => ({
-      ...current,
-      [clientRecordId]: [...(current[clientRecordId] ?? []), ...acceptedDocuments],
-    }));
-    if (acceptedDocuments[0]) setSelectedReviewDocumentName(acceptedDocuments[0].name);
-    setFileError("");
     event.target.value = "";
+    try {
+      await saveClientFiles(labelled.map(({ file, matchedRule }) => ({clientId:clientRecordId, name:file.name, label:matchedRule!.label, file})));
+      setFileRevision(current => current + 1);
+      setFileError("");
+    } catch { setFileError("Could not save the files on this device. Please try again."); }
+  }
+
+  function saveAndContinue() {
+    saveCurrentProfile(() => goTo(activeIndex + 1));
   }
 
   function goTo(index: number) {
@@ -999,8 +1264,34 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
   }
 
   function saveCurrentProfile(afterSave?: () => void) {
+    const requiredHere = activeSection === "client" ? missingClient
+      : activeSection === "site" ? [...missingProject, ...missingNotes]
+      : activeSection === "grid" ? missingGrid : [];
+    if (requiredHere.length) {
+      setProfileSaveMessage("Required before saving: " + requiredHere.map(field => field.label).join(", "));
+      return;
+    }
     if (!nmiValidationComplete) { setProfileSaveMessage(nmiError); return; }
     const existing = savedProfiles.find(profile => profile.clientId === clientRecordId);
+    // Section navigation must not let a later save erase a previously required value.
+    if (existing) {
+      const sourceKeys: Record<string, keyof ClientProfileSummary> = {
+        "client-type":"siteType", "client-legal-name":"legalName", "client-business":"businessName",
+        "client-position":"position", "client-abn":"abn", "client-phone":"phone",
+        "client-location":"address", "client-suburb":"suburb", "client-postcode":"postcode",
+        "project-system-type":"systemType", "project-connection-type":"gridConnection",
+        "site-building":"buildingType", "site-strata":"strataManagedChoice", "site-phase":"phaseType",
+        "site-roof":"roofType", "site-height":"height", "site-complex":"complexInstallation",
+        "site-visit-check":"siteVisitStatus", "site-visit-notes":"siteVisitNotes",
+        "product-backup-protection":"backupProtection", "grid-provider-check":"gridProvider",
+        "grid-retailer":"retailerName", "grid-nmi-check":"nmi", "outcome-instructions":"siteInstructions"
+      };
+      const lost = missingDetails.flat().filter(field => !isBlank(String(existing[sourceKeys[field.id]] ?? "")));
+      if (lost.length) {
+        setProfileSaveMessage("Restore required details before saving: " + lost.map(field => field.label).join(", "));
+        return;
+      }
+    }
     const baseline = existing ?? initialCriticalValues.current;
     const fields: ClientProfileChange[] = editableProfileFields.map(([key, label]) => ({
       label, current: baseline[key] ?? "", proposed: currentProfileSummary[key] ?? "",
@@ -1061,26 +1352,25 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
               <Field label={CLIENT_TYPE_LABEL} required><select value={siteType} onChange={(event) => setSiteType(event.target.value as SiteType | "")}><option value="">Select client type</option>{clientTypes.map(type => <option key={type}>{type}</option>)}</select></Field>
               {siteType === "Residential" ? (
                 <>
-                  <Field label="Preferred Name" required><input value={clientName} onChange={(event) => setClientName(event.target.value)} /></Field>
+                  <Field label="Preferred Name"><input value={clientName} onChange={(event) => setClientName(event.target.value)} /></Field>
                   <Field label="Legal Name" required><input value={legalClientName} onChange={(event) => setLegalClientName(event.target.value)} /><small>Verify against source document.</small></Field>
                   <Field label="Contact 1" required><input type="tel" value={clientPhone} onChange={(event) => setClientPhone(event.target.value)} /></Field>
-                  <Field label="Contact 2"><input type="tel" placeholder="Optional" /></Field>
-                  <Field label="Email 1"><input type="email" value={clientEmail} onChange={(event) => setClientEmail(event.target.value)} /></Field>
-                  <Field label="Email 2"><input type="email" placeholder="Optional" /></Field>
+                  <Field label="Contact 2"><input type="tel" placeholder="Optional" value={contact2} onChange={e => setContact2(e.target.value)} /></Field>
+                  <Field label="Email 1"><input type="email" placeholder="Optional" value={clientEmail} onChange={(event) => setClientEmail(event.target.value)} /></Field>
+                  <Field label="Email 2"><input type="email" placeholder="Optional" value={email2} onChange={e => setEmail2(e.target.value)} /></Field>
                 </>
               ) : (
                 <>
-                  <Field label="Company Name" required><input defaultValue="Yello Customer Pty Ltd" /></Field>
-                  <Field label="Business Name"><input defaultValue="Yello Customer" /></Field>
-                  <Field label="Industry" required><select defaultValue=""><option value="">Select industry</option>{industries.map((item) => <option key={item}>{item}</option>)}</select></Field>
-                  <Field label="Preferred Name" required><input value={clientName} onChange={(event) => setClientName(event.target.value)} /></Field>
-                  <Field label="Legal Name" required><input value={legalClientName} onChange={(event) => setLegalClientName(event.target.value)} /><small>Verify against source document.</small></Field>
-                  <Field label="Position"><select defaultValue="Director"><option>Director</option><option>Owner</option><option>Partner</option><option>CEO</option><option>Sole Trader</option><option>Other</option></select></Field>
-                  <Field label="ABN"><input defaultValue="12 345 678 901" /></Field>
+                  <Field label="Company Name"><input value={companyName} onChange={e => setCompanyName(e.target.value)} /></Field>
+                  <Field label="Business Name" required><input value={businessName} onChange={e => setBusinessName(e.target.value)} /></Field>
+                  <Field label="Preferred Name"><input placeholder="Contact person’s preferred name" value={clientName} onChange={(event) => setClientName(event.target.value)} /></Field>
+                  <Field label="Legal Name" required><input placeholder="Contact person’s full legal name" value={legalClientName} onChange={(event) => setLegalClientName(event.target.value)} /><small>Verify against source document.</small></Field>
+                  <Field label="Position" required><select required value={position} onChange={e => setPosition(e.target.value)}><option value="">Select position</option><option>Director</option><option>Owner</option><option>Partner</option><option>CEO</option><option>Sole Trader</option><option>Other</option></select></Field>
+                  <Field label="ABN" required><input inputMode="numeric" value={abn} onChange={e => setAbn(e.target.value)} /></Field>
                   <Field label="Contact 1" required><input type="tel" value={clientPhone} onChange={(event) => setClientPhone(event.target.value)} /></Field>
-                  <Field label="Contact 2"><input type="tel" placeholder="Optional" /></Field>
-                  <Field label="Email 1"><input type="email" value={clientEmail} onChange={(event) => setClientEmail(event.target.value)} /></Field>
-                  <Field label="Email 2"><input type="email" placeholder="Optional" /></Field>
+                  <Field label="Contact 2"><input type="tel" placeholder="Optional" value={contact2} onChange={e => setContact2(e.target.value)} /></Field>
+                  <Field label="Email 1"><input type="email" placeholder="Optional" value={clientEmail} onChange={(event) => setClientEmail(event.target.value)} /></Field>
+                  <Field label="Email 2"><input type="email" placeholder="Optional" value={email2} onChange={e => setEmail2(e.target.value)} /></Field>
                 </>
               )}
               <Field label="Location" required><input value={clientLocation} onChange={(event) => setClientLocation(event.target.value)} /></Field>
@@ -1094,28 +1384,45 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
         return (
           <><div className="cp-section-intro"><div><span>Step 02</span><h2>Project Details</h2><p>Project, property and inspection information.</p></div><em>Rep editable</em></div>
           <div className="cp-form-grid">
-            <Field label="System Type" required><select value={projectSystemType} onChange={(event) => setProjectSystemType(event.target.value as ContractSystemType)}>{contractSystemTypes.map((option) => <option key={option}>{option}</option>)}</select></Field>
-            <Field label="Connection Type" required><select value={gridConnection} onChange={(event) => setGridConnection(event.target.value as GridConnection)}><option value="New Connect">New Connection</option><option value="Existing Connect">Existing Connection</option><option value="Upgrade Connect">Upgrade Connection</option><option value="Not Given">Not Given</option></select></Field>
-            <div className="cp-field"><span>Building Type<b aria-label="required">*</b></span>{siteType === "Residential" ? <details className="cp-multiselect cp-building-select" data-close-on-outside="true"><summary>{residentialBuildingType.length ? residentialBuildingType.join(", ") : "Select building type"}</summary><div>{residentialBuildingTypes.map((option) => <label key={option}><input type="checkbox" checked={residentialBuildingType.includes(option)} onChange={() => toggleResidentialBuildingType(option)} />{option}</label>)}</div></details> : <select defaultValue="" aria-label="Building Type"><option value="">Select building type</option><option>Warehouse</option><option>Petrol Station</option><option>Supermarket</option><option>Office Suite</option><option>Other</option></select>}</div>
-            <Field label="Strata Managed" required hint={torrensTitleSelected ? "Not applicable for Torrens Title" : undefined}>{torrensTitleSelected ? <div className="cp-strata-locked"><strong>No</strong></div> : <select value={strataManagedChoice} onChange={(event) => setStrataManagedChoice(event.target.value as StrataManagedChoice)}><option value="" disabled>Select Yes or No</option><option value="Yes">Yes — Strata approval required</option><option value="No">No</option></select>}</Field>
+            <Field label="System Type" required><select value={projectSystemType} onChange={(event) => {setProjectSystemType(event.target.value as ContractSystemType); setBackupProtection("");}}><option value="">Select system type</option>{contractSystemTypes.map((option) => <option key={option}>{option}</option>)}</select></Field>
+            {batterySold && <Field label="Backup Protection" required>
+              <select required value={backupProtection} onChange={event => setBackupProtection(event.target.value as StrataManagedChoice)}>
+                <option value="">Select Yes or No</option><option>Yes</option><option>No</option>
+              </select>
+            </Field>}
+            <Field label="Connection Type" required><select value={gridConnection} onChange={(event) => {setNmiNotIssued(false); setGridConnection(event.target.value as GridConnection);}}><option value="New Connect">New Connection</option><option value="Existing Connect">Existing Connection</option><option value="Upgrade Connect">Upgrade Connection</option><option value="Not Given">Not Given</option></select></Field>
+            <div className="cp-field"><span>Building Type<b aria-label="required">*</b></span>{siteType === "Residential" ? <details className="cp-multiselect cp-building-select" data-close-on-outside="true"><summary>{residentialBuildingType.length ? residentialBuildingType.join(", ") : "Select building type"}</summary><div>{residentialBuildingTypes.map((option) => <label key={option}><input type="checkbox" checked={residentialBuildingType.includes(option)} onChange={() => toggleResidentialBuildingType(option)} />{option}</label>)}</div></details> : <select value={commercialBuilding} onChange={e => setCommercialBuilding(e.target.value)} aria-label="Building Type"><option value="">Select building type</option><option>Warehouse</option><option>Petrol Station</option><option>Supermarket</option><option>Office Suite</option><option>Other</option></select>}</div>
+            {showStrata && <Field label="Strata Managed" required><select value={strataManagedChoice} onChange={(event) => setStrataManagedChoice(event.target.value as StrataManagedChoice)}><option value="" disabled>Select Yes or No</option><option value="Yes">Yes — Strata approval required</option><option value="No">No</option></select></Field>}
             <Field label="Phase Type" required><select value={phaseType} onChange={(event) => setPhaseType(event.target.value)}><option value="">Select</option><option>One - Phase</option><option>Two - Phase</option><option>Three - Phase</option><option>Unsure</option></select></Field>
-            <Field label="Roof Type" required><select><option>Tile</option><option>Tile - Terracotta</option><option>Tile - Spanish</option><option>Metal</option><option>Metal - Klip Lock</option><option>Metal Flat</option><option>Metal - Tilt</option><option>Metal Unsure</option><option>Concrete</option></select></Field>
+            <Field label="Roof Type" required><select required value={roofType} onChange={e => setRoofType(e.target.value)}><option value="">Select roof type</option><option>Tile</option><option>Tile - Terracotta</option><option>Tile - Spanish</option><option>Metal</option><option>Metal - Klip Lock</option><option>Metal Flat</option><option>Metal - Tilt</option><option>Metal Unsure</option><option>Concrete</option></select></Field>
             <Field label="Height" required><select value={height} onChange={(event) => setHeight(event.target.value)}><option value="">Select</option><option>Single</option><option>Double</option><option>Tripple</option><option>Scissor Lift</option></select></Field>
+            <Field label="Complex Installation" required>
+              <select required value={complexInstallation} onChange={event => setComplexInstallation(event.target.value as StrataManagedChoice)}>
+                <option value="">Select Yes or No</option><option>Yes</option><option>No</option>
+              </select>
+              {complexInstallation === "Yes" && <small>Attach both SLD and VRC in Deal Space.</small>}
+            </Field>
           </div>
           <section className="cp-visit-selectors" aria-label="Project inspection method">
             <header><span>PROJECT INSPECTION</span><strong>Select how the project was inspected.</strong></header>
             <div>
-              <Field label="Site Visit" required><select value={siteVisitStatus} onChange={(event) => setSiteVisitStatus(event.target.value as SiteVisitStatus)}><option>Visit Done</option><option>Visit Post Contract</option><option>Visit Pre Contract</option><option>Scheduled Visit</option><option>Request Inspection</option><option>Visit not Required</option></select></Field>
-              <div className="cp-field"><span>Remote Site Visit</span><details className="cp-multiselect" data-close-on-outside="true"><summary>{remoteVisitOptions.length ? `${remoteVisitOptions.length} selected` : "Select remote options"}</summary><div>{(["Pictures Given", "Video Given", "Video Call", "Google View", "Request Inspection"] as RemoteVisitOption[]).map((option) => <label key={option}><input type="checkbox" checked={remoteVisitOptions.includes(option)} onChange={() => toggleRemoteVisit(option)} />{option}</label>)}</div></details><small>Select every remote check used for this project.</small></div>
+              <Field label="Site Visit" required><select value={siteVisitStatus} onChange={(event) => setSiteVisitStatus(event.target.value as SiteVisitStatus)}><option value="">Select site visit</option><option value="Visit Done">Yes — Visit Done</option><option>Remote Site Visit</option><option>Visit Post Contract</option><option>Visit Pre Contract</option><option>Scheduled Visit</option><option>Request Inspection</option><option value="Visit not Required">No — Visit not Required</option></select></Field>
+              {remoteVisit && <fieldset className="cp-remote-options">
+                <legend>Remote visit options</legend>
+                {(["Pictures Given", "Video Given", "Video Call", "Google View", "Request Inspection"] as RemoteVisitOption[]).map(option =>
+                  <label key={option}><input type="checkbox" checked={remoteVisitOptions.includes(option)} onChange={() => toggleRemoteVisit(option)} />{option}</label>
+                )}
+              </fieldset>}
             </div>
           </section>
           {showSiteVisitChecks && <div className="cp-visit-panel">
-            <div className="cp-visit-heading"><div><span>Site visit checks</span><h3>Confirm What Was Inspected.</h3></div><em>{remoteVisitOptions.length ? `${siteVisitStatus} + Remote` : siteVisitStatus}</em></div>
+            <div className="cp-visit-heading"><div><span>Site visit checks</span><h3>Confirm What Was Inspected.</h3></div><em>{siteVisitStatus}</em></div>
             <div className="cp-visit-checks">
               {siteInspectionOptions.map((check) => <label key={check} className={siteInspectionChecks[check] ? "checked" : ""}><input type="checkbox" checked={Boolean(siteInspectionChecks[check])} onChange={() => setSiteInspectionChecks((current) => ({ ...current, [check]: !current[check] }))} /> {check}</label>)}
             </div>
-            <Field label={remoteVisitOptions.length ? "Remote Visit Notes" : "Site Visit Notes"} required><textarea placeholder="Record findings, access instructions and anything the installation team needs to know." /></Field>
+            <Field label={visitDone ? "Site Visit Notes" : "Remote Visit Notes"} required={visitDone}><textarea value={siteVisitNotes} required={visitDone} onChange={e => setSiteVisitNotes(e.target.value)} placeholder="Record findings, access instructions and anything the installation team needs to know." /></Field>
           </div>}
+          <Field label="Project Notes" required><textarea required rows={3} value={siteInstructions} onChange={e => setSiteInstructions(e.target.value)} placeholder="Access, equipment placement or commitments the installation team needs to know" /></Field>
           {inspectionRequested && <div className="cp-admin-request" role="status">
             <div><span>ADMIN SCHEDULING REQUEST</span><h3>Site Visit Request Ready.</h3><p>Sending this request will create a client-linked task for Admin and open one conversation thread for the rep and manager to organise the visit.</p></div>
             <div><b>Assigned to</b><strong>Admin · Site Inspection</strong><small>Awaiting schedule</small></div>
@@ -1127,12 +1434,15 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
         return (
           <><div className="cp-section-intro"><div><span>Step 03</span><h2>Grid Details</h2><p>Connection, network and meter information.</p></div><em>Rep editable</em></div>
           <div className="cp-grid-pairs">
-            <Field label="NMI"><input className={nmiError ? "cp-input-error" : ""} inputMode="numeric" pattern="[0-9]*" value={nmi} onChange={(event) => updateNmi(event.target.value)} placeholder="Optional at this stage" aria-invalid={Boolean(nmiError)} /><small className={nmiError ? "cp-field-error" : ""}>{nmiError || "Optional in Client Profile. If entered: minimum 9 digits; 431 → Endeavour · 410 → Ausgrid · 400 or 420 → Essential."}</small></Field>
-            <Field label="Retailer Name" required><input list="nsw-electricity-retailers" value={retailerName} onChange={(event) => setRetailerName(event.target.value)} placeholder="Start typing the retailer name" autoComplete="off" /><datalist id="nsw-electricity-retailers">{nswRetailers.map((retailer) => <option key={retailer} value={retailer} />)}</datalist></Field>
+            <div>
+              <Field label="NMI" required={!pendingNmi}><input className={nmiError ? "cp-input-error" : ""} inputMode="numeric" pattern="[0-9]*" value={nmi} onChange={(event) => updateNmi(event.target.value)} placeholder="Enter NMI" aria-invalid={Boolean(nmiError)} /><small className={nmiError ? "cp-field-error" : ""}>{nmiError || "Enter at least 9 digits. Recognised prefixes select the grid provider automatically."}</small></Field>
+              {newConnection && !nmi && <label><input type="checkbox" checked={pendingNmi} onChange={e => setNmiNotIssued(e.target.checked)} /> NMI has not yet been issued</label>}
+            </div>
+            <Field label="Retailer Name" required={!newConnection}><input list="nsw-electricity-retailers" value={retailerName} onChange={(event) => setRetailerName(event.target.value)} placeholder="Start typing the retailer name" autoComplete="off" /><datalist id="nsw-electricity-retailers">{nswRetailers.map((retailer) => <option key={retailer} value={retailer} />)}</datalist></Field>
             <Field label="Grid Provider" required hint="Automatically selected when the NMI prefix is recognised."><select value={gridProvider} onChange={(event) => setGridProvider(event.target.value as GridProvider)}><option value="">Select grid provider</option><option>Endeavour</option><option>Ausgrid</option><option>Essential</option></select></Field>
-            <Field label="Meter Number"><input placeholder="Enter meter number" /></Field>
-            <Field label="Pole Number"><input placeholder="Enter pole number" /></Field>
-            <Field label="Lot/DP Number"><input value={lotDpNumber} onChange={(event) => setLotDpNumber(event.target.value)} placeholder="Enter Lot/DP number" /></Field>
+            <Field label="Meter Number"><input value={meterNumber} onChange={e => setMeterNumber(e.target.value)} placeholder="Optional" /></Field>
+            <Field label="Pole Number"><input value={poleNumber} onChange={e => setPoleNumber(e.target.value)} placeholder="Optional" /></Field>
+            <Field label="Lot/DP Number"><input value={lotDpNumber} onChange={(event) => setLotDpNumber(event.target.value)} placeholder="Optional" /></Field>
           </div></>
         );
       case "product":
@@ -1146,7 +1456,6 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
         return (
           <><div className="cp-section-intro"><div><span>Step 04</span><h2>Documents</h2><p>Client, site and signed-contract files.</p></div><em>Rep editable</em></div>
            <div className="cp-upload-grid"><div className="cp-upload"><input id="profile-file" type="file" multiple onChange={acceptFiles}/><label htmlFor="profile-file"><b>Upload Selected Files</b><span>Rename each file before uploading: Preferred Name - Document Type - Number.</span></label>{fileError && <p role="alert">{fileError}</p>}</div><div className="cp-document-types"><header><div><span>Accepted Document Labels</span><small>These are upload results, not selections. A label turns green after its matching file is uploaded.</small></div><b>{documents.length} files attached</b></header><div className="cp-document-columns">{documentTypeColumns.map((column, columnIndex) => <div className="cp-document-column" key={columnIndex === 0 ? "frequent" : "other"}>{column.map((type) => { const uploaded = uploadedDocumentTypes.has(type.label); return <div key={type.label} className={`cp-document-status ${uploaded ? "uploaded" : ""}`}><span aria-hidden="true">{uploaded ? "✓" : "○"}</span><strong>{type.label}</strong><em>{uploaded ? "Uploaded" : "Awaiting upload"}</em></div>; })}</div>)}</div></div></div>
-          <section className="cp-site-instructions"><header><div><span>INSTALLATION HANDOVER</span><h3>Site Instructions / Rep Advice</h3><p>Record access, placement, client requests and anything the installation team must know.</p></div><b>{siteInstructions.trim() ? "Instructions recorded" : "Awaiting instructions"}</b></header><textarea value={siteInstructions} onChange={(event) => setSiteInstructions(event.target.value)} placeholder="Example: preferred battery location, access times, pets, gates, parking, roof concerns or commitments made to the client." /><small>This note stays with the client Documents record and carries into Sale Submission.</small></section>
           <div className="cp-file-list">{documents.map((file, index) => <article key={`${file.name}-${index}`}><b>{file.name.split(".").pop()?.toUpperCase()}</b><div><strong>{file.name}</strong><span>{file.label} · Linked to {clientRecordId}</span></div><em>Ready</em></article>)}</div></>
         );
       case "activity":
@@ -1187,7 +1496,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
           const record = selectedProfile?.submission;
           if (!canViewSoldSections || !record) return null;
           const submissionPath = record.path;
-          const submissionStatus = submissionPath === "approved" ? "Submitted" : "Management Review";
+          const submissionStatus = record.awaitingFinance ? "Awaiting Finance Approval" : submissionPath === "approved" ? "Submitted" : "Management Review";
           const contractSigned = record.signed;
           const dealOutcome = { outcome: "Won", dealStage: "Won Deal", updatedAt: selectedProfile?.wonAt, repName: record.repName ?? "Not recorded" };
           const outcomeUpdatedAt = dealOutcome.updatedAt
@@ -1217,19 +1526,28 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
             </section></>
           );
         }
-        if (submissionPath && submissionMessageIndex !== null) {
-          const celebration = submissionMessages[submissionMessageIndex];
+        if (profileOutdated) return <section className="review-editor" role="alert">
+          <h2>Client Profile has changed</h2>
+          <button type="button" onClick={() => window.location.reload()}>Reload saved details</button>
+        </section>;
+        if (!selectedProfile) return <section className="review-editor">
+          <h2>Complete Client Profile first</h2>
+          <p>Save the client, project and grid details in Client Profile before reviewing this order.</p>
+          <button type="button" className="primary" onClick={() => openProfileForOrder("client")}>Open Client Profile</button>
+        </section>;
+        if (dealSubmitted || manualApprovalRequested || (submissionPath && submissionMessageIndex !== null)) {
+          const celebration = submissionMessages[submissionMessageIndex ?? 0];
           return <section className={`cp-submission-success ${submissionPath}`}>
             <div className="cp-celebration-sparks" aria-hidden="true"><i/><i/><i/><i/><i/><i/></div>
-            <span>{submissionPath === "approved" ? "APPROVED SUBMISSION SENT" : "MANAGEMENT APPROVAL SUBMISSION SENT"}</span>
+            <span>{selectedProfile?.submission?.awaitingFinance ? "SUBMITTED - AWAITING FINANCE APPROVAL" : dealSubmitted ? "APPROVED SUBMISSION SENT" : "MANAGEMENT APPROVAL SUBMISSION SENT"}</span>
             <div className="cp-success-mark" aria-hidden="true">✓</div>
-            <p className="cp-success-personal">Great work, Jack.</p>
+            <p className="cp-success-personal">Great work, {account}.</p>
             <h2>{celebration.title}</h2>
             <p className="cp-success-message">{celebration.message}</p>
             <div className="cp-success-summary">
               <article><b>CLIENT</b><strong>{clientName}</strong><small>The submission is recorded against this client.</small></article>
-              <article><b>STATUS</b><strong>{submissionPath === "approved" ? "Approved Handover" : "Management Review"}</strong><small>{submissionPath === "approved" ? "All required checks were completed." : `${managementApprovalItems.length} outstanding items were included for review.`}</small></article>
-              <article><b>NEXT MOVE</b><strong>{submissionPath === "approved" ? "Stay Connected" : "Follow Up"}</strong><small>{submissionPath === "approved" ? "Keep the client informed while management continues the handover." : "Keep chasing the outstanding items while management reviews the submission."}</small></article>
+              <article><b>STATUS</b><strong>{selectedProfile?.submission?.awaitingFinance ? "Awaiting Finance Approval" : dealSubmitted ? "Approved Handover" : "Management Review"}</strong><small>{dealSubmitted ? "All required checks were completed." : `${managementApprovalItems.length} outstanding items were included for review.`}</small></article>
+              <article><b>NEXT MOVE</b><strong>{dealSubmitted ? "Stay Connected" : "Follow Up"}</strong><small>{submissionPath === "approved" ? "Keep the client informed while management continues the handover." : "Keep chasing the outstanding items while management reviews the submission."}</small></article>
             </div>
             <blockquote className="cp-vick-note"><b>A NOTE FROM VICK</b><span>{submissionPath === "approved" ? "Projects will love you for this clean submission. This is how we look after the client and each other—great work." : "Good call raising what is missing instead of letting it slip. Keep chasing the open items and finish the handover strong."}</span></blockquote>
             <Link className="cp-success-action" href="/lead-management">Return to My Leads</Link>
@@ -1237,17 +1555,37 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
           </section>;
         }
         return (
-          <><div className="cp-section-intro"><div><span>SALE SUBMISSION</span><h2>Order Review</h2><p>Check the signed order before handover.</p></div><em>Final check</em></div>
-          <section className="cp-submission-review">
-            <header><div><span>SALE SUBMISSION CHECKLIST</span><h3>Check Every Field Before Handover.</h3><p>Client Profile captures the information. Sale Submission is the single place where the rep verifies it.</p></div><b>{requiredProfileReviewItems.length - missingProfileReviewChecks.length}/{requiredProfileReviewItems.length} checked</b></header>
-            <nav aria-label="Sale submission checklist sections">{reviewSectionKeys.map((key, index) => { const checklist = profileChecklists[key]; const complete = checklist.items.filter((item) => profileSectionChecks[item.id]).length; return <button type="button" key={key} className={submissionReviewSection === key ? "active" : complete === checklist.items.length ? "complete" : ""} onClick={() => setSubmissionReviewSection(key)}><b>{complete === checklist.items.length ? "✓" : index + 1}</b><span>{sections.find((section) => section.key === key)?.short}</span><small>{complete}/{checklist.items.length}</small></button>; })}</nav>
-            <div className="cp-submission-review-body">
-              <div className="cp-submission-review-title"><div><span>{sections.find((section) => section.key === submissionReviewSection)?.short.toUpperCase()}</span><h4>{activeSubmissionChecklist.description}</h4></div><b>{completedSubmissionChecks}/{activeSubmissionChecklist.items.length}</b></div>
-              <div className="cp-submission-review-items">{activeSubmissionChecklist.items.map((item) => <label key={item.id} className={profileSectionChecks[item.id] ? "checked" : ""}><input type="checkbox" checked={Boolean(profileSectionChecks[item.id])} onChange={() => setProfileSectionChecks((current) => ({ ...current, [item.id]: !current[item.id] }))} /><span><b>{item.label}</b><small>{item.value}</small></span><em>{profileSectionChecks[item.id] ? "Checked" : "Review"}</em></label>)}</div>
-            </div>
-          </section>
-          <section className="cp-final-submission">
+          <>{!reviewFinished ? <OrderReview key={firstPending} steps={reviewSteps} index={firstPending} checked={fieldChecked}
+            blocked={stepBlocked(firstPending)}
+            editor={firstPending < 3 || firstPending === 6 ? (
+              missingDetails[firstPending]?.length ? <div className="review-editor"><strong role="alert">Required before continuing: {missingDetails[firstPending].map(field => field.label).join(", ")}</strong></div> : undefined
+            ) : reviewSteps[firstPending].title === "Documents" ? <div className="review-editor">
+              <a target="_blank" rel="noopener noreferrer" href={"/deals?" + new URLSearchParams({rep:account, dealId:reviewDealId}) + "#deal-attachments"}>Open attachments in Deal Space ↗</a>
+              {missingFiles.length > 0 && <p role="status">Required before continuing: {missingFiles.map(type => type === "Signed Contract" ? "Signed Sales Contract" : type).join(", ")}.</p>}
+              {fileError && <p role="alert">{fileError}</p>}
+            </div> : reviewSteps[firstPending].title === "Price" ? <div className="review-editor">
+              <strong role="status">{priceCheck?.message ?? "Checking the signed price..."}</strong>
+              {!priceCheck?.allowed && <button type="button" onClick={()=>{setVerified(undefined);setRetryPrice(value=>value+1);}}>Recheck price</button>}
+              {priceCheck?.allowed===false && priceCheck.message.startsWith("Manager Discount") && <button type="button" disabled={requestedPriceKey===priceKey} onClick={()=>{
+                requestDiscount({input:priceInput,rep:account,client:clientName,at:new Date().toISOString(),label:priceInput.packageId});
+                setRequestedPriceKey(priceKey);
+              }}>{requestedPriceKey===priceKey?"Sent to Price Approvals":"Request Manager Discount"}</button>}
+              {awaitingFinance && <span>You can submit this order. It will remain awaiting finance approval.</span>}
+            </div> : reviewSteps[firstPending].title === "Products" && productErrors.length ? <div className="review-editor">
+              <div role="alert">{productErrors.map(error => <p key={error}>{error}</p>)}</div>
+              <span>Ask Admin to correct any signed product that does not match Inventory.</span>
+
+            </div> : undefined}
+            onCheck={(field,yes) => setProfileSectionChecks(current => ({...current,[field.id]:yes ? checkValue(field) : ""}))}
+            onBack={index => {setConfirmedSteps(confirmedSteps.slice(0,index));setRepDeclaration(false);}}
+            onSave={() => {
+              if (!stepBlocked(firstPending) && reviewChecked(reviewSteps[firstPending])) saveOrderDraft(fingerprints.slice(0,firstPending+1));
+            }}
+            onAdvance={() => {
+              if (!stepBlocked(firstPending) && reviewChecked(reviewSteps[firstPending])) setConfirmedSteps([...fingerprints.slice(0,firstPending+1)]);
+            }} /> : <section className="cp-final-submission">
             <header><span>FINAL REP DECLARATION</span><h3>Confirm the Sale Before Handover.</h3><p>This confirmation applies to either submission path below.</p></header>
+            <details className="submission-reference"><summary>Preview sales order</summary>{reviewSteps.map(step => <section key={step.title}><h3>{step.title}</h3><dl>{step.items.map(item => <div key={item.id}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl></section>)}</details>
             <label className="cp-final-disclaimer"><input type="checkbox" checked={repDeclaration} disabled={dealSubmitted} onChange={() => setRepDeclaration((current) => !current)} /><span><b>Rep Disclaimer</b>I confirm that I have reviewed the available sale information, every completed item is correct and accurate, every outstanding item is recorded, and missing items remain my responsibility until supplied.</span></label>
             <div className="cp-submission-choice-tabs">
               <article className={reviewCompleteForApproval ? "ready" : "blocked"}>
@@ -1255,13 +1593,37 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
                 <button className="primary" type="button" disabled={!approvedSubmissionReady || dealSubmitted} onClick={() => reviewSubmission("approved")}>{dealSubmitted ? "Approved Submission Sent" : repDeclaration ? "Review Approved Submission" : "Accept Disclaimer First"}</button>
               </article>
               <article className={!reviewCompleteForApproval ? "attention" : "not-required"}>
-                <span>OUTSTANDING ITEMS REQUIRE REVIEW</span><h4>Management Approval Submission</h4><p>{reviewCompleteForApproval ? "No management exception is currently required." : `${managementApprovalItems.length} outstanding items will be sent to management without being marked complete.`}</p>
+                <span>OUTSTANDING ITEMS REQUIRE REVIEW</span><h4>{awaitingFinance ? "Awaiting Finance Approval" : "Management Approval Submission"}</h4><p>{reviewCompleteForApproval ? "No management exception is currently required." : `${managementApprovalItems.length} outstanding items will be sent to management without being marked complete.`}</p>
                 {!reviewCompleteForApproval && <ul>{managementApprovalItems.slice(0, 6).map((item) => <li key={item}>{item}</li>)}</ul>}
-                <button className="exception" type="button" disabled={reviewCompleteForApproval || !repDeclaration || dealSubmitted || manualApprovalRequested} onClick={() => reviewSubmission("management")}>{manualApprovalRequested ? "Management Approval Submitted" : repDeclaration ? "Review Management Approval Request" : "Accept Disclaimer First"}</button>
+                <button className="exception" type="button" disabled={reviewCompleteForApproval || !repDeclaration || dealSubmitted || manualApprovalRequested} onClick={() => reviewSubmission("management")}>{manualApprovalRequested ? "Management Approval Submitted" : repDeclaration ? awaitingFinance ? "Submit Order - Awaiting Finance Approval" : "Review Management Approval Request" : "Accept Disclaimer First"}</button>
               </article>
             </div>
             {manualApprovalRequested && <small className="cp-submission-confirmation">Recorded under Approvals → Submission Approvals. Every outstanding item remains visible and assigned to the rep until supplied and verified.</small>}
-          </section></>
+            <button type="button" onClick={() => {setConfirmedSteps([]);setRepDeclaration(false);}}>Review order again</button>
+          </section>}
+          <section className="submission-reference" aria-label="Order attachments">
+            <header className="attachment-heading"><h2>Order attachments</h2><a href={"/deals?" + new URLSearchParams({rep:account,dealId:reviewDealId}) + "#deal-attachments"} target="_blank" rel="noopener noreferrer">Open Deal Space ↗</a></header>
+            <ul className="submission-attachments" aria-label="Order files" tabIndex={0}>{documents.map(file => {
+              const canOpen = ["application/pdf","image/png","image/jpeg","image/webp","image/gif","image/bmp","text/plain"].includes(file.mime ?? "");
+              return <li key={file.label + ":" + file.name}><span><strong>{file.label}</strong><small title={file.name}>{file.name}</small></span>
+                {file.previewUrl && <div>{canOpen && <a href={file.previewUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${file.name} in a new tab`}>Open file ↗</a>}
+                  <a href={file.previewUrl} download={file.name} aria-label={`Download ${file.name}`}>Download</a></div>}</li>;
+            })}
+              {missingMandatoryDocuments.map(type => <li key={type}>
+                <strong>{type === "Signed Contract" ? "Signed Sales Contract" : type}</strong>
+                <small>Awaiting attachment</small>
+              </li>)}
+            </ul>
+          </section>
+          {(signedContractDocument?.previewUrl || (selectedLeadId === "LOCAL-JACK-DEAL-5" && account === "Jack")) && <section className="submission-reference" aria-label="Signed sales contract"><h2>Signed sales contract</h2>
+            {signedContractDocument?.previewUrl ? <><p>{signedContractDocument.name}</p>
+              {signedContractDocument.mime?.startsWith("image/") ? <img src={signedContractDocument.previewUrl} alt="Uploaded signed sales contract" /> : (signedContractDocument.mime === "application/pdf" || /\.pdf$/i.test(signedContractDocument.name)) ? <iframe title="Signed sales contract" src={signedContractDocument.previewUrl} /> : <p>Download this file to review it.</p>}
+              <a href={signedContractDocument.previewUrl} download={signedContractDocument.name}>Download contract</a></> : <>
+              <p>Sample contract for testing. Attach it in Deal Space to test the signed contract check.</p>
+              <iframe title="Sample signed sales contract" src="/test-files/Priya%20Arden%20-%20Signed%20Sales%20Contract.pdf" />
+              <a href="/test-files/Priya%20Arden%20-%20Signed%20Sales%20Contract.pdf" download>Download sample contract</a>
+            </>}
+          </section>}</>
         );
     }
   }
@@ -1274,13 +1636,14 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
       <aside className="cp-sidebar">
         <div className="cp-logo"><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div>
         <CrmSidebarNav active={salesSubmissionMode ? "sales-submission" : "client-profile"} view={management ? "management" : "rep"} previewRep={management ? undefined : account} />
-        {!management && <div className="cp-user"><b>{account[0]}</b><div><strong>{account}</strong><span>Sales Representative</span></div></div>}
+        {!management && <RepSidebarFooter rep={account} />}
       </aside>
       <section className="cp-workspace">
         <header className="cp-topbar"><div><span>SALES MATRIX</span><strong>{salesSubmissionMode ? "Sale Submission" : "Client Profile"}</strong></div></header>
         <div className="cp-content cp-register-content">
           {salesSubmissionMode && <ClientRegisterBack token={registerReturnToken} />}
           <section data-crm-hero className="crm-workspace-hero cp-register-hero"><div><h1>{salesSubmissionMode ? "Sale Submission" : "Client Register"}</h1></div></section>
+          {salesSubmissionMode && <SubmissionTabs rep={account} submitting={params.get("tab") !== "incomplete"} incomplete={params.get("tab") === "incomplete"} />}
           {!salesSubmissionMode && <div role="tablist" aria-label="Client stage" className="cp-stage-tabs">
             {registerStageTabs.map((tab, index) => (
               <button key={tab} type="button" role="tab" id={"cp-stage-" + tab} tabIndex={stageTab === tab ? 0 : -1}
@@ -1298,7 +1661,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
                 }}>{registerStageLabels[tab]}</button>
             ))}
           </div>}
-          <div className="cp-client-directory" id="cp-client-stage-panel" role={salesSubmissionMode ? undefined : "tabpanel"} aria-labelledby={salesSubmissionMode ? undefined : "cp-stage-" + stageTab}>
+          {salesSubmissionMode ? <DraftRegister incomplete={params.get("tab") === "incomplete"} rep={account} rows={clientRegister.sales.filter(row=>!savedProfiles.some(profile=>profile.submission && (profile.submission.dealId===row.wonDealId || (!profile.submission.dealId && profile.clientId===row.clientId))))} /> : <div className="cp-client-directory" id="cp-client-stage-panel" role={salesSubmissionMode ? undefined : "tabpanel"} aria-labelledby={salesSubmissionMode ? undefined : "cp-stage-" + stageTab}>
             {saleOverview && <section className="cp-client-summary" aria-labelledby="cp-sale-overview">
               <header><h2 id="cp-sale-overview">Sales Overview</h2></header>
               <nav className="cp-register-statuses" aria-label="Filter deals by outcome"><div>{(Object.keys(saleOverview) as SaleRegisterView[]).map(view => (
@@ -1443,16 +1806,15 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
             </CrmScrollArea>
             <footer className="cp-register-pagination"><span>Showing {filteredRegisterProfiles.length ? (currentRegisterPage - 1) * 20 + 1 : 0}–{Math.min(currentRegisterPage * 20, filteredRegisterProfiles.length)} of {filteredRegisterProfiles.length} clients</span><div><button type="button" aria-label="Previous clients" disabled={currentRegisterPage <= 1} onClick={() => setRegisterPage(currentRegisterPage - 1)}>← Previous</button><strong>Page {currentRegisterPage} of {registerPageCount}</strong><button type="button" aria-label="Next clients" disabled={currentRegisterPage >= registerPageCount} onClick={() => setRegisterPage(currentRegisterPage + 1)}>Next →</button></div></footer>
             </section>
-          </div>
+          </div>}
         </div>
       </section>
       {selectedContact && <ClientContactDialog {...selectedContact} onClose={() => setSelectedContact(null)} />}
-    </main> : <main className={`cp-app${salesSubmissionMode ? "" : " cp-profile-theme"}`} onClickCapture={cancelRegisterReturn} onChangeCapture={cancelRegisterReturn}>
+    </main> : <main className="cp-app cp-profile-theme" onClickCapture={cancelRegisterReturn} onChangeCapture={cancelRegisterReturn}>
       <aside className="cp-sidebar">
         <div className="cp-logo"><Image src="/yello-energy-group-logo.jpg" alt="Yello Energy Group" width={529} height={139} priority /></div>
         <CrmSidebarNav active={salesSubmissionMode ? "sales-submission" : "client-profile"} view="rep" previewRep={account} />
-        <div className="cp-sidebar-message"><span>YOUR CLIENT. YOUR NEXT MOVE.</span><strong>We&apos;ll Keep the Path Clear.</strong></div>
-        <div className="cp-user"><b>{account.slice(0, 2).toUpperCase()}</b><div><strong>{account}</strong><span>Sales Representative</span></div></div>
+        <RepSidebarFooter rep={account} />
       </aside>
 
       <section className="cp-workspace">
@@ -1462,9 +1824,24 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
             <Link href={saleBoardHref}>← Back to Sale Submission</Link>
           </ClientRegisterBack>}
           <section data-crm-hero className="crm-workspace-hero cp-hero">
-            <div><span>{leadStatus.toUpperCase()} · {salesSubmissionMode ? "SIGNED ORDER REVIEW" : leadBookedAt ? "MEETING BOOKED" : "CLIENT RECORD"}</span><h1>{salesSubmissionMode ? legalClientName || "Sale Submission" : clientName}</h1><p>{salesSubmissionMode ? "Legal Name from the source document · check the signed sale information before handover." : `${clientRecordId} · ${selectedLeadNumber || selectedLeadId}`}</p></div>
+            <div><span>{leadStatus.toUpperCase()} · {salesSubmissionMode ? "SIGNED ORDER REVIEW" : leadBookedAt ? "MEETING BOOKED" : "CLIENT RECORD"}</span><h1>{salesSubmissionMode ? legalClientName || clientName || "Sale Submission" : clientName}</h1><p>{salesSubmissionMode ? "Legal Name from the source document · check the signed sale information before handover." : `${clientRecordId} · ${selectedLeadNumber || selectedLeadId}`}</p></div>
           </section>
+          {salesSubmissionMode && <>
+            <SubmissionTabs rep={account} submitting>
+              {selectedProfile && reviewDealId && !profileOutdated && !dealSubmitted && !manualApprovalRequested && <>
+                <button type="button" title="To correct these details, update Client Profile and return to this order."
+                  onClick={() => openProfileForOrder(firstPending === 2 ? "grid" : [1,4,6].includes(firstPending) ? "site" : "client")}>
+                  Open Client Profile
+                </button>
+                <button type="button" className="save-order-draft" onClick={() => saveOrderDraft()}>Save draft and exit</button>
+              </>}
+            </SubmissionTabs>
+            {draftError && <span role="alert">{draftError}</span>}
+          </>}
 
+          {returnDeal && <div className="cp-actions">
+            <button type="button" className="primary" onClick={() => saveCurrentProfile(() => router.push("/sales-submission?" + new URLSearchParams({rep:account,leadId:selectedLeadId,dealId:returnDeal})))}>Save and return to order</button>
+          </div>}
           {!salesSubmissionMode && <nav className="cp-client-actions" aria-label="Client actions">
             <button type="button" className="secondary" onClick={returnToRegister}>← All Clients</button>
             {fromWorkLead && <Link className="cp-work-lead-return" href={"/rep-leads?" + workLeadParams}>← Back to Work Lead</Link>}
@@ -1504,7 +1881,7 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
               </nav>
             )}
             <div className={`cp-profile-body ${activeSection === "submission" ? "submission-view" : activeSection === "documents" ? "documents-view" : "profile-view"}`}>
-              <section className="cp-card" key={activeSection}>{sectionBody()}{!salesSubmissionMode && !["activity", "submission", "installation-progress"].includes(activeSection) && <footer className="cp-actions"><button className="secondary" disabled={activeIndex === 0} onClick={() => goTo(activeIndex - 1)}>← Previous</button><span role="status">{profileSaveMessage || (activeSection === "grid" && !nmiValidationComplete ? nmiError : activeSection === "documents" && !canViewSoldSections ? "Product and Price open after the deal is won and submitted." : `Filed under ${clientName || "New Client"}`)}</span><button className="save" type="button" onClick={() => saveCurrentProfile()}>Save</button><button className="primary" disabled={activeIndex === sections.length - 1 || (activeSection === "grid" && !nmiValidationComplete) || (activeSection === "documents" && !canViewSoldSections)} onClick={() => saveCurrentProfile(() => goTo(activeIndex + 1))}>Save &amp; Continue →</button></footer>}</section>
+              <section className="cp-card" key={activeSection}>{sectionBody()}{!salesSubmissionMode && !["activity", "submission", "installation-progress"].includes(activeSection) && <footer className="cp-actions"><button className="secondary" disabled={activeIndex === 0} onClick={() => goTo(activeIndex - 1)}>← Previous</button><span role="status">{profileSaveMessage || (activeSection === "grid" && !nmiValidationComplete ? nmiError : activeSection === "documents" && !canViewSoldSections ? "Product and Price open after the deal is won and submitted." : `Filed under ${clientName || "New Client"}`)}</span><button className="save" type="button" onClick={() => saveCurrentProfile()}>Save</button><button className="primary" disabled={activeIndex === sections.length - 1 || (activeSection === "grid" && !nmiValidationComplete) || (activeSection === "documents" && !canViewSoldSections)} onClick={saveAndContinue}>Save &amp; Continue →</button></footer>}</section>
             </div>
           </div>}
         </div>
@@ -1516,5 +1893,6 @@ function ProfileDetails({ query, mode, returnContext }: { query: string; mode: "
 }
 
 export default function ClientProfilePage() {
-  return <ClientProfileWorkspace />;
+  const path = usePathname();
+  return <ClientProfileWorkspace mode={path === "/sales-submission" ? "sales-submission" : "profile"} />;
 }

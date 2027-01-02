@@ -134,9 +134,9 @@ body:has(.crm-view-rep) .cp-profile-theme .cp-workspace :is(.cp-flow button.acti
 .cp-register-search button:disabled { opacity: .6; cursor: default; }
 .cp-period-field { min-width: 0; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(85px, 1fr); gap: 6px; margin: 0; padding: 0; border: 0; }
 .cp-period-field legend { padding: 0 0 4px; color: var(--cp-accent-deep); font-weight: 750; }
-.cp-register-search .cp-period-trigger { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 500; anchor-name: --cp-month-trigger; }
+.cp-register-search .cp-period-trigger { display: grid; position: relative; align-items: center; grid-template-columns: minmax(0,1fr); text-align: center; padding-inline: 20px; font-weight: 500; anchor-name: --cp-month-trigger; }
 .cp-period-trigger > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.cp-period-trigger::after { content: "⌄"; flex: none; }
+.cp-period-trigger::after { content: "⌄"; position: absolute; inset-inline-end: 9px; }
 .cp-period-field:has(.cp-month-options:popover-open) .cp-period-trigger::after { transform: rotate(180deg); }
 .cp-month-options {
   position-anchor: --cp-month-trigger;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRepRequests } from "@/lib/use-rep-requests";
 import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { syncMissedLeadContacts } from "@/lib/leads/missed-contact";
 import Image from "next/image";
@@ -34,10 +35,12 @@ function getRead(viewer: InboxViewer): string[] {
 export default function NotificationsPage() {
   const { open: admitSelection } = useReviewAdmission();
   const [viewer, setViewer] = useState<InboxViewer>(defaultViewer);
-  const [items, setItems] = useState<Notification[]>([]);
+  const [baseItems, setItems] = useState<Notification[]>([]);
   const [read, setRead] = useState<string[]>([]);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const requests = useRepRequests(loaded && viewer.role === "Sales Rep" ? viewer.rep : undefined);
+  const items = [...requests,...baseItems];
   const management = viewer.role !== "Sales Rep";
 
   useEffect(() => {

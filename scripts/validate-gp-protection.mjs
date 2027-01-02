@@ -95,7 +95,7 @@ assert.match(component, /if \(!override\) return \{ \.\.\.base/, "Unedited GP ro
 assert.match(component, /price \* commsRate \/ 100/, "Each Comms amount must derive from its out-of-pocket GP price");
 const scrollArea = await readFile(new URL("../components/crm-scroll-area.tsx", import.meta.url), "utf8");
 assert.match(scrollArea, /top horizontal scrollbar/, "The shared scroll area must label the top horizontal scrollbar");
-assert.match(component, /compactRows/, "Comms must use the twenty-row vertical scrolling viewport");
+assert.match(component, /<CrmScrollArea[^>]*twentyRowTable[^>]*aria-label="Comms criteria"/, "Comms must use the twenty-row vertical scrolling viewport");
 assert.doesNotMatch(component, /removeAttribute\("open"\)/, "Search dropdowns must remain open while management selects filters");
 assert.match(component, /rows\.filter\(\(row\) => allowedProducts\.includes\(row\.productType\)\)/, "Size choices must depend on the selected Product Type");
 assert.match(component, /inventoryCommsCoverage\.filter\(\(item\) => allowedProducts\.includes\(item\.productType\)\)/, "Brand choices must include Inventory-linked products for the selected Product Type");

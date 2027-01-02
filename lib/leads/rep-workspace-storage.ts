@@ -69,11 +69,27 @@ export function saveMissedContactReviews(reviews: MissedContactReview[]) {
   if (typeof window !== "undefined") window.localStorage.setItem(MISSED_CONTACT_REVIEWS_KEY, JSON.stringify(reviews));
 }
 
+// Legacy local preview deals used the trading name for the contact person.
+const previewContacts: Record<string, [string,string]> = {
+  "LOCAL-JACK-DEAL-2": ["Wattle Creek Joinery","Daniel Walsh"],
+  "LOCAL-JACK-DEAL-4": ["Saltbank Print Studio","Mia Reed"],
+  "LOCAL-JACK-DEAL-6": ["Amberleaf Kitchens","Sophie Tran"],
+  "LOCAL-JACK-DEAL-8": ["Copperfern Bakery","James Patel"],
+  "LOCAL-JACK-DEAL-10": ["Eastbank Fabrication","Luke Turner"],
+  "LOCAL-JACK-DEAL-13": ["Riverstone Workshop","Sarah Cole"],
+  "LOCAL-JACK-DEAL-17": ["Cedar Street Cafe","Alex Morgan"],
+};
+function previewContact(lead: LeadSummary): LeadSummary {
+  const sample = previewContacts[lead.id];
+  if (!sample || lead.clientName !== sample[0] || lead.siteType !== "Commercial") return lead;
+  return {...lead, clientName:sample[1], businessName:lead.businessName || sample[0]};
+}
+
 export function loadCreatedRepLeads(): LeadSummary[] {
   if (typeof window === "undefined") return [];
   try {
     const value: unknown = JSON.parse(window.localStorage.getItem(CREATED_REP_LEADS_KEY) ?? "[]");
-    return Array.isArray(value) ? value.filter((lead): lead is LeadSummary => Boolean(lead && typeof lead === "object" && typeof lead.id === "string" && typeof lead.clientName === "string" && typeof lead.leadOwner === "string")) : [];
+    return Array.isArray(value) ? value.filter((lead): lead is LeadSummary => Boolean(lead && typeof lead === "object" && typeof lead.id === "string" && typeof lead.clientName === "string" && typeof lead.leadOwner === "string")).map(previewContact) : [];
   } catch { return []; }
 }
 
@@ -139,7 +155,7 @@ export function loadQualifiedLeads(): LeadSummary[] {
     const value: unknown = JSON.parse(window.localStorage.getItem(QUALIFIED_LEADS_KEY) ?? "{}");
     const registeredIds = new Set(loadCreatedRepLeads().map(lead => lead.id));
     return value && typeof value === "object" && !Array.isArray(value)
-      ? Object.values(value as Record<string, LeadSummary>).filter(lead => lead?.leadStatus === "Qualified" && registeredIds.has(lead.id))
+      ? Object.values(value as Record<string, LeadSummary>).filter(lead => lead?.leadStatus === "Qualified" && registeredIds.has(lead.id)).map(previewContact)
       : [];
   } catch { return []; }
 }
@@ -161,7 +177,7 @@ export function resolveProfileLead(
 ): LeadSummary | StoredLeadWorkspace | undefined {
   const registered = previewLeads.find((lead) => lead.id === leadId) ?? createdLeads.find((lead) => lead.id === leadId);
   const stored = Object.hasOwn(workspace, leadId) ? workspace[leadId] : undefined;
-  return registered ? { ...registered, ...stored } : stored;
+  return registered ? previewContact({ ...registered, ...stored }) : stored;
 }
 
 export function saveRepWorkspace(leads: LeadSummary[]) {

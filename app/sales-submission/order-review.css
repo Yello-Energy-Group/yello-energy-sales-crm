@@ -1,0 +1,128 @@
+.order-review{display:grid;grid-template-columns:minmax(170px,220px) minmax(0,1fr);gap:20px;align-items:start;padding:16px}
+.order-review nav{display:grid;gap:4px;padding:8px;background:var(--team-deep);border-radius:10px}
+.order-review button{font:inherit;cursor:pointer}
+.order-review nav button{display:flex;align-items:center;gap:10px;text-align:left;min-height:38px;padding:6px 10px;background:transparent;border:1px solid transparent;color:white;border-radius:6px}
+.order-review nav button[aria-current]{background:var(--team-primary);border-color:var(--team-bright);opacity:1}
+.order-review nav span,.order-review dt{font-size:.85em}
+.order-review button:disabled{opacity:.5;cursor:default}
+.order-review-panel{min-width:0;display:grid;gap:18px}
+.review-details-card,.review-checklist-card{min-width:0;border:1px solid var(--team-line);border-radius:10px;overflow:hidden}
+.review-details-card{background:white}
+.review-checklist-card{background:var(--team-canvas);border-top:3px solid var(--team-primary)}
+.review-checklist-card fieldset{border:0}
+.review-details-card>header{background:var(--team-deep);color:white;padding:12px 16px}
+.review-details-card>header h2{color:inherit;margin:0}
+.order-review dl,.order-review fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px;margin:14px}
+.order-review dl>div,.order-review fieldset label{background:white;border:1px solid var(--team-line);border-radius:6px;padding:8px 12px;overflow-wrap:anywhere}
+.order-review dd{margin:3px 0 0;font-weight:650}
+.order-review fieldset{border:0;border-top:1px solid var(--team-line);padding:10px 0}
+.order-review legend{font-weight:bold}.order-review fieldset p{grid-column:1/-1;margin:0}
+.order-review-panel dl{gap:5px;margin:10px}
+.order-review-panel dl>div{padding:5px 8px}
+.order-review-panel dt{display:flex;align-items:center;gap:6px}
+.order-review .review-field-number{display:inline-grid;place-items:center;min-width:2.2ch;padding:1px 3px;border:1px solid currentColor;border-radius:3px;font-size:.82em;font-variant-numeric:tabular-nums}
+.order-review-panel fieldset{grid-template-columns:repeat(auto-fill,minmax(min(100%,156px),1fr));gap:5px;margin:10px}
+.order-review-panel fieldset .review-check{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:5px;min-height:32px;padding:3px 6px;cursor:pointer;border-radius:4px}
+.order-review-panel .review-check:has(:checked){border-color:var(--team-primary);background:var(--team-canvas)}
+.order-review-panel .review-check:focus-within{outline:2px solid var(--team-primary);outline-offset:1px}
+.cp-app .order-review-panel .review-check input[type=checkbox]{appearance:none;box-sizing:border-box;display:grid;place-items:center;width:23px;height:15px;min-height:15px;margin:0;padding:0;border:1.5px solid var(--team-primary);border-radius:3px;background:white}
+.cp-app .order-review-panel .review-check input:checked{background:var(--team-primary)}
+.cp-app .order-review-panel .review-check input:checked::after{content:"✓";font:bold 12px/1 sans-serif;color:white}
+.order-review footer,.order-review dialog form{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px}
+.order-review footer button,.order-review dialog button{padding:8px 14px;border:0;border-radius:5px;background:var(--team-primary);color:white}
+.order-review dialog{max-width:min(420px,90vw);margin:auto;padding:20px;border:1px solid var(--team-line);border-radius:10px}
+.order-review dialog::backdrop{background:#0006}
+@media(max-width:650px){.order-review{grid-template-columns:1fr;padding:8px;gap:10px}}
+.draft-register{background:white;padding:18px;border:1px solid var(--team-line);border-radius:10px;overflow:auto}
+.draft-register header{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.draft-register h2{flex:1}.draft-register label{display:grid;gap:4px}.draft-register select,.draft-register header button,.draft-register a{padding:8px}
+.draft-register table{width:100%;text-align:left;border-collapse:collapse}.draft-register th,.draft-register td{padding:8px;border-bottom:1px solid var(--team-line)}
+.review-footer-actions{display:flex;flex-wrap:wrap;gap:8px}
+.cp-app .review-editor { display:grid; gap:8px; padding:14px; border:1px solid var(--team-line); border-radius:8px; color:var(--team-deep); background:var(--team-canvas); }
+.review-editor label { display:grid; gap:8px; }
+.cp-app .review-editor textarea { padding:10px; font:inherit; color:var(--team-deep); border:1px solid var(--team-line); border-radius:5px; resize:vertical; }
+.review-editor input::file-selector-button,.cp-app .submission-view .cp-actions button { background:var(--team-primary); color:white; border:0; border-radius:4px; padding:7px 12px; }
+.cp-app .order-review,.cp-app .order-review dialog,.cp-app .draft-register { color:var(--team-deep); }
+.cp-app .draft-register a { color:var(--team-primary); }
+.cp-app .order-review :focus-visible,.cp-app .draft-register :focus-visible { outline:2px solid var(--team-primary); outline-offset:2px; }
+.cp-app .order-review-panel .review-check input[type=checkbox]:checked { background:var(--team-primary); }
+.cp-app .cp-final-submission>header { background:var(--team-deep); }
+.cp-app .cp-final-submission>header :is(span,h3,p) { color:white; }
+.cp-app .cp-final-disclaimer { border-color:var(--team-primary); background:var(--team-canvas); }
+.submission-reference { margin:16px; padding:14px; border:1px solid var(--team-line); border-radius:8px; color:var(--team-deep); background:white; }
+.submission-reference h2 { margin:0; }
+.submission-reference iframe { display:block; width:100%; height:65vh; border:1px solid var(--team-line); margin-block:10px; }
+.submission-reference img { display:block; max-width:100%; height:auto; }
+.submission-reference a { color:var(--team-primary); }
+.submission-reference summary { font-weight:bold; cursor:pointer; }
+.submission-reference dl>div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:10px; padding:5px; border-bottom:1px solid var(--team-line); }
+.submission-reference dd { margin:0; overflow-wrap:anywhere; }
+.attachment-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.submission-attachments {
+  display:flex; gap:10px; overflow-x:auto; list-style:none; margin:10px 0 0; padding:2px 0 6px;
+  scrollbar-color:var(--team-primary) var(--team-canvas);
+}
+.submission-attachments li {
+  flex:1 0 13rem; display:flex; flex-direction:column; justify-content:center; gap:5px;
+  min-width:0; padding:10px 12px; border:1px solid var(--team-line); border-radius:7px;
+  background:var(--team-canvas); color:var(--team-deep);
+}
+.submission-attachments li>span { display:grid; gap:3px; }
+.submission-attachments small { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.submission-attachments li>div { display:flex; gap:14px; margin-top:auto; font-weight:650; }
+/* The order workflow shares the rep palette, including legacy profile controls. */
+.cp-app.cp-profile-theme:has(.submission-tabs) {
+  --cp-muted: color-mix(in srgb, var(--team-deep) 70%, white);
+}
+.cp-app.cp-profile-theme:has(.submission-tabs) :is(.cp-topbar span,.cp-watermark) { color:var(--cp-muted) !important; }
+.cp-app.cp-profile-theme:has(.submission-tabs) .cp-workspace .cp-content .submission-view :is(.cp-actions button,.review-footer-actions button,.order-review dialog button,.cp-submission-choice-tabs button:enabled) {
+  background:var(--team-primary) !important;
+  border-color:var(--team-primary) !important;
+  color:white !important;
+}
+.cp-app.cp-profile-theme:has(.submission-tabs) .cp-content .submission-view .order-review nav button {
+  color:white !important;
+  background:transparent !important;
+}
+.cp-app.cp-profile-theme:has(.submission-tabs) .submission-view .order-review nav button[aria-current="step"] {
+  background:var(--team-primary) !important;
+  border-color:var(--team-bright) !important;
+}
+.cp-app.cp-profile-theme:has(.submission-tabs) .cp-content .submission-view .order-review nav button[aria-current="step"] {
+  background:var(--team-primary) !important;
+}
+.cp-app.cp-profile-theme:has(.submission-tabs) .cp-workspace .cp-content :where(a:not(.draft-register header > a)) { color:var(--team-primary); }
+.cp-app .draft-register header select,
+.cp-app .draft-register header > :is(a, button) {
+  box-sizing: border-box;
+  min-height: 42px;
+}
+.cp-app .draft-register header > :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 18px;
+  border: 1px solid var(--team-deep);
+  border-radius: 7px;
+  background: var(--team-deep);
+  color: white;
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.cp-app .draft-register header > a:hover { background: var(--team-primary); }
+.cp-app .draft-register header > button:disabled { opacity: .5; cursor: not-allowed; }
+
+.review-checklist-card > h3 { margin:12px 12px 0; }
+.review-groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr)); gap:12px; padding:12px; }
+.review-groups fieldset {
+  display:flex; flex-direction:column; min-width:0; margin:0; padding:10px;
+  border:1px solid var(--team-line); border-radius:8px; background:white; gap:10px;
+}
+.review-groups legend { padding:5px 10px; background:var(--team-deep); color:white; border-radius:5px; }
+.review-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:5px; }
+.review-groups fieldset .review-confirm {
+  grid-template-columns:auto 1fr; gap:9px; margin-top:auto; padding:9px;
+  background:var(--team-canvas); font-weight:700;
+}
+.review-confirm:has(:disabled) { cursor:default; }
+.review-confirm input:disabled { opacity:.4; }

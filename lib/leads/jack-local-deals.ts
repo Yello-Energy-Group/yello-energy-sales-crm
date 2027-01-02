@@ -22,21 +22,30 @@ const clients: [string, string, DealStage, boolean][] = [
   ["Riverstone Workshop", "Riverstone NSW 2765", "New Deal", true],
   ["Oliver Shaw", "Manly NSW 2095", "Project Assessment", false],
   ["Tess Everett", "Gosford NSW 2250", "Sale Won", false],
+  ["Lucy Hart", "Epping NSW 2121", "Sale Won", false],
+  ["Cedar Street Cafe", "Newtown NSW 2042", "Sale Won", true],
 ];
 
-export async function seedJackLocalDeals() {
-  await seedJackLocalLeads();
+export async function seedJackLocalDeals(onlyContractSample = false) {
+  if (!onlyContractSample) await seedJackLocalLeads();
   await navigator.locks.request("yeg-jack-preview-deals", async () => {
     const marker = "yeg-jack-preview-deals-v1";
-    if (localStorage.getItem(marker)) return;
+    if (!onlyContractSample && localStorage.getItem(marker)) return;
     let remaining = 15 - loadPreviewDeals(loadQualifiedLeads()).filter(deal => deal.rep === "Jack").length;
     const existing = new Map(loadCreatedRepLeads().map(lead => [lead.id, lead]));
     const qualified = new Set(loadQualifiedLeads().map(lead => lead.id));
     for (const [i, [clientName, location, stage, commercial]] of clients.entries()) {
-      if (remaining <= 0) break;
+      if (!onlyContractSample && remaining <= 0) break;
       const id = "LOCAL-JACK-DEAL-" + (i + 1);
+      const draftSample = i >= 15;
+      if (onlyContractSample ? !draftSample && id !== "LOCAL-JACK-DEAL-5" : draftSample) continue;
       if (qualified.has(id)) continue;
-      const date = new Date(Date.now() - (i + 1) * 86400000);
+      if (draftSample) {
+        const saved = loadQualifiedLeads().filter(row => row.leadOwner === "Jack" && row.dealNumber &&
+          localStorage.getItem("yeg-sale-draft-v1:Jack:" + encodeURIComponent(row.dealNumber)));
+        if (saved.length >= 2) continue;
+      }
+      const date = draftSample ? new Date() : new Date(Date.now() - (i + 1) * 86400000);
       const at = date.toISOString();
       const dealNumber = await reserveRepNumber("D", id, "Jack", at);
       const lead: LeadSummary = existing.get(id) ?? {
@@ -56,9 +65,14 @@ export async function seedJackLocalDeals() {
       if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({
         dealId: dealNumber, repName: "Jack", dealStage: stage, outcome: dealOutcomeFromStage(stage), updatedAt: at,
       }));
+      if (draftSample) {
+        const key = "yeg-sale-draft-v1:Jack:" + encodeURIComponent(lead.dealNumber ?? dealNumber);
+        const checks = {"client-name": JSON.stringify(["Preferred Name",clientName])};
+        if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({checks,confirmed:[],at:new Date().toISOString()}));
+      }
       saveQualifiedLead(lead);
       remaining--;
     }
-    localStorage.setItem(marker, "1");
+    if (!onlyContractSample) localStorage.setItem(marker, "1");
   });
 }

@@ -11,3 +11,5 @@ out/
 *.tsbuildinfo
 public/private-reports/
 .DS_Store
+
+.sales-manager-discounts.jsonl

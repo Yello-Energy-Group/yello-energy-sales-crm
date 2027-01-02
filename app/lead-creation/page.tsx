@@ -138,6 +138,7 @@ export default function LeadCreationPage() {
     form.appointmentType,
     form.leadNotes.trim(),
     form.clientName.trim(),
+    form.siteType !== "Commercial" || form.position.trim(),
     form.contact1.trim(),
     repMode ? form.leadSource === SELF_GENERATED_LEAD_SOURCE : leadSources.includes(form.leadSource),
   ].every(Boolean), [form, repMode]);
@@ -293,7 +294,7 @@ export default function LeadCreationPage() {
                 <div className={styles.fieldGrid}>
                   <label className={`${styles.field} ${styles.wide}`}>
                     <span>Client Name<b aria-label="required">*</b></span>
-                    <input value={form.clientName} onChange={(event) => updateClientName(event.target.value)} autoComplete="name" placeholder="Preferred client name" required />
+                    <input value={form.clientName} onChange={(event) => updateClientName(event.target.value)} autoComplete="name" placeholder={form.siteType === "Commercial" ? "Contact person’s preferred name" : "Preferred client name"} required />
                   </label>
                   <label className={styles.field}>
                     <span>Contact 1<b aria-label="required">*</b></span>
@@ -328,8 +329,8 @@ export default function LeadCreationPage() {
                   <label className={styles.field}><span>Business Name <em>Optional</em></span><input value={form.businessName} onChange={(event) => update("businessName", event.target.value)} placeholder="Trading or business name" /></label>
                   <label className={styles.field}><span>ABN <em>Optional</em></span><input value={form.abn} onChange={(event) => update("abn", event.target.value)} inputMode="numeric" placeholder="Enter ABN" /></label>
                   <label className={styles.field}>
-                    <span>Position <em>Optional</em></span>
-                    <select value={form.position} onChange={(event) => update("position", event.target.value)}>
+                    <span>Position <b aria-label="required">*</b></span>
+                    <select required value={form.position} onChange={(event) => update("position", event.target.value)}>
                       <option value="">Select position</option><option>Director</option><option>Owner</option><option>Partner</option><option>CEO</option><option>Sole Trader</option><option>Other</option>
                     </select>
                   </label>

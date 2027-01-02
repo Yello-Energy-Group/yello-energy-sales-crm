@@ -107,3 +107,7 @@ Use this file for decisions accepted by the user. Do not turn a suggestion into 
 | 2026-11-07 | Use one exact signed-product visibility rule in Client Profile and Sale Submission. | Both views show only products actually sold, including Cabinet Storage and EV Charger where present. System Type remains descriptive and cannot create unrelated product rows. |
 
 ## Proposed, not yet approved
+
+## 2027-01-02 — Sales Submission source approved
+
+Client Profile supplies saved order details. Reps make corrections there, return to the same order, confirm the values and submit. Project notes are entered under Project Information. Signed documents continue to come from Deal Space.

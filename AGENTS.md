@@ -10,6 +10,30 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Yello Energy project rules
 
+## Hard rule - Discount approval and pending finance
+
+- Section 06 uses Sale Price Discount, Extras Discount and Manager Discount. Count each concession only once. Deduct the value of charged and included extras when checking the package against Low GP. Do not reveal protected amounts to reps.
+- Verify prices on the server for quotes, proposal locks and signed submission. Block a below-Low-GP price unless a verified manager discount covers it for the exact deal, package, products, extras and total. Reject unknown pricing and recheck before submission. Finance or management review cannot waive this protection.
+- Pending or applied finance allows order submission with a sale reference and Awaiting Finance Approval status. Keep it out of approved handover until finance is approved.
+
+## Hard rule - Inventory and Backup Protection
+
+- In Proposal Generation, select the specific inventory product for each line in each option. Automatically fill its read-only model number, refresh on replacement and clear on removal. Never guess a model from brand or capacity or present an inventory ID as a model. Retain the chosen inventory ID and model in the generated proposal.
+
+- Only products listed in Inventory can be selected for panels, grid or hybrid inverters, batteries and racking. Check pricing options, packages, quotes and signed product lines. Never infer approval from the brand alone, substitute a similar product or allow management submission to bypass an unmatched product. Inventory listing and stock quantity are separate.
+- For battery orders, require an explicit Yes or No for Backup Protection in Client Profile Project Details. Do not default to No. Show it read-only under Products and block either submission path on a blank or conflicting signed selection.
+
+## Hard rule — Client Profile is the source for Sales Submission
+
+- Apply the same section requirements to Save, Save & Continue and Save and return to order. Keep unvisited sections available for later completion. Never assume a system type when none has been recorded.
+- Match Deals to saved Client Profile details by lead ID. Show deal-specific document requirements in Deal Space and require fresh confirmation if an attachment changes, including a replacement with the same name.
+- Project Notes are mandatory in Client Profile Project Details. Show the saved notes read-only in Outcome. Blank notes, placeholders and draft notes cannot satisfy this requirement on any submission path.
+- Reps enter and correct client, project and grid details, including project notes, in Client Profile. Lead and deal values may prefill that editor. Only the saved profile linked to the won deal's lead ID supplies these fields to Sales Submission.
+- Sales Submission is read-only for order data. Reps check the recorded values, acknowledge intentional optional blanks, confirm each section and submit. Neither approval path may bypass missing mandatory fields. Never use placeholder values, deal defaults or draft notes to fill gaps.
+- Open the relevant Client Profile section for corrections. Preserve the rep, lead, deal and review progress. Returning must reload saved values and require fresh confirmation of changed sections. Reject stale submissions and preserve submitted snapshots.
+- Keep signed product and price evidence read-only and attachments in Deal Space. Deal identity and workflow status stay linked to the won deal. Never add a second data entry form in Sales Submission.
+
+
 The Client Register layout and workspace navigation are approved and locked. Follow the 27 December 2026 entry in `docs/DECISIONS.md` for the overview, filters and navigation, and the 16 December 2026 entry for Client Profile record tabs. Change the locked register only when the user reopens its scope. Apply the won-and-submitted gate to the rep's Product, Price and Client Recap views. Installation Progress is read-only for won deals and uses Work Management as its intended source.
 
 The Lead Form layout and field flow are approved and locked. Follow the 27 December 2026 Lead Form entry in `docs/DECISIONS.md` and change the locked form only when the user reopens its scope.
@@ -52,7 +76,7 @@ Rep Lead Management is approved and locked. Preserve the register, Work Queue, C
 - Include `EV Charger Model No` in every signed EV Charger Product record. Use only the approved EV Charger Brand values `FoxESS`, `GoodWe` and `Sigenergy`, sourced through controlled Inventory.
 - Reuse the verified signed sale as the invoice payload so customer identity, Sale ID, contract version, products, final sold price, deposit, balance and payment terms do not need re-entry. Invoice creation must be idempotent by Sale ID and contract version. Keep invoice number allocation, GST handling, accounting integration and automatic sending unimplemented until approved.
 - Make a field mandatory only when missing data would weaken proposal accuracy, product confirmation, signed-contract evidence, safe installation, compliance, pricing protection or order submission.
-- In Client Profile Documents, show every accepted document label as a checkbox and bind each uploaded file to its matching selected label. Require `PV Design`, `Meter Pic`, `Site Legend` and `Signed Contract` before Sale Submission. Keep the filename rule: client first name plus a matching document-label keyword.
+- In Client Profile Documents, show every accepted document label as a checkbox and bind each uploaded file to its matching selected label. Require Meter Pic, Site Legend and Signed Contract on every Sale Submission, PV Design when PV is sold, Landlord Approval for all commercial installs and both SLD and VRC for complex installs. These requirements apply even on the management approval path. Record Complex Installation (Yes or No) in Client Profile Project Information. Review the linked Deal Space files in Sale Submission. Keep the filename rule: client first name plus a matching document-label keyword.
 - Keep Outcome and Progress out of Client Profile. Those belong to the client-linked Deal workflow where the rep works the opportunity and its stage.
 - Treat Sale Submission as the final rep-to-management handover gate. The rep disclaimer appears before both final paths. `Approved Submission` requires every checklist item, required document, applicable Finance approval and the rep disclaimer. Any incomplete case uses `Management Approval Submission`, listing every outstanding item without marking it complete.
 - After either submission is successfully recorded, replace the form with a positive rep success screen chosen randomly from ten approved morale messages. Keep the outcome honest: Approved Submission says Approved Handover; Management Approval Submission says Management Review and reminds the rep to follow up on outstanding items.

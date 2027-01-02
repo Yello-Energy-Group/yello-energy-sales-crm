@@ -1,5 +1,7 @@
 "use client";
 
+import { checkSalePrice, matchesProducts, moneyCents, requestDiscount, type PriceBasis, type PriceResult } from "@/lib/pricing/sale-price";
+import { inventoryModel, proposalGroups, proposalProducts, type InventoryItem, type ProductSelections } from "@/lib/sale-inventory";
 import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { ClientRegisterBack } from "@/components/client-register-back";
 import { CrmScrollArea } from "@/components/crm-scroll-area";
@@ -16,6 +18,7 @@ import { dealNurtureReasons, dealOutcomeFromStage, dealOutcomeStorageKey, dealSt
 import { assessmentProposalPages, getProposalTemplate, proposalTemplates } from "@/lib/proposal-templates";
 import { hostedReview } from "@/lib/hosting/profile";
 import { reserveRepNumber, stageCode } from "@/lib/leads/rep-numbering";
+import { DealAttachments } from "./deal-attachments";
 import { seedJackLocalDeals } from "@/lib/leads/jack-local-deals";
 import { loadCreatedRepLeads, loadQualifiedLeads, loadRepWorkspace } from "@/lib/leads/rep-workspace-storage";
 import { resolveFoundation, readSavedProfiles, clientProfileStorageKey, type FoundationProfile } from "@/lib/client-foundation";
@@ -28,7 +31,7 @@ import { LeadDetailsPopup } from "../rep-leads/lead-details";
 import { ClientAssessment } from "./client-assessment";
 
 type DealPage = "summary" | "queue" | "space" | "workspace" | "conversation" | "discovery" | "assessment" | "proposal" | "review" | "order";
-type ProposalReviewData = { systemType:string; template:string; proposalView:string; clientType:string; decisionMaker:string; clientRequest:string; assessmentReason:string; assessmentPages:string[]; options:Array<{ id:number; configuration:string; price:number }> };
+type ProposalReviewData = { systemType:string; template:string; proposalView:string; clientType:string; decisionMaker:string; clientRequest:string; assessmentReason:string; assessmentPages:string[]; options:Array<{ id:number; configuration:string; products?:ReturnType<typeof proposalProducts>; price:number }> };
 
 const money = new Intl.NumberFormat("en-AU", { style:"currency", currency:"AUD", maximumFractionDigits:0 });
 const tabs: { key: DealPage; label: string; number: number }[] = [
@@ -72,7 +75,7 @@ function logDate(value?: string) {
 }
 
 const allMonths = registerMonths.map(({ value }) => value);
-type DealRegisterRow = Deal & { nextFollowUpAt?: string; leadSource?: string; leadRelationship?: ReturnType<typeof getLeadSourceType>; clientLead?: LeadSummary; originalLeadNotes?: string };
+type DealRegisterRow = Deal & { profile?: FoundationProfile; nextFollowUpAt?: string; leadSource?: string; leadRelationship?: ReturnType<typeof getLeadSourceType>; clientLead?: LeadSummary; originalLeadNotes?: string };
 const emptySearch = { query: "", clientType: "", months: allMonths, year: "" };
 const dealClientType = (deal: Deal) => deal.assessmentType.includes("Commercial") ? "Commercial" : "Residential";
 const queuePreviewSize = 5;
@@ -90,7 +93,7 @@ function readDealRows(): DealRegisterRow[] {
   const deals = loadPreviewDeals(leads);
   const work = new Map([...new Set(deals.map(deal => deal.rep))].map(rep => [rep, dealWork(rep)]));
   return deals.map((deal) => {
-    const { phone, email } = resolveFoundation(deal, profiles);
+    const profile = deal.leadId ? profiles.find(row => row.leadId === deal.leadId) : undefined;
     const intake = deal.leadId ? intakeById.get(deal.leadId) : undefined;
     const qualified = deal.leadId ? leadsById.get(deal.leadId) : undefined;
     const lead = qualified && { ...intake, ...qualified, ...storedLeads[qualified.id] };
@@ -106,11 +109,11 @@ function readDealRows(): DealRegisterRow[] {
     const next = scheduled?.action || pending.find(item => item.action.trim())?.action || deal.next;
     const nextFollowUpAt = scheduled?.at;
     const due = nextFollowUpAt ? logDate(nextFollowUpAt) : pending.some(item => item.action.trim()) ? "Not scheduled" : deal.due;
-    return { ...deal, phone, email, next, due, nextFollowUpAt, clientLead: lead, originalLeadNotes: intake?.leadNotes, leadSource: lead?.leadSource, leadRelationship: getLeadSourceType(lead?.leadSource, lead?.leadRelationship), updatedAt: latest, proposalPrices: log.length ? [...(deal.proposalPrices ?? []), ...log.map(entry => entry.prices)] : deal.proposalPrices };
+    return { ...resolveFoundation(deal, profiles), profile, next, due, nextFollowUpAt, clientLead: lead, originalLeadNotes: intake?.leadNotes, leadSource: lead?.leadSource, leadRelationship: getLeadSourceType(lead?.leadSource, lead?.leadRelationship), updatedAt: latest, proposalPrices: log.length ? [...(deal.proposalPrices ?? []), ...log.map(entry => entry.prices)] : deal.proposalPrices };
   });
 }
 
-export default function DealsWorkspace({ initialView, requestedRep, requestedDealId, requestedWorkspace, registerReturn }: { initialView:"rep"|"management"; requestedRep?: string; requestedDealId?: string; requestedWorkspace?: "discovery" | "assessment" | "performance" | "queue"; registerReturn?: string }) {
+export default function DealsWorkspace({ prices, inventory, initialView, requestedRep, requestedDealId, requestedWorkspace, registerReturn }: { prices:PriceBasis[]; inventory:InventoryItem[]; initialView:"rep"|"management"; requestedRep?: string; requestedDealId?: string; requestedWorkspace?: "discovery" | "assessment" | "performance" | "queue"; registerReturn?: string }) {
   const { open: admitSelection, cancel: cancelSelection } = useReviewAdmission();
   const repName = previewRepName(requestedRep);
   const [view, setView] = useState(initialView);
@@ -293,7 +296,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
             <div>
               <span>{selected.displayNumber ?? selected.id} · {selected.system} · {dealStatusLabel(selected.stage)}{selected.relatedDealId && ` · Previous deal ${selected.relatedDealId}`}</span>
               <h1>{selected.client}</h1>
-              <p>{[...new Set([selected.address, selected.location].filter(Boolean))].join(" · ")}</p>
+              <p>{selected.profile ? selected.address || selected.location : [...new Set([selected.address, selected.location].filter(Boolean))].join(" · ")}</p>
             </div>
             <ContactDetails key={selected.id} deal={selected} labelled />
             <aside><b>Next action</b><strong>{selected.next}</strong><small>{selected.due}</small>{selectedSaleHref && <Link href={selectedSaleHref}>Open Sale Submission</Link>}</aside>
@@ -342,7 +345,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
             void admitSelection(() => { setApplied(draft); setMetric(""); });
           }}>
             <label className={prospectStyles.searchField}><span>Search Deals</span><input type="search" placeholder="Name, ID, phone, location" value={draft.query} onChange={e => setDraft({ ...draft, query: e.target.value })} /></label>
-            <div className={`${prospectStyles.monthFilter} ${styles.rightSearchField}`}><span id="deal-month-label">Months</span>
+            <div className={prospectStyles.monthFilter}><span id="deal-month-label">Months</span>
               <details ref={monthPicker} data-close-on-outside="true"><summary aria-labelledby="deal-month-label deal-month-value"><span id="deal-month-value">{draft.months.length === allMonths.length ? "All Months" : draft.months.length === 1 ? registerMonths.find(({ value }) => value === draft.months[0])?.label : draft.months.length ? draft.months.length + " months selected" : "Select months"}</span></summary>
                 <fieldset aria-label="Months">
                   <label><input type="checkbox" checked={draft.months.length === allMonths.length} onChange={event => setDraft({ ...draft, months: event.target.checked ? allMonths : [] })} />All Months</label>
@@ -352,7 +355,7 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
               </details>
             </div>
             <label><span>Year</span><select value={draft.year} onChange={e => setDraft({ ...draft, year: e.target.value })}><option value="">All Years</option>{registerYears(visibleDeals.map(deal => deal.createdAt)).map(year => <option key={year}>{year}</option>)}</select></label>
-            <label className={styles.rightSearchField}><span>{CLIENT_TYPE_LABEL}</span><select value={draft.clientType} onChange={e => setDraft({ ...draft, clientType: e.target.value })}><option value="">All client types</option>{clientTypes.map(type => <option key={type}>{type}</option>)}</select></label>
+            <label><span>{CLIENT_TYPE_LABEL}</span><select value={draft.clientType} onChange={e => setDraft({ ...draft, clientType: e.target.value })}><option value="">All client types</option>{clientTypes.map(type => <option key={type}>{type}</option>)}</select></label>
             <button type="submit" className={prospectStyles.searchButton} disabled={!draft.months.length}>Submit</button><button type="button" onClick={() => {
               cancelSelection();
               if (monthPicker.current) monthPicker.current.open = false;
@@ -365,8 +368,8 @@ export default function DealsWorkspace({ initialView, requestedRep, requestedDea
         {(page === "space" || page === "workspace" || page === "conversation") && selected && <DealSpace key={selected.id} deal={selected} management={view === "management"} onStatusChange={status => changeStatus(selected.id, status)} />}
         {page === "discovery" && selected && <ClientAssessment key={selected.id} deal={selected} management={view === "management"} />}
         {page === "assessment" && selected && <Assessment workspaceTabs={workspaceTabs} key={selected.id} deals={visibleDeals} onSelect={setSelected} deal={selected} management={view === "management"} onNavigate={changePage} admitSelection={admitSelection} />}
-        {page === "proposal" && selected && <Proposal deal={selected} onNavigate={changePage} onGenerate={proposal => {
-          const entry = { at: new Date().toISOString(), prices: proposal.options.map(option => option.price) };
+        {page === "proposal" && selected && <Proposal prices={prices} key={selected.id} inventory={inventory} deal={selected} onNavigate={changePage} onGenerate={proposal => {
+          const entry = { at: new Date().toISOString(), prices: proposal.options.map(option => option.price), systemType: proposal.systemType, options: proposal.options };
           const previous = readProposalLog(selected.id);
           localStorage.setItem(proposalLogKey(selected.id), JSON.stringify([...previous, entry]));
           setDealRows(rows => rows.map(row => row.id === selected.id ? {
@@ -664,6 +667,7 @@ function DealSpace({ deal, management, onStatusChange }: { deal: DealRegisterRow
       </div>
     </div>
     <section className={styles.clientSnapshot} hidden={section !== "snapshot"}><header><span>CLIENT SNAPSHOT</span><h3>{deal.client}</h3></header>{deal.clientLead && <div className={styles.clientDetailsAction}><LeadDetailsPopup showLeadPreview key={deal.id} lead={deal.clientLead} originalLeadNotes={deal.originalLeadNotes} /></div>}<dl><div><dt>Location</dt><dd>{deal.location}</dd></div><div><dt>Lead Source</dt><dd>{deal.leadSource || "Not recorded"}</dd></div><div><dt>System Type</dt><dd>{deal.system}</dd></div><div><dt>Assessment</dt><dd>{deal.assessmentType}</dd></div><div><dt>Proposal</dt><dd>{deal.proposal} · {deal.signal}</dd></div>{!management && <div><dt>Estimated Comms</dt><dd className={styles.commissionAmount}>{money.format(deal.comms)}</dd></div>}</dl></section>
+    <DealAttachments key={deal.id} dealId={deal.id} profile={deal.profile} profileHref={!management && deal.leadId ? "/client-profile?" + new URLSearchParams({leadId:deal.leadId,rep:deal.rep,dealId:deal.id,from:"deals"}) : undefined} />
     <div hidden={section !== "work"}>
     {deal.managerApproval && <div className={styles.managerApproval}><strong>SALES MANAGER APPROVAL REQUESTED</strong><span>No Response cannot be closed by the rep. Management must review the contact history and contact the client.</span></div>}
       <section className={styles.dealBrief} aria-label="Client and conversation">
@@ -715,7 +719,8 @@ function Assessment({ deal, deals, onSelect, management, onNavigate, admitSelect
   const [systemType, setSystemType] = useState(deal.system.includes("Battery") && deal.system.includes("PV") ? "PV + Battery" : deal.system.includes("Battery") ? "Battery Only" : "PV Only");
   const [billFrequency, setBillFrequency] = useState<"Monthly"|"Quarterly">("Quarterly");
   const supplyAddress = selectedClient.address;
-  const legalName = selectedClient.client;
+  const linkedProfile = deal.leadId ? profiles.find(profile => profile.leadId === deal.leadId) : undefined;
+  const legalName = linkedProfile ? linkedProfile.legalName ?? "" : selectedClient.client;
   const nmi = selectedClient.nmi ?? "";
   const [billDays, setBillDays] = useState("");
   const [currentBill, setCurrentBill] = useState("");
@@ -740,8 +745,8 @@ function Assessment({ deal, deals, onSelect, management, onNavigate, admitSelect
 
   const provider = selectedClient.gridProvider || gridProviderForNmi(nmi);
   const addressChanged = supplyAddress.trim().toLowerCase() !== selectedClient.address.trim().toLowerCase();
-  const nameChanged = legalName.trim().toLowerCase() !== selectedClient.client.trim().toLowerCase();
-  const evidenceIssues = [addressChanged ? "Location differs from the Deal record." : "", nameChanged ? "Name differs from the Client Profile." : ""].filter(Boolean);
+  const nameChanged = Boolean(linkedProfile && !legalName.trim());
+  const evidenceIssues = [addressChanged ? "Location differs from the Deal record." : "", nameChanged ? "Enter the client legal name in Client Profile." : ""].filter(Boolean);
   const attentionRequired = evidenceIssues.length > 0 && !differencesResolved;
   const hasPv = systemType.includes("PV");
   const hasBattery = systemType.includes("Battery");
@@ -832,12 +837,41 @@ function LegacyAssessment({ deal, management, onNavigate }: { deal:Deal; managem
   </section>;
 }
 
-type ProposalOption = { id:number; selected:boolean; configuration:string; price:string; revisions:number; locked:boolean; managerReview:boolean };
+function ProposalEquipment({system, inventory, selections, disabled, onChange}: {
+  system:string; inventory:InventoryItem[]; selections:ProductSelections; disabled:boolean;
+  onChange:(next:ProductSelections)=>void;
+}) {
+  return <div className={styles.equipmentList}>{proposalGroups(system).map(group => {
+    const choices = inventory.filter(row => group.categories.includes(row.category));
+    const ids = selections[group.name] ?? [""];
+    const change = (values:string[]) => onChange({...selections,[group.name]:values});
+    return <div key={group.name}>{ids.map((id,index) => {
+      const item = choices.find(row => row.id === id);
+      const model = item && inventoryModel(item);
+      return <div className={styles.equipmentRow} key={index}>
+        <label>{group.name}{ids.length > 1 ? " " + (index + 1) : ""}
+          <select required disabled={disabled} value={id} onChange={event => change(ids.map((value,i) => i === index ? event.target.value : value))}>
+            <option value="">Select {group.name.toLowerCase()}</option>
+            {choices.map(row => <option key={row.id} value={row.id}>{row.product} ({row.specification})</option>)}
+          </select>
+        </label>
+        <label>Model No.
+          <output aria-live="polite" title={item?.id}>{item ? model || "Not listed (" + item.id + ")" : "\u2014"}</output>
+        </label>
+        {!disabled && index > 0 && <button type="button" onClick={() => change(ids.filter((_,i) => i !== index))}>Remove</button>}
+      </div>;
+    })}
+    {!disabled && ids.every(Boolean) && <button type="button" onClick={() => change([...ids,""])}>+ Add {group.name.toLowerCase()}</button>}
+    </div>;
+  })}</div>;
+}
 
-function Proposal({ deal, onNavigate, onGenerate }: { deal:Deal; onNavigate:(page:DealPage)=>void; onGenerate:(proposal:ProposalReviewData)=>void }) {
+type ProposalOption = { id:number; selected:boolean; selections:ProductSelections; packageId?:string; result?:PriceResult; price:string; revisions:number; locked:boolean; managerReview:boolean };
+
+function Proposal({ prices, inventory, deal, onNavigate, onGenerate }: { prices:PriceBasis[]; inventory:InventoryItem[]; deal:Deal; onNavigate:(page:DealPage)=>void; onGenerate:(proposal:ProposalReviewData)=>void }) {
   const startingTemplate = deal.assessmentType === "New Build - Residential" ? proposalTemplates[1] : deal.assessmentType === "SME - Commercial" ? proposalTemplates[2] : deal.assessmentType === "Retail - Commercial" ? proposalTemplates[3] : proposalTemplates[0];
   const [systemType, setSystemType] = useState(deal.system);
-  const [options, setOptions] = useState<ProposalOption[]>(Array.from({ length:4 }, (_, index) => ({ id:index + 1, selected:index === 0, configuration:index === 0 ? `${deal.system} · Current working option` : "", price:index === 0 ? String(deal.value) : "", revisions:0, locked:false, managerReview:false })));
+  const [options, setOptions] = useState<ProposalOption[]>(Array.from({ length:4 }, (_, index) => ({ id:index + 1, selected:index === 0, selections:{}, price:index === 0 ? String(deal.value) : "", revisions:0, locked:false, managerReview:false })));
   const [clientRequest, setClientRequest] = useState("");
   const [assessmentReason, setAssessmentReason] = useState("");
   const [clientType, setClientType] = useState("");
@@ -851,27 +885,63 @@ function Proposal({ deal, onNavigate, onGenerate }: { deal:Deal; onNavigate:(pag
     const selectedCount = current.filter((option) => option.selected).length;
     return current.map((option) => option.id !== id ? option : option.selected ? { ...option, selected:false, locked:false } : selectedCount < 4 ? { ...option, selected:true } : option);
   });
+  const productsFor = (option:ProposalOption) => proposalProducts(systemType, option.selections, inventory);
+  const [priceMessage,setPriceMessage] = useState<Record<number,string>>({});
+  const [checking,setChecking] = useState(false);
+  const basesFor = (option:ProposalOption) => {
+    const products = productsFor(option);
+    return products.length ? prices.filter(p=>p.system===systemType && (!p.site || p.site===dealClientType(deal)) && matchesProducts(p,products)) : [];
+  };
+  const inputFor = (option:ProposalOption) => ({
+    dealId:deal.id, packageId:option.packageId ?? "", total:moneyCents(option.price),charged:0,included:0,
+    productIds:productsFor(option).map(p=>p.id)
+  });
+  const verify = async (option:ProposalOption, lock:boolean) => {
+    if (checking || !basesFor(option).some(p=>p.id===option.packageId)) return;
+    setChecking(true);
+    try {
+      const result = await checkSalePrice(inputFor(option));
+      updateOption(option.id,{result});
+      setPriceMessage(old=>({...old,[option.id]:result.message}));
+      if (result.allowed) {
+        if (lock) updateOption(option.id,{locked:true});
+        else saveRevision(option);
+      }
+    } catch {setPriceMessage(old=>({...old,[option.id]:"Unable to verify price. Try again."}));}
+    finally {setChecking(false);}
+  };
   const saveRevision = (option:ProposalOption) => {
-    if (!option.configuration.trim() || !(Number(option.price) > 0) || option.locked || option.managerReview) return;
+    if (!productsFor(option).length || !(Number(option.price) > 0) || option.locked || option.managerReview) return;
     const revisions = option.revisions + 1;
     updateOption(option.id, { revisions, locked:revisions >= 4, managerReview:revisions >= 4 });
   };
-  const lockOption = (option:ProposalOption) => {
-    if (option.configuration.trim() && Number(option.price) > 0 && !option.managerReview) updateOption(option.id, { locked:true });
-  };
+
   const understandingComplete = clientRequest.trim().length > 0 && assessmentReason.trim().length > 0 && Boolean(clientType && decisionMaker && template);
-  const selectionComplete = selectedOptions.length > 0 && selectedOptions.length <= 4 && selectedOptions.every((option) => option.locked && !option.managerReview);
+  const selectionComplete = selectedOptions.length > 0 && selectedOptions.length <= 4 && selectedOptions.every((option) => option.locked && option.result?.allowed && !option.managerReview && productsFor(option).length > 0);
   const ready = understandingComplete && selectionComplete;
   const visibleProductGroups = [systemType.includes("PV") ? "PV" : "", systemType.includes("Battery") ? "Battery" : "", systemType.includes("Cabinet") ? "Cabinet" : "", systemType.includes("EV") ? "EV Charger" : ""].filter(Boolean);
   const visibleProducts = `${visibleProductGroups.join(" + ")} approved products and packages only`;
 
   return <section className={styles.proposalPage}><header className={styles.sectionTitle}><div><span>PROPOSAL GENERATION</span><h2>Think first. Build the right proposal second.</h2><p>Build up to four proposal options. Every option keeps its own system, price history and lock.</p></div><b>{ready ? "READY TO GENERATE" : "WORKING DRAFT"}</b></header>
     <aside className={styles.proposalGuidance}><strong>TAKE A MOMENT</strong><span>The proposal should show that you understood the client, assessed the project and chose each option for a reason—not simply that you found a price.</span></aside>
-    <section className={styles.systemSelector}><div><span>1 · SELECT SYSTEM TYPE</span><h3>{deal.client}</h3><p>{visibleProducts}</p></div><label><span>System Type</span><select value={systemType} onChange={(event) => { setSystemType(event.target.value); setOptions((current) => current.map((option) => ({ ...option, configuration:"", price:"", revisions:0, locked:false, managerReview:false }))); }}><option>PV Only</option><option>Battery Only</option><option>PV + Battery</option><option>PV + EV</option><option>Battery + EV</option><option>Cabinet Only</option><option>Cabinet + PV</option><option>Cabinet + EV</option><option>PV + Battery + EV</option><option>Cabinet + PV + EV</option></select></label><Link href="/">Open Approved Pricing</Link></section>
-    <section className={styles.optionSection}><header><div><span>2 · BUILD PROPOSAL OPTIONS</span><h3>Build and select up to four client options</h3></div><b>{selectedOptions.length} / 4 SELECTED</b></header><div className={styles.optionGrid}>{options.map((option) => <article key={option.id} className={`${styles.optionCard} ${option.selected ? styles.optionSelected : ""} ${option.managerReview ? styles.optionEscalated : ""}`}><header><label><input type="checkbox" checked={option.selected} onChange={() => toggleOption(option.id)} /><strong>OPTION {option.id}</strong></label><span>{option.managerReview ? "MANAGER APPROVAL" : option.locked ? "PRICE LOCKED" : `${option.revisions} / 4 REVISIONS`}</span></header><label><span>Selected System / Package</span><input value={option.configuration} onChange={(event) => updateOption(option.id, { configuration:event.target.value, locked:false })} disabled={!option.selected || option.managerReview} placeholder={`Choose approved ${systemType} option`} /></label><label><span>Proposal Price</span><div className={styles.proposalPriceInput}><b>$</b><input type="number" min="0" value={option.price} onChange={(event) => updateOption(option.id, { price:event.target.value, locked:false })} disabled={!option.selected || option.managerReview} placeholder="Approved price" /></div></label><div className={styles.optionActions}><button type="button" disabled={!option.selected || option.locked || option.managerReview || !option.configuration.trim() || !(Number(option.price) > 0)} onClick={() => saveRevision(option)}>Save Price Revision</button><button type="button" disabled={!option.selected || option.locked || option.managerReview || !option.configuration.trim() || !(Number(option.price) > 0)} onClick={() => lockOption(option)}>Lock Price</button></div><small>{option.managerReview ? "Four price revisions used. This option is locked and routed to the Sales Manager." : option.locked ? `Locked at ${money.format(Number(option.price))}. Unlocking requires a new controlled revision.` : "The production system counts a revision only after a changed price is successfully saved."}</small></article>)}</div><aside className={styles.revisionRule}><strong>PRICE REVISION AUTOMATION</strong><span>Each option allows four saved price revisions. The fourth revision locks that option and creates a Sales Manager approval task. Draft typing and cancelled changes do not count.</span></aside></section>
+    <section className={styles.systemSelector}><div><span>1 · SELECT SYSTEM TYPE</span><h3>{deal.client}</h3><p>{visibleProducts}</p></div><label><span>System Type</span><select disabled={checking} value={systemType} onChange={(event) => { setPriceMessage({}); setSystemType(event.target.value); setOptions((current) => current.map((option) => ({ ...option, selections:{}, packageId:"",result:undefined, price:"", revisions:0, locked:false, managerReview:false }))); }}><option>PV Only</option><option>Battery Only</option><option>PV + Battery</option><option>PV + EV</option><option>Battery + EV</option><option>Cabinet Only</option><option>EV Only</option><option>Cabinet + PV</option><option>Cabinet + EV</option><option>PV + Battery + EV</option><option>Cabinet + PV + EV</option></select></label><Link href="/">Open Approved Pricing</Link></section>
+    <section className={styles.optionSection} inert={checking}><header><div><span>2 · BUILD PROPOSAL OPTIONS</span><h3>Build and select up to four client options</h3></div><b>{selectedOptions.length} / 4 SELECTED</b></header><div className={styles.optionGrid}>{options.map((option) => <article key={option.id} className={`${styles.optionCard} ${option.selected ? styles.optionSelected : ""} ${option.managerReview ? styles.optionEscalated : ""}`}><header><label><input type="checkbox" checked={option.selected} onChange={() => toggleOption(option.id)} /><strong>OPTION {option.id}</strong></label><span>{option.managerReview ? "MANAGER APPROVAL" : option.locked ? "PRICE LOCKED" : `${option.revisions} / 4 REVISIONS`}</span></header>{option.selected && <ProposalEquipment system={systemType} inventory={inventory} selections={option.selections}
+      disabled={option.locked || option.managerReview} onChange={selections => {setPriceMessage({}); updateOption(option.id, { selections, packageId:"",result:undefined,price:"",locked:false });}} />}
+      {option.selected && productsFor(option).length>0 && <label><span>Approved package</span>
+        <select className={styles.priceBasis} disabled={option.locked || option.managerReview} value={option.packageId??""}
+          onChange={e=>{const basis=basesFor(option).find(p=>p.id===e.target.value); setPriceMessage({}); updateOption(option.id,{packageId:basis?.id,price:basis?String(basis.full/100):"",result:undefined});}}>
+          <option value="">{basesFor(option).length ? "Choose package size" : "No matching approved price"}</option>
+          {basesFor(option).map(p=><option key={p.id} value={p.id}>{p.label} / {money.format(p.full/100)}</option>)}
+        </select>
+      </label>}
+      {priceMessage[option.id] && <span role="status">{priceMessage[option.id]}</span>}
+      {option.result?.allowed===false && <button type="button" onClick={()=>{
+        requestDiscount({input:inputFor(option),rep:deal.rep,client:deal.client,at:new Date().toISOString(),label:basesFor(option).find(p=>p.id===option.packageId)!.label});
+        setPriceMessage(old=>({...old,[option.id]:"Sent to Price Approvals. Recheck the price after approval."}));
+      }}>Request Manager Discount</button>}<label><span>Proposal Price</span><div className={styles.proposalPriceInput}><b>$</b><input type="number" min="0" value={option.price} onChange={(event) => {setPriceMessage({}); updateOption(option.id, { price:event.target.value, result:undefined,locked:false });}} disabled={!option.selected || !option.packageId || option.locked || option.managerReview} placeholder="Approved price" /></div></label><div className={styles.optionActions}><button type="button" disabled={!option.selected || option.locked || option.managerReview || !option.packageId || !productsFor(option).length || !(Number(option.price) > 0)} onClick={() => void verify(option,false)}>Save Price Revision</button><button type="button" disabled={!option.selected || option.locked || option.managerReview || !option.packageId || !productsFor(option).length || !(Number(option.price) > 0)} onClick={() => void verify(option,true)}>Lock Price</button></div><small>{option.managerReview ? "Four price revisions used. This option is locked and routed to the Sales Manager." : option.locked ? `Locked at ${money.format(Number(option.price))}. Unlocking requires a new controlled revision.` : "The production system counts a revision only after a changed price is successfully saved."}</small></article>)}</div><aside className={styles.revisionRule}><strong>PRICE REVISION AUTOMATION</strong><span>Each option allows four saved price revisions. The fourth revision locks that option and creates a Sales Manager approval task. Draft typing and cancelled changes do not count.</span></aside></section>
     <section className={styles.understandingSection}><header><div><span>3 · SHOW YOUR REASONING</span><h3>Confirm you understood the person and the project.</h3></div><b>{understandingComplete ? "COMPLETE" : "REQUIRED"}</b></header><div className={styles.understandingGrid}><label><span>What has the client asked for?</span><textarea value={clientRequest} onChange={(event) => setClientRequest(event.target.value)} placeholder="Summarise the client's priorities, concerns and requested outcome." /></label><label><span>Assessment Findings & Why These Options</span><textarea value={assessmentReason} onChange={(event) => setAssessmentReason(event.target.value)} placeholder="Explain the relevant findings and why these selected options suit the project." /></label><label><span>Client Buying Style</span><select value={clientType} onChange={(event) => setClientType(event.target.value)}><option value="">Select the client's buying style</option><option>Price Focused</option><option>Quality Focused</option><option>Finance Focused</option><option>Technical / Detail Focused</option><option>Time Sensitive</option><option>Needs Education and Guidance</option><option>Premium / Long-Term Value</option><option>Other</option></select></label><label><span>Person You Are Dealing With</span><select value={decisionMaker} onChange={(event) => setDecisionMaker(event.target.value)}><option value="">Select their role in the decision</option><option>Homeowner / Sole Decision Maker</option><option>Joint Decision Makers</option><option>Family Representative</option><option>Business Owner / Director</option><option>Property or Facility Manager</option><option>Builder / Developer</option><option>Advisor / Influencer</option><option>Other</option></select></label><label><span>Proposal Template</span><select value={template} onChange={(event) => { const next = getProposalTemplate(event.target.value); setTemplate(next.id); setProposalView(next.views[0].id); setSelectedAssessmentPages(next.defaultAssessmentPages); }}>{proposalTemplates.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label><span>Proposal View</span><select value={proposalView} onChange={(event) => setProposalView(event.target.value)}>{getProposalTemplate(template).views.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div></section>
     <section className={styles.proposalAssessmentSelector}><header><div><span>4 · SELECT ASSESSMENT PAGES</span><h3>Attach the images that help this client decide.</h3><p>All approved assessment pages remain available. The selected template supplies the recommended starting set.</p></div><Link href="/proposal-templates">Preview Template Library</Link></header><div>{assessmentProposalPages.map((page) => <label key={page} className={selectedAssessmentPages.includes(page) ? styles.selectedAssessmentPage : ""}><input type="checkbox" checked={selectedAssessmentPages.includes(page)} onChange={() => setSelectedAssessmentPages((current) => current.includes(page) ? current.filter((item) => item !== page) : [...current, page])} /><span>{page}</span><b>{selectedAssessmentPages.includes(page) ? "INCLUDED" : "OPTIONAL"}</b></label>)}</div></section>
-    <section className={styles.generateSection}><div><span>5 · GENERATE PROPOSAL</span><h3>{ready ? "Your proposal options are ready." : "Complete the thinking and lock every selected price."}</h3><p>{ready ? `${selectedOptions.length} selected option${selectedOptions.length === 1 ? "" : "s"} and ${selectedAssessmentPages.length} assessment page${selectedAssessmentPages.length === 1 ? "" : "s"} will populate View Proposal using the ${getProposalTemplate(template).name} · ${getProposalTemplate(template).views.find((item) => item.id === proposalView)?.name} view.` : "The system will not generate a proposal until the client summary, assessment reasoning, client buying style, decision role, template and selected price locks are complete."}</p></div><button disabled={!ready} onClick={() => { onGenerate({ systemType, template:getProposalTemplate(template).name, proposalView:getProposalTemplate(template).views.find((item) => item.id === proposalView)?.name ?? getProposalTemplate(template).views[0].name, clientType, decisionMaker, clientRequest, assessmentReason, assessmentPages:selectedAssessmentPages, options:selectedOptions.map((option) => ({ id:option.id, configuration:option.configuration, price:Number(option.price) })) }); onNavigate("review"); }}>Generate Proposal</button></section>
+    <section className={styles.generateSection}><div><span>5 · GENERATE PROPOSAL</span><h3>{ready ? "Your proposal options are ready." : "Complete the thinking and lock every selected price."}</h3><p>{ready ? `${selectedOptions.length} selected option${selectedOptions.length === 1 ? "" : "s"} and ${selectedAssessmentPages.length} assessment page${selectedAssessmentPages.length === 1 ? "" : "s"} will populate View Proposal using the ${getProposalTemplate(template).name} · ${getProposalTemplate(template).views.find((item) => item.id === proposalView)?.name} view.` : "The system will not generate a proposal until the client summary, assessment reasoning, client buying style, decision role, template and selected price locks are complete."}</p></div><button disabled={!ready} onClick={() => { onGenerate({ systemType, template:getProposalTemplate(template).name, proposalView:getProposalTemplate(template).views.find((item) => item.id === proposalView)?.name ?? getProposalTemplate(template).views[0].name, clientType, decisionMaker, clientRequest, assessmentReason, assessmentPages:selectedAssessmentPages, options:selectedOptions.map((option) => ({ id:option.id, configuration:systemType, packageId:option.packageId, priceCheck:option.result,products:productsFor(option), price:Number(option.price) })) }); onNavigate("review"); }}>Generate Proposal</button></section>
     <footer className={styles.stageActions}><button onClick={() => onNavigate("assessment")}>← Review Assessment</button><button onClick={() => onNavigate("workspace")}>Return to Deal</button></footer></section>;
 }
 
@@ -880,7 +950,7 @@ function ViewProposal({ deal, proposal, onNavigate }: { deal:Deal; proposal:Prop
   const [activePage, setActivePage] = useState("Options");
   const selectedTemplate = getProposalTemplate(review.template);
   const proposalPages = [...selectedTemplate.corePages.slice(0, 3), ...review.assessmentPages, ...selectedTemplate.corePages.slice(3)];
-  return <section className={styles.viewProposalPage}><header className={styles.sectionTitle}><div><span>VIEW PROPOSAL</span><h2>Review the client experience before sending.</h2><p>Check the story, option order, price and wording exactly as the client will receive it.</p></div><b>{proposal ? "GENERATED DRAFT" : "LAYOUT PREVIEW"}</b></header><div className={styles.proposalReviewLayout}><aside className={styles.proposalPageList}><header><span>PROPOSAL PAGES</span><strong>{review.template}</strong></header>{proposalPages.map((item, index) => <button key={item} className={activePage === item ? styles.activeProposalPage : ""} onClick={() => setActivePage(item)}><i>{index + 1}</i><span>{item}</span></button>)}<footer><b>CLIENT CONTEXT</b><span>{review.clientType}</span><span>{review.decisionMaker}</span></footer></aside><section className={styles.proposalCanvas}><header><div><span>YELLO ENERGY GROUP · {activePage.toUpperCase()}</span><h3>{deal.client}</h3><p>{deal.address}</p></div><b>{review.systemType}</b></header>{activePage === "Options" ? <><div className={styles.clientIntent}><article><span>WHAT YOU ASKED FOR</span><p>{review.clientRequest}</p></article><article><span>WHY THESE OPTIONS</span><p>{review.assessmentReason}</p></article></div><div className={styles.proposalOptions}>{review.options.map((option, index) => <article key={option.id} className={index === 0 ? styles.recommendedOption : ""}><span>{index === 0 ? "RECOMMENDED" : `OPTION ${index + 1}`}</span><h4>{option.configuration}</h4><strong>{money.format(option.price)}</strong><small>Approved proposal price · full detail follows in the generated document</small></article>)}</div></> : <div className={styles.pagePlaceholder}><span>{activePage.toUpperCase()}</span><h4>{activePage === "Cover" ? "A clearer energy path for your property." : `${activePage} content preview`}</h4><p>This page will populate from the approved client, assessment, product, pricing and template records. The rep reviews it here before sending.</p></div>}<footer><span>Draft proposal · not yet sent</span><b>Prepared for {deal.client}</b></footer></section><aside className={styles.reviewChecks}><header><span>FINAL REVIEW</span><h3>Before you send</h3></header>{["Client name and address", "Assessment findings", "Selected options", "Locked prices", "Product documents", "Terms and disclaimer"].map((item) => <label key={item}><input type="checkbox" /> {item}</label>)}<button disabled={!proposal}>Send Proposal</button><button onClick={() => onNavigate("proposal")}>Edit Proposal</button><small>{proposal ? "Sending will timestamp the version and start proposal engagement tracking." : "Generate the proposal first. Generate a proposal from this deal to review its approved details."}</small></aside></div></section>;
+  return <section className={styles.viewProposalPage}><header className={styles.sectionTitle}><div><span>VIEW PROPOSAL</span><h2>Review the client experience before sending.</h2><p>Check the story, option order, price and wording exactly as the client will receive it.</p></div><b>{proposal ? "GENERATED DRAFT" : "LAYOUT PREVIEW"}</b></header><div className={styles.proposalReviewLayout}><aside className={styles.proposalPageList}><header><span>PROPOSAL PAGES</span><strong>{review.template}</strong></header>{proposalPages.map((item, index) => <button key={item} className={activePage === item ? styles.activeProposalPage : ""} onClick={() => setActivePage(item)}><i>{index + 1}</i><span>{item}</span></button>)}<footer><b>CLIENT CONTEXT</b><span>{review.clientType}</span><span>{review.decisionMaker}</span></footer></aside><section className={styles.proposalCanvas}><header><div><span>YELLO ENERGY GROUP · {activePage.toUpperCase()}</span><h3>{deal.client}</h3><p>{deal.address}</p></div><b>{review.systemType}</b></header>{activePage === "Options" ? <><div className={styles.clientIntent}><article><span>WHAT YOU ASKED FOR</span><p>{review.clientRequest}</p></article><article><span>WHY THESE OPTIONS</span><p>{review.assessmentReason}</p></article></div><div className={styles.proposalOptions}>{review.options.map((option, index) => <article key={option.id} className={index === 0 ? styles.recommendedOption : ""}><span>{index === 0 ? "RECOMMENDED" : `OPTION ${index + 1}`}</span><h4>{option.configuration}</h4>{option.products?.map((product,i) => <p key={i}><b>{product.group}</b> {product.product} ({product.specification})</p>)}<strong>{money.format(option.price)}</strong><small>Approved proposal price · full detail follows in the generated document</small></article>)}</div></> : <div className={styles.pagePlaceholder}><span>{activePage.toUpperCase()}</span><h4>{activePage === "Cover" ? "A clearer energy path for your property." : `${activePage} content preview`}</h4><p>This page will populate from the approved client, assessment, product, pricing and template records. The rep reviews it here before sending.</p></div>}<footer><span>Draft proposal · not yet sent</span><b>Prepared for {deal.client}</b></footer></section><aside className={styles.reviewChecks}><header><span>FINAL REVIEW</span><h3>Before you send</h3></header>{["Client name and address", "Assessment findings", "Selected options", "Locked prices", "Product documents", "Terms and disclaimer"].map((item) => <label key={item}><input type="checkbox" /> {item}</label>)}<button disabled={!proposal}>Send Proposal</button><button onClick={() => onNavigate("proposal")}>Edit Proposal</button><small>{proposal ? "Sending will timestamp the version and start proposal engagement tracking." : "Generate the proposal first. Generate a proposal from this deal to review its approved details."}</small></aside></div></section>;
 }
 
 function ConfirmSaleStage({ deal, to, onClose, onConfirm }: {

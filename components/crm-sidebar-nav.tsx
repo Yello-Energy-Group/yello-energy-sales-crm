@@ -102,7 +102,7 @@ const managementItems: NavGroup[] = [
       { id: "m-proposal-templates", icon: "document", key: "proposal-templates", href: "/proposal-templates?view=management", label: "Proposal Templates" },
       { id: "m-deals", icon: "briefcase", key: "deals", href: "/deals?view=management", label: "Deal Management" },
       { id: "m-lead-reactivation", icon: "reactivate", key: "reactivation", href: "/reactivation", label: "Reactivation" },
-      { id: "m-submission", icon: "completion", key: "sales-submission", href: "/sales-submission", label: "Sales Submission" },
+      { id: "m-submission", icon: "completion", key: "sales-submission", href: "/sales-submission?view=management", label: "Sales Submission" },
       { id: "m-client-log", icon: "activity", key: "activity", href: "/client-activity", label: "Client Activity Log" },
     ],
   },
@@ -160,7 +160,7 @@ const repItems: NavGroup[] = [
       { id: "r-leads", icon: "people", key: "rep-leads", href: "/rep-leads", label: "Lead Management" },
       { id: "r-deals", icon: "briefcase", key: "deals", href: "/deals", label: "Deal Management" },
       { id: "r-site-assessment", icon: "completion", key: "site-assessment", href: "/deals?workspace=assessment", label: "Site Assessment" },
-      { id: "r-submission", icon: "completion", key: "sales-submission", href: "/sales-submission", label: "Sale Submission" },
+      { id: "r-submission", icon: "completion", key: "sales-submission", href: "/sales-submission", label: "Sales Submission" },
     ],
   },
   {

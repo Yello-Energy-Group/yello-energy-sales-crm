@@ -21,13 +21,14 @@ export type ClientRegisterStatus = typeof clientPipelineStatuses[number] | "Deal
 
 type SavedClient = FoundationProfile & {
   preferredName: string;
+  legalName?: string;
   siteType?: LeadSiteType;
   systemType?: string;
   stage: "Leads" | "Deal" | "Sale" | "Nurture" | "Lost";
   creationDate: string;
   wonAt?: string;
   lastActivity?: string | null;
-  submission?: { at: string; path: "approved" | "management"; repName?: string };
+  submission?: { at: string; path: "approved" | "management"; awaitingFinance?: boolean; repName?: string };
 };
 
 export type ClientRegisterRow = FoundationProfile & {
@@ -125,7 +126,7 @@ export function buildClientRegister({
     const systemType = profile?.systemType || (currentDeal?.system === "To be selected" ? undefined : currentDeal?.system);
     const base = {
       clientId, leadId, owner, status, clientStage, lastUpdate, systemType,
-      preferredName: profile?.preferredName || lead?.clientName || currentDeal?.client || clientId,
+      preferredName: profile?.preferredName || profile?.legalName || lead?.clientName || currentDeal?.client || clientId,
       siteType: profile?.siteType ?? lead?.siteType,
       phone: profile?.phone || lead?.contact || currentDeal?.phone,
       email: profile?.email || lead?.email || currentDeal?.email,
@@ -162,7 +163,7 @@ export function buildClientRegister({
         owner: saleOwner,
         status: "Deal Won",
         clientStage: "Sale",
-        nextAction: submission === "approved" ? "Submitted" : submission === "management" ? "Awaiting Management Review" : "Review signed order",
+        nextAction: profile?.submission?.awaitingFinance ? "Awaiting Finance Approval" : submission === "approved" ? "Submitted" : submission === "management" ? "Awaiting Management Review" : "Review signed order",
         lastUpdate: profile?.submission?.at || won?.updatedAt || lastUpdate,
         wonDealId: won?.id,
         wonAt: won?.wonAt || won?.updatedAt || profile?.wonAt,

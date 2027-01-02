@@ -1,4 +1,5 @@
 "use client";
+import { useRepRequests } from "@/lib/use-rep-requests";
 import { crmDateFormatter } from "@/lib/crm-date.mjs";
 import { useEffect, useState } from "react";
 import Link from "@/components/review-link";
@@ -58,7 +59,9 @@ export function RepWorkspace({rep, query}: {rep: string; query: string}) {
   const [filter, setFilter] = useState("Assigned to me");
   const [search, setSearch] = useState("");
   const [searchDraft, setSearchDraft] = useState("");
-  const [snapshot, setSnapshot] = useState<RepDashboardData>();
+  const [baseSnapshot, setSnapshot] = useState<RepDashboardData>();
+  const requests = useRepRequests(rep);
+  const snapshot = baseSnapshot && {...baseSnapshot, notifications:[...requests,...baseSnapshot.notifications]};
   const [taskError, setTaskError] = useState("");
   const [origin, setOrigin] = useState<{draft:DealDashboardDraft; token:string; mode:string} | null>(null);
   useEffect(() => {
